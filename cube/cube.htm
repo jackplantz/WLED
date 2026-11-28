@@ -403,7 +403,8 @@ function knobHTML(i,label,v,col){const a=arcPath(v);
  <div class="kv">${v}</div><div class="kl">${esc(label)}</div></div>`}
 function knobList(){const p=CAT[curFx].p,k=kv(curFx),out=[];
  KEYS.forEach((key,i)=>{const lab=p.sliders[i];if(lab)out.push({key,label:lab,v:k[key]})});
- out.push({key:'bri',label:'bright',v:bri});return out}
+ // master brightness is a global colour setting, not a per-effect knob
+ return out}
 function drawKnobs(){const ks=knobList();$('knobs').innerHTML=ks.map((x,i)=>knobHTML(i,x.label,x.v,KCOL[i%5])).join('')}
 function setKnob(i,v){const ks=knobList(),x=ks[i];if(!x)return;v=Math.max(0,Math.min(255,Math.round(v)));
  if(x.key==='bri'){bri=v;store.set('bri',bri);sendSoon({bri:v})}
