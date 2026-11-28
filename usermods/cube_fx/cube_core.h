@@ -204,7 +204,16 @@ template <class C> static inline float beatsPerMs(C& c) {
 }
 
 // ---------- test effects ----------
-// Wire ID: each wire glows in its model colour, a bright pulse runs in data direction, each edge's first LED is white.
+// Wire ID: each wire lit solid in its model colour (same colours as the 3D model and Wire ID Pulse).
+template <class C> static void fxWireIdSolid(C& c, const Geo& g, const Config& cfg) {
+  uint8_t bri = uint8_t(60 + (uint16_t(c.intensity) * 195) / 255);
+  for (uint16_t i = 0; i < c.len; i++) {
+    const Led* L = ledFor(c, g, i);
+    c.set(i, L ? scale(WIRE_COLOR[cfg.order[L->wire] % NUM_WIRES], bri) : 0);
+  }
+}
+
+// Wire ID Pulse: each wire glows in its model colour, a bright pulse runs in data direction, each edge's first LED is white.
 template <class C> static void fxWireId(C& c, const Geo& g, const Config& cfg) {
   const uint16_t W = cfg.ledsPerWire;
   const float headSpan = W + 30.f;

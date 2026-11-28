@@ -37,6 +37,7 @@ static void mode_static_cube(void) { SEGMENT.fill(SEGCOLOR(0)); }
     if (!cubeGeo || !cubeGeo->count) { mode_static_cube(); return; } \
     WledCtx c; cube::coreFn(c, *cubeGeo, cubeCfg); \
   }
+CUBE_FX(mode_cube_wireidsolid,  fxWireIdSolid)
 CUBE_FX(mode_cube_wireid,       fxWireId)
 CUBE_FX(mode_cube_edgewalker,   fxEdgeWalker)
 CUBE_FX(mode_cube_axistest,     fxAxisTest)
@@ -48,7 +49,8 @@ CUBE_FX(mode_cube_noisefield,   fxNoiseField)
 CUBE_FX(mode_cube_bpmstrobe,    fxBpmStrobe)
 
 // Effect metadata: "Name@sliders;colors;palette;flags;defaults". Palette "Default" (0) uses the built-in Roots ramp.
-static const char _data_CUBE_WIREID[]  PROGMEM = "Cube Test: Wire ID@Pulse speed;;;1;sx=128";
+static const char _data_CUBE_WIRESOLID[] PROGMEM = "Cube Test: Wire ID@,Brightness;;;1;ix=200";
+static const char _data_CUBE_WIREID[]  PROGMEM = "Cube Test: Wire ID Pulse@Pulse speed;;;1;sx=128";
 static const char _data_CUBE_EDGE[]    PROGMEM = "Cube Test: Edge Walker@Auto speed,Edge (max = auto);;;1;sx=128,ix=0";
 static const char _data_CUBE_AXIS[]    PROGMEM = "Cube Test: Axis Sweep@Speed;;;1;sx=128";
 static const char _data_CUBE_PLANE[]   PROGMEM = "Cube: Plane Sweep@Speed,Thickness,Direction,Trail,,Bounce,Two planes;;!;1;sx=96,ix=110,c1=0,c2=120,pal=0";
@@ -113,6 +115,7 @@ class CubeFxUsermod : public Usermod {
   void setup() override {
     void* mem = d_malloc(sizeof(cube::Geo));
     if (mem) cubeGeo = new (mem) cube::Geo();                      // value-initialised position table
+    strip.addEffect(255, &mode_cube_wireidsolid,   _data_CUBE_WIRESOLID);
     strip.addEffect(255, &mode_cube_wireid,        _data_CUBE_WIREID);
     strip.addEffect(255, &mode_cube_edgewalker,    _data_CUBE_EDGE);
     strip.addEffect(255, &mode_cube_axistest,      _data_CUBE_AXIS);
