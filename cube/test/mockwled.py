@@ -1,4 +1,4 @@
-import json, sys, re
+import json, sys, re, os
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 HASCUBE = sys.argv[1]=="cube" if len(sys.argv)>1 else True
 src=open("usermods/cube_fx/cube_fx.cpp").read()
@@ -14,8 +14,14 @@ class H(BaseHTTPRequestHandler):
         b=json.dumps(obj).encode(); self.send_response(200); self.send_header("Content-Type","application/json"); self.send_header("Access-Control-Allow-Origin","*"); self.end_headers(); self.wfile.write(b)
     def do_GET(self):
         p=self.path
-        if p=="/cube.htm":
-            b=open("cube/cube.htm","rb").read(); self.send_response(200); self.send_header("Content-Type","text/html"); self.end_headers(); self.wfile.write(b); return
+        fp="cube/www/upload"+p.split("?")[0]
+        ct={".htm":"text/html",".js":"application/javascript",".woff":"font/woff"}
+        for path,enc in ((fp,None),(fp+".gz","gzip")):
+            if p!="/" and os.path.isfile(path):
+                b=open(path,"rb").read(); self.send_response(200)
+                self.send_header("Content-Type",next((v for k,v in ct.items() if fp.endswith(k)),"application/octet-stream"))
+                if enc: self.send_header("Content-Encoding",enc)
+                self.end_headers(); self.wfile.write(b); return
         if p=="/json": return self._j({"state":state,"info":{"ver":"16.0.0","name":"Cube","release":"Dig-Octa-32-8L","leds":{"count":1032}},"effects":effects,"palettes":["Default","Party"]})
         if p=="/json/state": return self._j(state)
         if p=="/json/fxdata": return self._j(fxdata)
