@@ -12,6 +12,7 @@ on:
   push:
     branches: [cube]
     paths: ['usermods/cube_fx/**', 'cube/**', '.github/workflows/cube-build.yml']
+# Target board: QuinLED Dig-Octa Brainboard-32-8L v4 (ESP32-WROOM-32UE, 16 MB flash, LAN8720A) -> cube_esp32_16M_eth
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -48,8 +49,14 @@ jobs:
     - run: pip install -r requirements.txt
     - name: Build firmware
       env:
-        CUBE_RELEASE: ${{ inputs.release_name != '' && inputs.release_name || matrix.default_release }}
+        CUBE_RELEASE_INPUT: ${{ inputs.release_name }}
+        CUBE_DEFAULT: ${{ matrix.default_release }}
       run: |
+        # release name: workflow input, else cube/release_name.txt, else the WLED default for this build
+        CUBE_RELEASE="$CUBE_RELEASE_INPUT"
+        if [ -z "$CUBE_RELEASE" ] && [ -s cube/release_name.txt ]; then CUBE_RELEASE="$(head -n1 cube/release_name.txt | tr -d '\r\n')"; fi
+        if [ -z "$CUBE_RELEASE" ]; then CUBE_RELEASE="$CUBE_DEFAULT"; fi
+        export CUBE_RELEASE
         cp cube/platformio_cube.ini platformio_override.ini
         echo "Release name: $CUBE_RELEASE"
         pio run -e ${{ matrix.env }}
