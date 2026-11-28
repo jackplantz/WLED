@@ -29,6 +29,16 @@ struct WledCtx {
   uint8_t* data(size_t n) { return SEGENV.allocateData(n) ? SEGENV.data : nullptr; }
   void set(uint16_t i, uint32_t c) { SEGMENT.setPixelColor(int(i), c); }
   uint32_t pal(uint8_t idx) { return SEGMENT.color_from_palette(idx, false, false, 0); }
+  uint32_t accent() { uint32_t a = SEGCOLOR(2) & 0xFFFFFF; return a ? a : 0xFFFFFF; }   // colour slot 3, black = white
+  // Copies WLED's 16 GEQ bands when the audio-reactive usermod is running; false = no audio data.
+  bool audio(uint8_t* out) {
+    um_data_t* um = nullptr;
+    if (!UsermodManager::getUMData(&um, USERMOD_ID_AUDIOREACTIVE) || !um) return false;
+    const uint8_t* fft = (const uint8_t*)um->u_data[2];
+    if (!fft) return false;
+    memcpy(out, fft, 16);
+    return true;
+  }
 };
 
 static void mode_static_cube(void) { SEGMENT.fill(SEGCOLOR(0)); }
@@ -47,6 +57,11 @@ CUBE_FX(mode_cube_cornerpulse,  fxCornerPulse)
 CUBE_FX(mode_cube_interference, fxInterference)
 CUBE_FX(mode_cube_noisefield,   fxNoiseField)
 CUBE_FX(mode_cube_bpmstrobe,    fxBpmStrobe)
+CUBE_FX(mode_cube_waveguide,    fxWaveguide)
+CUBE_FX(mode_cube_synchrony,    fxSynchrony)
+CUBE_FX(mode_cube_edgemodes,    fxEdgeModes)
+CUBE_FX(mode_cube_facewalk,     fxFaceWalk)
+CUBE_FX(mode_cube_rooteq,       fxRootEq)
 
 // Effect metadata: "Name@sliders;colors;palette;flags;defaults". Palette "Default" (0) uses the built-in Roots ramp.
 static const char _data_CUBE_WIRESOLID[] PROGMEM = "Cube Test: Wire ID@,Brightness;;;1;ix=200";
@@ -59,6 +74,12 @@ static const char _data_CUBE_PULSE[]   PROGMEM = "Cube: Corner Pulse@BPM,Thickne
 static const char _data_CUBE_WAVES[]   PROGMEM = "Cube: Interference@Wave speed,Contrast,Wavelength,,,Three sources;;!;1;sx=90,ix=96,c1=100,pal=0";
 static const char _data_CUBE_NOISE[]   PROGMEM = "Cube: Noise Field@Flow,Contrast,Scale,,,Rise;;!;1;sx=64,ix=96,c1=96,o1=1,pal=0";
 static const char _data_CUBE_STROBE[]  PROGMEM = "Cube: BPM Strobe@BPM,Decay,,,,Double time,Random order;;!;1;sx=145,ix=96,pal=0";
+
+static const char _data_CUBE_WAVEGUIDE[] PROGMEM = "Cube: Waveguide@Wave speed,Damping,Pulse width,Pluck every,,Random edge,Signed colours;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=0,o2=1,pal=0";
+static const char _data_CUBE_SYNC[]    PROGMEM = "Cube: Synchrony@BPM,Coupling,Spread,Pulse width,,Scramble 8 beats,Antiphase,Colour by phase;!,!,Accent;!;1;sx=128,ix=100,c1=200,c2=100,pal=0";
+static const char _data_CUBE_MODES[]   PROGMEM = "Cube: Edge Modes@Speed,Spread,Harmonics,Beating,,Pluck on beat,Signed colours,Depth modes;!,!,Accent;!;1;sx=96,ix=70,c1=30,c2=40,o2=1,pal=0";
+static const char _data_CUBE_FACEWALK[] PROGMEM = "Cube: Face Walk@BPM,Fade,Beats/step,Hot spot,,Arrival flash,No backtrack;!,!,Accent;!;1;sx=100,ix=100,c1=0,c2=40,o1=1,o2=1,pal=0";
+static const char _data_CUBE_ROOTEQ[]  PROGMEM = "Cube: Root EQ@Sim BPM,Gain,Mode,Decay,,Peak hold,Sparkle,Idle glow;!,!,Accent;!;1f;sx=140,ix=100,c1=0,c2=60,o3=1,pal=0";
 
 static uint32_t parseColor(JsonVariant v, uint32_t def) {
   if (v.is<const char*>()) { const char* s = v.as<const char*>(); if (s && strlen(s) >= 6) return (uint32_t)strtoul(s, nullptr, 16) & 0xFFFFFF; }
@@ -125,6 +146,11 @@ class CubeFxUsermod : public Usermod {
     strip.addEffect(255, &mode_cube_interference,  _data_CUBE_WAVES);
     strip.addEffect(255, &mode_cube_noisefield,    _data_CUBE_NOISE);
     strip.addEffect(255, &mode_cube_bpmstrobe,     _data_CUBE_STROBE);
+    strip.addEffect(255, &mode_cube_waveguide,     _data_CUBE_WAVEGUIDE);
+    strip.addEffect(255, &mode_cube_synchrony,     _data_CUBE_SYNC);
+    strip.addEffect(255, &mode_cube_edgemodes,     _data_CUBE_MODES);
+    strip.addEffect(255, &mode_cube_facewalk,      _data_CUBE_FACEWALK);
+    strip.addEffect(255, &mode_cube_rooteq,        _data_CUBE_ROOTEQ);
     cubeDirty = true;
   }
 

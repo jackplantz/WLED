@@ -43,48 +43,47 @@ struct SimCtx {
   uint8_t* data(size_t n) { if (buf.size() != n) buf.assign(n, 0); return buf.data(); }
   void set(uint16_t i, uint32_t c) { (*px)[i] = c; }
   uint32_t pal(uint8_t idx) { return cube::roots(idx); }
+  uint32_t accent() { return 0xFFFFFF; }
+  bool audio(uint8_t*) { return false; }          // no audio in the harness: effects use their simulated spectrum
 };
 
-// TEST CHANGE: effect order = JS CubeFX.effects order; defaults from the PROGMEM metadata in cube_fx.cpp.
-struct Spec { const char* name; int fx; uint8_t sx, ix, c1, c2; bool o1, o2; };
+// Effect order = JS CubeFX.effects order. Defaults mirror the metadata strings in cube_fx.cpp / cube_fx.js.
+typedef void (*FxFn)(SimCtx&, const cube::Geo&, const cube::Config&);
+struct Spec { const char* name; FxFn fn; uint8_t sx, ix, c1, c2; bool o1, o2, o3; };
+#define FXS(name, fn, sx, ix, c1, c2, o1, o2, o3) {name, [](SimCtx& c, const cube::Geo& g, const cube::Config& f) { cube::fn(c, g, f); }, sx, ix, c1, c2, o1, o2, o3}
 
 int main(int argc, char** argv) {
   const char* out = argc > 1 ? argv[1] : "ref_frames.bin";
   static cube::Geo geo; cube::Config cfg;
   cube::build(geo, cfg, 1032);
   std::vector<Spec> specs = {
-    {"Wire ID", 9, 128, 200, 0, 0, false, false},
-    {"Wire ID Pulse", 0, 128, 128, 0, 0, false, false},
-    {"Edge Walker", 1, 128, 0, 0, 0, false, false},
-    {"Axis Sweep", 2, 128, 128, 0, 0, false, false},
-    {"Plane Sweep", 3, 96, 110, 0, 120, false, false},
-    {"Root Lightning", 4, 160, 150, 0, 128, true, false},
-    {"Corner Pulse", 5, 145, 90, 0, 0, false, false},
-    {"Interference", 6, 90, 96, 100, 0, false, false},
-    {"Noise Field", 7, 64, 96, 96, 0, true, false},
-    {"BPM Strobe", 8, 145, 96, 0, 0, false, false},
+    FXS("Wire ID", fxWireIdSolid, 128, 200, 0, 0, false, false, false),
+    FXS("Wire ID Pulse", fxWireId, 128, 128, 0, 0, false, false, false),
+    FXS("Edge Walker", fxEdgeWalker, 128, 0, 0, 0, false, false, false),
+    FXS("Axis Sweep", fxAxisTest, 128, 128, 0, 0, false, false, false),
+    FXS("Plane Sweep", fxPlaneSweep, 96, 110, 0, 120, false, false, false),
+    FXS("Root Lightning", fxRootLightning, 160, 150, 0, 128, true, false, false),
+    FXS("Corner Pulse", fxCornerPulse, 145, 90, 93, 0, false, false, false),
+    FXS("Interference", fxInterference, 90, 96, 100, 128, false, false, false),
+    FXS("Noise Field", fxNoiseField, 64, 96, 96, 0, true, false, false),
+    FXS("BPM Strobe", fxBpmStrobe, 145, 96, 0, 0, false, false, false),
+    FXS("Waveguide", fxWaveguide, 140, 40, 110, 0, false, true, false),
+    FXS("Synchrony", fxSynchrony, 128, 100, 200, 100, false, false, false),
+    FXS("Edge Modes", fxEdgeModes, 96, 70, 30, 40, false, true, false),
+    FXS("Face Walk", fxFaceWalk, 100, 100, 0, 40, true, true, false),
+    FXS("Root EQ", fxRootEq, 140, 100, 0, 60, false, false, true),
+//@@NEW
   };
   FILE* f = fopen(out, "wb");
   for (size_t s = 0; s < specs.size(); s++) {
     SimCtx c; std::vector<uint32_t> px(geo.count, 0); c.px = &px; c.len = geo.count;
     const Spec& sp = specs[s];
-    c.speed = sp.sx; c.intensity = sp.ix; c.c1 = sp.c1; c.c2 = sp.c2; c.o1 = sp.o1; c.o2 = sp.o2;
+    c.speed = sp.sx; c.intensity = sp.ix; c.c1 = sp.c1; c.c2 = sp.c2; c.o1 = sp.o1; c.o2 = sp.o2; c.o3 = sp.o3;
     rs = 12345u + uint32_t(s);
     // 60 fps internal stepping for 3 s, record every 3rd step (50 ms): 60 frames
     for (int fr = 0; fr < 180; fr++) {
       c.now = 1000u + uint32_t(fr) * 1000u / 60u;
-      switch (sp.fx) {
-        case 0: cube::fxWireId(c, geo, cfg); break;
-        case 1: cube::fxEdgeWalker(c, geo, cfg); break;
-        case 2: cube::fxAxisTest(c, geo, cfg); break;
-        case 3: cube::fxPlaneSweep(c, geo, cfg); break;
-        case 4: cube::fxRootLightning(c, geo, cfg); break;
-        case 5: cube::fxCornerPulse(c, geo, cfg); break;
-        case 6: cube::fxInterference(c, geo, cfg); break;
-        case 7: cube::fxNoiseField(c, geo, cfg); break;
-        case 8: cube::fxBpmStrobe(c, geo, cfg); break;
-        case 9: cube::fxWireIdSolid(c, geo, cfg); break;
-      }
+      sp.fn(c, geo, cfg);
       c.call++;
       if (fr % 3 == 0)
         for (uint16_t i = 0; i < geo.count; i++) { uint8_t b[3] = {uint8_t(px[i] >> 16), uint8_t(px[i] >> 8), uint8_t(px[i])}; fwrite(b, 1, 3, f); }

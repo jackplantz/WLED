@@ -257,14 +257,20 @@ const ICON={
  corner:`<path d="M2 14V9M2 14H7" ${S}/><path d="M2 9A5 5 0 0 1 7 14M2 5A9 9 0 0 1 11 14M2 1A13 13 0 0 1 15 14" ${S}/>`,
  interf:`<circle cx="5.5" cy="8" r="2.5" ${S}/><circle cx="5.5" cy="8" r="5" ${S} stroke-opacity=".5"/><circle cx="10.5" cy="8" r="2.5" ${S}/><circle cx="10.5" cy="8" r="5" ${S} stroke-opacity=".5"/>`,
  noise:`<path d="M1 5C3 3 5 7 8 5S13 3 15 5M1 9C3 7 5 11 8 9S13 7 15 9M1 13C3 11 5 15 8 13S13 11 15 13" ${S}/>`,
- strobe:`<path d="M8 1V4M8 12V15M1 8H4M12 8H15M3 3L5 5M11 11L13 13M13 3L11 5M5 11L3 13" ${S}/><circle cx="8" cy="8" r="2" ${S}/>`
+ strobe:`<path d="M8 1V4M8 12V15M1 8H4M12 8H15M3 3L5 5M11 11L13 13M13 3L11 5M5 11L3 13" ${S}/><circle cx="8" cy="8" r="2" ${S}/>`,
+ wguide:`<path d="M1 8H3L4 5L5 11L6 8H8L11 4H15M8 8L11 12H15" ${S}/>`,
+ sync:`<path d="M1 5C3 1 5 9 8 5S13 1 15 5M1 11C3 7 5 15 8 11S13 7 15 11" ${S}/>`,
+ modes:`<path d="M1 8C3 1 6 1 8 8S13 15 15 8" ${S}/><path d="M1 8C3 15 6 15 8 8S13 1 15 8" ${S} stroke-opacity=".45"/>`,
+ fwalk:`<path d="M2 5H9V12H2ZM9 5L14 3V10L9 12" ${S} stroke-opacity=".5"/><path d="M2 5H9V12H2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>`,
+ eq:`<path d="M3 14V9M6 14V4M9 14V7M12 14V2M1 14.5H15" ${S}/>`
 };
 const CAT=[
  {n:'Wire ID',i:'wire',c:'#2FD36B'},{n:'Wire ID Pulse',i:'pulse',c:'#FFF200'},{n:'Edge Walker',i:'edge',c:'#EC008C'},{n:'Axis Sweep',i:'axis',c:'#00AEEF'},
  {n:'Plane Sweep',i:'plane',c:'#9B5CFF'},{n:'Root Lightning',i:'root',c:'#FFF200'},{n:'Corner Pulse',i:'corner',c:'#00AEEF'},
- {n:'Interference',i:'interf',c:'#2FD36B'},{n:'Noise Field',i:'noise',c:'#EC008C'},{n:'BPM Strobe',i:'strobe',c:'#FF3B30'}];
+ {n:'Interference',i:'interf',c:'#2FD36B'},{n:'Noise Field',i:'noise',c:'#EC008C'},{n:'BPM Strobe',i:'strobe',c:'#FF3B30'},
+ {n:'Waveguide',i:'wguide',c:'#00AEEF'},{n:'Synchrony',i:'sync',c:'#FFF200'},{n:'Edge Modes',i:'modes',c:'#9B5CFF'},{n:'Face Walk',i:'fwalk',c:'#FF3B30'},{n:'Root EQ',i:'eq',c:'#2FD36B'}];
 CAT.forEach((c,id)=>{c.id=id;c.meta=FX.effects[id].meta;c.p=FX.presetsFromMeta(c.meta);c.test=id<4});
-const FOLDERS=[{n:'roots',ids:[5],c:'var(--y)',open:true},{n:'space',ids:[4,7,8],c:'var(--p)',open:true},{n:'beat',ids:[6,9],c:'var(--c)',open:true},{n:'tests',ids:[0,1,2,3],c:'var(--g)',open:false}];
+const FOLDERS=[{n:'roots',ids:[5,10],c:'var(--y)',open:true},{n:'space',ids:[4,7,8,12,13],c:'var(--p)',open:true},{n:'beat',ids:[6,9,11],c:'var(--c)',open:true},{n:'audio',ids:[14],c:'var(--g)',open:true},{n:'tests',ids:[0,1,2,3],c:'var(--g)',open:false}];
 const icon=(k,sz=16)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
 const WIRE_HEX=FX.WIRE_COLOR.map(c=>c.toString(16).padStart(6,'0').toUpperCase());
 const AXES=['+X','-X','+Y','-Y','+Z','-Z'];
