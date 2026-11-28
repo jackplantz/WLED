@@ -2,8 +2,8 @@ name: WLED CI
 
 on:
   push:
-    branches:
-      - '*'
+    branches-ignore:
+      - 'cube'   # cube branch builds only its own envs (cube-build.yml)
   pull_request:
 
 jobs:

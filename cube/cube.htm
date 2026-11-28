@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cube"><meta name="theme-color" content="#0b0c10">
+<title>Cube Control</title>
+<!-- Cube control and test page for the Nonstandard LED cube. Upload to the WLED controller as /cube.htm,
+     or open from a laptop and enter the controller's IP. Written with AI (Claude). -->
+<style>
+/* VOICE: stage tool, calm and legible in a dark booth
+   IDEA: the cube itself is the control surface
+   PICTURE: orbitable 3D cube; tap edges and corners
+   COLOUR and TYPE: black booth, white ink, teal for active, orange for warnings; system fonts (works offline)
+   LAYOUT: cube left, tabs right; stacks on phones */
+:root{color-scheme:dark;--bg:#0b0c10;--ink:#eef0f3;--dim:#8a93a3;--line:#262a34;--panel:#12141b;--on:#00e6c8;--warn:#ff8a2a}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px max(3vw,12px);border-bottom:1px solid var(--line)}
+header h1{font-size:20px;margin:0 8px 0 0}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}.dot.ok{background:var(--on)}.dot.bad{background:var(--warn)}
+#status{color:var(--dim);font-size:14px;flex:1 1 200px}
+main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:14px;padding:12px max(3vw,12px) 24px;max-width:1500px;margin:0 auto}
+.fig{position:relative;min-height:min(72vh,640px);background:radial-gradient(circle at 50% 45%,#151923,#07080b 72%);border:1px solid var(--line);border-radius:10px;touch-action:none}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.hint{position:absolute;left:12px;right:12px;bottom:10px;font-size:13px;color:var(--dim);pointer-events:none;display:flex;gap:10px}
+#sel{color:var(--ink)}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{flex:1}
+section.pane{display:none}section.pane.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.card h2{font-size:16px;margin:0 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:#181b24;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px}
+button{cursor:pointer;text-align:center}button:active{transform:scale(.98)}
+button.pri{background:#0d2a29;border-color:var(--on)}button.warn{border-color:var(--warn)}
+button[aria-pressed=true]{background:#0d2a29;border-color:var(--on)}
+button:disabled{opacity:.4}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--dim)}
+label.row{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:16px;min-height:44px}
+input[type=range]{padding:0;min-height:36px;accent-color:var(--on)}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--on)}
+.small{font-size:14px;color:var(--dim)}.mono{font-family:ui-monospace,Menlo,monospace}
+.fxlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.msg{font-size:14px;color:var(--warn);margin:6px 0 0}
+ol{margin:6px 0 0;padding-left:20px}li{margin-bottom:4px}
+#ip{width:170px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.fig{min-height:56vh}}
+</style></head><body>
+<header>
+ <span class="dot" id="dot"></span><h1>Cube</h1>
+ <span id="status">Not connected. Demo mode.</span>
+ <input id="ip" placeholder="Controller IP" aria-label="Controller IP address" inputmode="decimal">
+ <button id="connect">Connect</button>
+ <button id="live" aria-pressed="false" disabled>Live view</button>
+</header>
+<main>
+ <div class="fig" id="fig"><canvas id="cv" aria-label="3D cube. Tap an edge or corner."></canvas>
+  <div class="hint"><span id="sel">Tap an edge or corner</span><span style="margin-left:auto">Drag to orbit</span></div></div>
+ <div>
+  <div class="tabs" role="tablist">
+   <button data-tab="test" aria-pressed="true">Test</button><button data-tab="fx" aria-pressed="false">Effects</button><button data-tab="layout" aria-pressed="false">Layout</button>
+  </div>
+
+  <section class="pane on" id="pane-test">
+   <div class="card"><h2>Test session</h2>
+    <p class="small">Works on the firmware already on the controller. Start saves the current look; End puts it back. Presets are not touched.</p>
+    <div class="grid"><button id="tStart" class="pri">Start test</button><button id="tEnd" class="warn">End test</button></div>
+   </div>
+   <div class="card"><h2>Patterns</h2>
+    <div class="grid">
+     <button data-test="wires">Wire colours</button><button data-test="chase">Data chase</button>
+     <button data-test="starts">Edge starts</button><button data-test="edge">Tapped edge</button>
+     <button data-test="walk">Walk edges</button><button data-test="off">All off</button>
+    </div>
+    <p class="small" id="testInfo">Tap a pattern. Colours match the wiring map.</p>
+   </div>
+   <div class="card"><h2>What to check</h2>
+    <ol class="small">
+     <li><b>Wire colours</b>: each wire lights the four edges the model shows in that colour.</li>
+     <li><b>Data chase</b>: the bright pulse leaves the controller corner and runs the way the model shows.</li>
+     <li><b>Edge starts</b>: the white LED on each edge sits at the end the data enters from.</li>
+     <li><b>Walk edges</b>: each lit edge on the cube matches the highlighted edge here.</li>
+     <li>If anything is off, fix it in Layout and run the test again.</li>
+    </ol>
+   </div>
+  </section>
+
+  <section class="pane" id="pane-fx">
+   <div class="card"><h2>Cube effects</h2>
+    <div class="fxlist" id="fxList"></div>
+    <p class="msg" id="fxMsg">Connect to load effects.</p>
+   </div>
+   <div class="card"><h2>Controls</h2>
+    <label>Brightness<input type="range" id="bri" min="1" max="255" value="128"></label>
+    <label id="lsx">Speed<input type="range" id="sx" min="0" max="255" value="128"></label>
+    <label id="lix">Intensity<input type="range" id="ix" min="0" max="255" value="128"></label>
+    <label id="lc1">Custom 1<input type="range" id="c1" min="0" max="255" value="0"></label>
+    <label id="lc2">Custom 2<input type="range" id="c2" min="0" max="255" value="0"></label>
+    <label class="row"><input type="checkbox" id="o1"><span id="lo1">Option 1</span></label>
+    <label class="row"><input type="checkbox" id="o2"><span id="lo2">Option 2</span></label>
+    <label>Palette<select id="pal"><option value="0">Default (Roots)</option></select></label>
+   </div>
+   <div class="card"><h2>Tempo and touch</h2>
+    <div class="grid"><button id="tap" class="pri">Tap BPM</button><button id="bpmClear">Use slider</button></div>
+    <p class="small" id="bpmInfo">Tap at least 4 times on the beat.</p>
+    <label class="row"><input type="checkbox" id="touchOn" checked><span>Tapping the cube lights it up</span></label>
+    <label>Touch colour<select id="tcol"><option value="00E6C8">Teal</option><option value="FF7A10">Orange</option><option value="FFFFFF">White</option></select></label>
+   </div>
+   <div class="card"><h2>Presets</h2><div class="fxlist" id="psList"></div></div>
+  </section>
+
+  <section class="pane" id="pane-layout">
+   <div class="card"><h2>Cube layout</h2>
+    <p class="small">Change these until the tests match the real cube. Every effect and this model follow them.</p>
+    <div class="grid">
+     <label>LEDs per wire<input id="lpw" type="number" min="1" max="341" value="172"></label>
+     <label>LEDs per edge<input id="lpe" type="number" min="1" max="255" value="43"></label>
+     <label>Dark LEDs per corner<input id="gap" type="number" min="0" max="40" value="0"></label>
+     <label>Wire on outputs 1–6<input id="order" value="123456" maxlength="6" class="mono"></label>
+     <label>Reversed outputs<input id="rev" value="000000" maxlength="6" class="mono"></label>
+     <span></span>
+     <label>Up is<select id="up"></select></label>
+     <label>Facing crowd<select id="front"></select></label>
+    </div>
+    <p class="msg" id="layMsg"></p>
+    <div class="grid" style="margin-top:8px"><button id="layApply" class="pri">Apply to model</button><button id="laySend">Save to cube</button></div>
+    <p class="small">Save to cube needs the Cube FX firmware. Without it, the model and tests here still use these values.</p>
+   </div>
+  </section>
+ </div>
+</main>
+<script>
+{
+// AI: below section was generated by an AI
+const WIRE_PATH=[[0,2,6,4,5],[0,1,3,2,6],[0,2,3,7,6],[0,4,5,1,3],[0,1,5,7,3],[0,4,6,7,5]];
+const WIRE_COL=['FF3B6B','16C7C7','FFB000','9A6BFF','3D8BFF','4FD16A'];
+const AXES=['+X','-X','+Y','-Y','+Z','-Z'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('cube.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cube.'+k,JSON.stringify(v))}catch(e){}}};
+
+// ---------- layout model (mirrors cube_core.h build()) ----------
+let L=Object.assign({lpw:172,lpe:43,gap:0,order:'123456',rev:'000000',up:4,front:2},store.get('layout',{}));
+const EDGES=[];for(let a=0;a<8;a++)for(const bit of [4,2,1])if(!(a&bit))EDGES.push([a,a|bit]);
+let LEDS=[],CW=[],total=0;
+function axisVec(c){const v=[0,0,0];v[c>>1]=(c&1)?-1:1;return v}
+function build(){
+ let up=L.up,fr=L.front;if((up>>1)===(fr>>1)){up=4;fr=2}
+ const u=axisVec(up),f=axisVec(fr),d=f.map(x=>-x),r=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]];
+ const W=p=>{const c=p.map(v=>2*v-1);return[c[0]*r[0]+c[1]*r[1]+c[2]*r[2],c[0]*d[0]+c[1]*d[1]+c[2]*d[2],c[0]*u[0]+c[1]*u[1]+c[2]*u[2]]};
+ CW=[];for(let k=0;k<8;k++)CW.push(W([(k>>2)&1,(k>>1)&1,k&1]));
+ LEDS=[];total=6*L.lpw;const pitch=L.lpe+L.gap;
+ for(let k=0;k<6;k++){const path=WIRE_PATH[(+L.order[k]||k+1)-1],rv=L.rev[k]==='1';
+  for(let j=0;j<L.lpw;j++){const jj=rv?L.lpw-1-j:j,s=Math.floor(jj/pitch),rr=jj%pitch;const o={wire:k,path:(+L.order[k]||k+1)-1,j,edge:-1,first:false};
+   if(s<4&&rr<L.lpe){const a=path[s],b=path[s+1],t=(rr+.5)/L.lpe,p=[0,1,2].map(ax=>{const pa=(a>>(2-ax))&1,pb=(b>>(2-ax))&1;return pa+(pb-pa)*t});
+    o.p=W(p);o.t=t;o.edge=EDGES.findIndex(e=>e[0]===Math.min(a,b)&&e[1]===Math.max(a,b));o.first=rr===0;o.from=a;o.to=b}
+   LEDS.push(o)}}
+}
+function validLayout(x){return /^[1-6]{6}$/.test(x.order)&&new Set(x.order).size===6&&/^[01]{6}$/.test(x.rev)&&x.lpe>0&&x.lpw>0&&(x.up>>1)!==(x.front>>1)}
+const cname=k=>`${(k>>2)&1}${(k>>1)&1}${k&1}`;
+
+// ---------- connection ----------
+let base='',ws=null,connected=false,hasCube=false,info=null,live=false,liveBuf=null,liveN=1,effects=[],fxMeta=[];
+const onController=location.protocol==='http:'&&location.hostname;
+$('ip').value=onController?location.host:store.get('ip','');
+if(onController){$('ip').style.display='none'}
+function setStatus(t,ok){$('status').textContent=t;$('dot').className='dot'+(ok===true?' ok':ok===false?' bad':'')}
+async function api(path,body){
+ const opt=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{};
+ const r=await fetch(base+path,opt);if(!r.ok)throw new Error(r.status);return r.json()}
+function send(obj){if(!connected){return}
+ if(ws&&ws.readyState===1){ws.send(JSON.stringify(obj))}else{api('/json/state',obj).catch(()=>{})}}
+async function connect(){
+ const host=(onController?location.host:$('ip').value.trim()).replace(/^https?:\/\//,'').replace(/\/.*$/,'');
+ if(!host){setStatus('Enter the controller IP first.',false);return}
+ if(location.protocol==='https:'){setStatus('This copy is hosted online, so the browser blocks the local cube. Open cube.htm from the controller.',false);return}
+ base='http://'+host;store.set('ip',host);setStatus('Connecting…');
+ try{
+  const j=await api('/json');info=j.info;hasCube=!!(j.state&&j.state.cube);
+  if(hasCube){const c=j.state.cube;L={lpw:c.ledsPerWire,lpe:c.ledsPerEdge,gap:c.cornerGap,order:c.order,rev:c.reversed,up:c.up,front:c.front};fillLayout();build()}
+  effects=j.effects||[];fxMeta=await api('/json/fxdata').catch(()=>[]);
+  connected=true;liveN=Math.floor((info.leds.count-1)/1024)+1;
+  setStatus(`${info.name||'WLED'} · v${info.ver} · ${info.release||''} · ${info.leds.count} LEDs${hasCube?' · Cube FX':' · stock firmware'}`,true);
+  $('live').disabled=false;openWs(host);loadFx(j);loadPresets();
+  if(info.leds.count!==total)$('layMsg').textContent=`Controller has ${info.leds.count} LEDs; layout expects ${total}.`;
+ }catch(e){connected=false;setStatus('Could not reach the controller. Check the IP and that this device is on the cube’s Wi-Fi.',false)}
+}
+function openWs(host){
+ try{ws=new WebSocket('ws://'+host+'/ws');ws.binaryType='arraybuffer'}catch(e){ws=null;return}
+ ws.onmessage=e=>{if(typeof e.data!=='string'){const b=new Uint8Array(e.data);if(b[0]===76){const off=b[1]===2?4:2;liveBuf=b.subarray(off)}}};
+ ws.onopen=()=>{if(live)ws.send('{"lv":true}')};
+ ws.onclose=()=>{setTimeout(()=>{if(connected)openWs(host)},2000)};
+}
+$('connect').onclick=connect;
+$('live').onclick=()=>{live=!live;$('live').setAttribute('aria-pressed',live);if(ws&&ws.readyState===1)ws.send(JSON.stringify({lv:live}));if(!live)liveBuf=null};
+
+// ---------- tests (stock firmware: per-LED "i" API on segment 0) ----------
+let saved=null,testMode=null,selEdge=0,walkT=null,chaseT=null,painted=new Set();
+const local=new Array(4096).fill(null);   // what the model shows in demo/test mode
+function dim(hex,f){return [0,2,4].map(i=>Math.round(parseInt(hex.substr(i,2),16)*f).toString(16).padStart(2,'0')).join('').toUpperCase()}
+function runs(pred,col){const out=[];let s=-1,c=null;for(let i=0;i<=LEDS.length;i++){const ok=i<LEDS.length&&pred(LEDS[i],i),ci=ok?col(i):null;
+ if(s>=0&&(!ok||ci!==c)){out.push(s,i,c);s=-1}if(ok&&s<0){s=i;c=ci}}return out}
+async function startTest(){
+ if(connected&&!saved){try{saved=await api('/json/state')}catch(e){}}
+ const segs=[{id:0,start:0,stop:stripLen(),frz:false,fx:0,on:true}];
+ if(saved&&saved.seg)for(const s of saved.seg)if(s.id>0)segs.push({id:s.id,stop:0});
+ send({on:true,bri:Math.max(80,saved?saved.bri:128),seg:segs});
+ $('testInfo').textContent='Test running. End test restores the previous look.';
+}
+async function endTest(){
+ stopAnim();testMode=null;local.fill(null);
+ if(connected&&saved){const s=Object.assign({},saved);delete s.cube;s.seg=(saved.seg||[]).map(x=>Object.assign({},x,{frz:false}));send(s);saved=null}
+ $('testInfo').textContent='Test ended.';
+}
+function pixels(arr){send({seg:[{id:0,i:arr}]})}
+function stopAnim(){clearInterval(walkT);clearInterval(chaseT);walkT=chaseT=null}
+function showRuns(arr){local.fill('000000');for(let i=0;i<arr.length;i+=3){for(let k=arr[i];k<arr[i+1];k++)local[k]=arr[i+2]}pixels(arr)}
+const T={
+ wires(){showRuns([0,stripLen(),'000000',...runs(l=>l.edge>=0,i=>WIRE_COL[LEDS[i].path])]);$('testInfo').textContent='Each wire in its model colour.'},
+ starts(){const arr=[0,stripLen(),'000000',...runs(l=>l.edge>=0,i=>dim(WIRE_COL[LEDS[i].path],.12))];LEDS.forEach((l,i)=>{if(l.first)arr.push(i,i+1,'FFFFFF')});
+  showRuns(arr);$('testInfo').textContent='White LED = where data enters each edge.'},
+ chase(){let h=0;const step=()=>{const arr=[];for(let k=0;k<6;k++){const s=k*L.lpw,c=WIRE_COL[LEDS[s].path];arr.push(s,s+L.lpw,dim(c,.1));const a=s+Math.min(h,L.lpw),b=s+Math.min(h+12,L.lpw);if(a<b)arr.push(a,b,c)}showRuns(arr);h=(h+6)%(L.lpw+20)};step();chaseT=setInterval(step,150);
+  $('testInfo').textContent='Pulses run in data direction from the controller corner.'},
+ edge(){showEdge(selEdge)},
+ walk(){let e=0;const step=()=>{showEdge(e);e=(e+1)%12};step();walkT=setInterval(step,2500)},
+ off(){showRuns([0,stripLen(),'000000'])}
+};
+function stripLen(){return connected&&info?info.leds.count:total}
+function showEdge(e){selEdge=e;const arr=[0,stripLen(),'000000',...runs(l=>l.edge===e,i=>WIRE_COL[LEDS[i].path])];showRuns(arr);
+ const ws_=[...new Set(LEDS.filter(l=>l.edge===e).map(l=>l.path+1))];
+ $('testInfo').textContent=`Edge ${e}: ${cname(EDGES[e][0])}–${cname(EDGES[e][1])}, wires ${ws_.join(' and ')}.`;$('sel').textContent=$('testInfo').textContent}
+$('tStart').onclick=startTest;$('tEnd').onclick=endTest;
+document.querySelectorAll('[data-test]').forEach(b=>b.onclick=async()=>{stopAnim();if(connected&&!saved)await startTest();testMode=b.dataset.test;
+ document.querySelectorAll('[data-test]').forEach(x=>x.setAttribute('aria-pressed',x===b));T[testMode]()});
+
+// ---------- effects ----------
+let curFx=null;
+function loadFx(j){
+ const list=[];effects.forEach((n,id)=>{if(/^Cube/.test(n))list.push({id,n,meta:fxMeta[id]||''})});
+ $('fxList').innerHTML=list.map(f=>`<button data-fx="${f.id}">${esc(f.n.replace(/^Cube(?: Test)?: /,''))}${/Test/.test(f.n)?' (test)':''}</button>`).join('');
+ $('fxMsg').textContent=list.length?'':'Cube FX firmware is not installed yet. Tests still work.';
+ const s=j.state.seg&&j.state.seg[0];if(s){['sx','ix','c1','c2'].forEach(k=>{if(s[k]!=null)$(k).value=s[k]});$('o1').checked=!!s.o1;$('o2').checked=!!s.o2;$('bri').value=j.state.bri}
+ api('/json/palettes').then(p=>{$('pal').innerHTML='<option value="0">Default (Roots)</option>'+p.slice(1).map((n,i)=>`<option value="${i+1}">${esc(n)}</option>`).join('')}).catch(()=>{});
+}
+function labelFx(meta){const parts=(meta.split('@')[1]||'').split(';')[0].split(',');const set=(id,lab,i)=>{const t=parts[i];$(id).style.display=t===''&&i>1?'none':'';const el=$(id).querySelector?$(id):null;if(el&&el.firstChild&&el.firstChild.nodeType===3)el.firstChild.textContent=t&&t!=='!'?t:lab};
+ set('lsx','Speed',0);set('lix','Intensity',1);set('lc1','Custom 1',2);set('lc2','Custom 2',3);
+ const o1=parts[5],o2=parts[6];$('lo1').textContent=o1||'Option 1';$('lo2').textContent=o2||'Option 2';$('o1').parentNode.style.display=o1?'':'none';$('o2').parentNode.style.display=o2?'':'none'}
+$('fxList').onclick=e=>{const b=e.target.closest('button');if(!b)return;stopAnim();testMode=null;local.fill(null);curFx=+b.dataset.fx;
+ document.querySelectorAll('[data-fx]').forEach(x=>x.setAttribute('aria-pressed',x===b));labelFx(fxMeta[curFx]||'');
+ send({on:true,seg:[{id:0,start:0,stop:stripLen(),fx:curFx,frz:false}]})};
+['sx','ix','c1','c2'].forEach(k=>$(k).oninput=()=>send({seg:[{id:0,[k]:+$(k).value}]}));
+['o1','o2'].forEach(k=>$(k).onchange=()=>send({seg:[{id:0,[k]:$(k).checked}]}));
+$('bri').oninput=()=>send({bri:+$('bri').value});$('pal').onchange=()=>send({seg:[{id:0,pal:+$('pal').value}]});
+let taps=[];$('tap').onclick=()=>{const t=performance.now();taps=taps.filter(x=>t-x<3000);taps.push(t);if(taps.length>=4){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1),bpm=Math.round(60000/iv);$('bpmInfo').textContent=`${bpm} BPM`;send({cube:{bpm}})}else $('bpmInfo').textContent=`${taps.length} taps…`};
+$('bpmClear').onclick=()=>{taps=[];send({cube:{bpm:0}});$('bpmInfo').textContent='Using the speed slider.'};
+async function loadPresets(){try{const p=await api('/presets.json');const ids=Object.keys(p).filter(k=>k!=='0'&&p[k].n);
+ $('psList').innerHTML=ids.length?ids.map(k=>`<button data-ps="${esc(k)}">${esc(p[k].n)}</button>`).join(''):'<p class="small">No presets saved.</p>'}catch(e){$('psList').innerHTML='<p class="small">Presets unavailable.</p>'}}
+$('psList').onclick=e=>{const b=e.target.closest('button');if(b){stopAnim();testMode=null;local.fill(null);send({ps:+b.dataset.ps})}};
+
+// ---------- layout tab ----------
+function fillLayout(){$('lpw').value=L.lpw;$('lpe').value=L.lpe;$('gap').value=L.gap;$('order').value=L.order;$('rev').value=L.rev;$('up').value=L.up;$('front').value=L.front}
+['up','front'].forEach(id=>$(id).innerHTML=AXES.map((a,i)=>`<option value="${i}">${a}</option>`).join(''));
+function readLayout(){return{lpw:+$('lpw').value,lpe:+$('lpe').value,gap:+$('gap').value,order:$('order').value.trim(),rev:$('rev').value.trim(),up:+$('up').value,front:+$('front').value}}
+$('layApply').onclick=()=>{const n=readLayout();if(!validLayout(n)){$('layMsg').textContent='Check the values: order uses each of 1–6 once, reversed is six 0s or 1s, up and front on different axes.';return}
+ L=n;store.set('layout',L);build();$('layMsg').textContent='Model updated.';if(testMode&&T[testMode]){stopAnim();T[testMode]()}};
+$('laySend').onclick=()=>{$('layApply').onclick();if(!validLayout(L))return;if(!hasCube){$('layMsg').textContent='Saved here only. The controller needs the Cube FX firmware to store it.';return}
+ send({cube:{layout:{ledsPerWire:L.lpw,ledsPerEdge:L.lpe,cornerGap:L.gap,order:L.order,reversed:L.rev,up:L.up,front:L.front},save:true}});$('layMsg').textContent='Saved to the cube.'};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+b.dataset.tab))});
+
+// ---------- 3D view, picking and touch ----------
+const cv=$('cv'),fig=$('fig'),ctx=cv.getContext('2d');let az=-0.35,el=0.38,drag=null,proj=null,flash=[];
+function basis(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);const d=[sa*ce,ca*ce,-se],r=[ca,-sa,0];return{r,u:[r[1]*d[2]-r[2]*d[1],r[2]*d[0]-r[0]*d[2],r[0]*d[1]-r[1]*d[0]],d}}
+function size(){const b=fig.getBoundingClientRect(),dp=devicePixelRatio||1;cv.width=b.width*dp;cv.height=b.height*dp;ctx.setTransform(dp,0,0,dp,0,0)}
+const ro=new ResizeObserver(size);ro.observe(fig);
+function draw(){
+ const W=cv.clientWidth,H=cv.clientHeight,s=Math.min(W,H)*.3,{r,u,d}=basis();
+ const P=p=>[W/2+s*(p[0]*r[0]+p[1]*r[1]+p[2]*r[2]),H/2-s*(p[0]*u[0]+p[1]*u[1]+p[2]*u[2]),p[0]*d[0]+p[1]*d[1]+p[2]*d[2]];proj=P;
+ ctx.clearRect(0,0,W,H);ctx.lineCap='round';
+ EDGES.forEach((e,i)=>{const a=P(CW[e[0]]),b=P(CW[e[1]]);ctx.strokeStyle=i===selEdge&&(testMode==='edge'||testMode==='walk')?'rgba(0,230,200,.35)':'rgba(255,255,255,.07)';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()});
+ const now=performance.now();flash=flash.filter(f=>now-f.t<1200);
+ ctx.globalCompositeOperation='lighter';
+ const n=LEDS.length;
+ for(let i=0;i<n;i++){const l=LEDS[i];if(l.edge<0)continue;let col=null;
+  if(live&&liveBuf){const k=Math.floor(i/liveN)*3;if(k+2<liveBuf.length){const R=liveBuf[k],G=liveBuf[k+1],B=liveBuf[k+2];if(R+G+B>3)col=`rgb(${R},${G},${B})`}}
+  else if(local[i]&&local[i]!=='000000')col='#'+local[i];
+  else if(!connected&&!testMode)col='#'+dim(WIRE_COL[l.path],.35);
+  for(const f of flash){if(f.edge!=null&&f.edge===l.edge)col='#'+f.col;
+   else if(f.corner!=null&&(l.from===f.corner||l.to===f.corner)){const dd=l.from===f.corner?l.t:1-l.t;if(dd<(now-f.t)/500)col='#'+f.col}}
+  if(!col)continue;const q=P(l.p),off=(l.path%2?1.6:-1.6);ctx.fillStyle=col;ctx.globalAlpha=.5;ctx.beginPath();ctx.arc(q[0]+off,q[1],4.5,0,7);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(q[0]+off,q[1],1.8,0,7);ctx.fill()}
+ ctx.globalCompositeOperation='source-over';
+ ctx.font='12px ui-monospace,Menlo,monospace';ctx.textAlign='center';
+ for(let k=0;k<8;k++){const q=P(CW[k]),c=P([0,0,0]),dx=q[0]-c[0],dy=q[1]-c[1],m=Math.hypot(dx,dy)||1;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(q[0],q[1],3.5,0,7);ctx.fill();ctx.fillStyle=k===0?'#fff':'#9aa3b2';ctx.fillText(cname(k)+(k===0?' data in':''),q[0]+dx/m*26,q[1]+dy/m*20+4)}
+ const cm=P([0,-1.6,-1]);ctx.fillStyle='#8a93a3';ctx.font='13px -apple-system,sans-serif';ctx.fillText('crowd',cm[0],cm[1]);
+}
+function pick(x,y){if(!proj)return null;let best=null;
+ for(let k=0;k<8;k++){const q=proj(CW[k]),dd=Math.hypot(q[0]-x,q[1]-y);if(dd<26&&(!best||dd<best.d))best={d:dd,corner:k}}
+ if(best)return best;
+ EDGES.forEach((e,i)=>{const a=proj(CW[e[0]]),b=proj(CW[e[1]]),vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy))),dd=Math.hypot(a[0]+t*vx-x,a[1]+t*vy-y);if(dd<24&&(!best||dd<best.d))best={d:dd,edge:i}});return best}
+let downAt=null;
+fig.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,az,el];downAt=[e.clientX,e.clientY,performance.now()];fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!drag)return;az=drag[2]+(e.clientX-drag[0])*.01;el=Math.max(-1.3,Math.min(1.3,drag[3]+(e.clientY-drag[1])*.01))});
+fig.addEventListener('pointerup',e=>{drag=null;if(!downAt)return;const moved=Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1]);downAt=null;if(moved>8)return;
+ const b=fig.getBoundingClientRect(),h=pick(e.clientX-b.left,e.clientY-b.top);if(!h)return;tapped(h)});
+function tapped(h){const col=$('tcol').value;
+ if(h.edge!=null){selEdge=h.edge;const ws_=[...new Set(LEDS.filter(l=>l.edge===h.edge).map(l=>l.path+1))];$('sel').textContent=`Edge ${h.edge}: ${cname(EDGES[h.edge][0])}–${cname(EDGES[h.edge][1])} · wires ${ws_.join(', ')}`}
+ else $('sel').textContent=`Corner ${cname(h.corner)}`;
+ if(testMode==='edge'&&h.edge!=null){T.edge();return}
+ if(!$('touchOn').checked)return;
+ flash.push({t:performance.now(),edge:h.edge,corner:h.corner,col});
+ if(!connected)return;
+ if(hasCube)send({cube:{touch:h.edge!=null?{e:h.edge,col,dur:1200}:{c:h.corner,col,dur:1500}}});
+ else if(h.edge!=null){if(!saved)startTest();const on=!painted.has(h.edge);on?painted.add(h.edge):painted.delete(h.edge);
+  const arr=runs(l=>l.edge===h.edge,()=>on?col:'000000');arr.forEach((v,i)=>{if(i%3===0)for(let k=v;k<arr[i+1];k++)local[k]=on?col:null});pixels(arr)}
+}
+function loop(){draw();requestAnimationFrame(loop)}
+fillLayout();build();size();loop();
+if(onController)connect();
+// AI: end
+}
+</script></body></html>

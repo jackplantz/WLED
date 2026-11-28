@@ -1,0 +1,62 @@
+name: Cube FX firmware
+
+# Builds WLED 16 with the cube_fx usermod. Run it from the Actions tab ("Run workflow"):
+# set release_name to the exact "release" shown on the controller's Info page so OTA accepts the file.
+on:
+  workflow_dispatch:
+    inputs:
+      release_name:
+        description: 'Release name from the controller Info page (blank = WLED default for each build)'
+        type: string
+        default: ''
+  push:
+    branches: [cube]
+    paths: ['usermods/cube_fx/**', 'cube/**', '.github/workflows/cube-build.yml']
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.env }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { env: cube_esp32,         default_release: ESP32 }
+          - { env: cube_esp32_eth,     default_release: ESP32_Ethernet }
+          - { env: cube_esp32_16M,     default_release: ESP32_16M }
+          - { env: cube_esp32_16M_eth, default_release: ESP32_16M_Ethernet }
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: '.nvmrc'
+        cache: 'npm'
+    - run: npm ci
+    - uses: actions/cache@v4
+      with:
+        path: |
+          ~/.platformio/.cache
+          ~/.buildcache
+        key: pio-cube-${{ matrix.env }}-${{ hashFiles('platformio.ini', 'cube/platformio_cube.ini') }}
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+        cache: 'pip'
+    - run: pip install -r requirements.txt
+    - name: Build firmware
+      env:
+        CUBE_RELEASE: ${{ inputs.release_name != '' && inputs.release_name || matrix.default_release }}
+      run: |
+        cp cube/platformio_cube.ini platformio_override.ini
+        echo "Release name: $CUBE_RELEASE"
+        pio run -e ${{ matrix.env }}
+        mkdir -p out
+        cp build_output/release/*.bin out/ 2>/dev/null || cp .pio/build/${{ matrix.env }}/firmware.bin out/${{ matrix.env }}_$CUBE_RELEASE.bin
+        ls -la out
+    - uses: actions/upload-artifact@v4
+      with:
+        name: ${{ matrix.env }}
+        path: out/*.bin

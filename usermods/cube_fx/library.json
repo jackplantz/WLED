@@ -1,0 +1,5 @@
+{
+  "name": "cube_fx",
+  "build": { "libArchive": false },
+  "dependencies": {}
+}
