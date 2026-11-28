@@ -74,12 +74,12 @@ static const char _data_CUBE_WIRESOLID[] PROGMEM = "Cube Test: Wire ID@,Brightne
 static const char _data_CUBE_WIREID[]  PROGMEM = "Cube Test: Wire ID Pulse@Pulse speed;;;1;sx=128";
 static const char _data_CUBE_EDGE[]    PROGMEM = "Cube Test: Edge Walker@Auto speed,Edge (max = auto);;;1;sx=128,ix=0";
 static const char _data_CUBE_AXIS[]    PROGMEM = "Cube Test: Axis Sweep@Speed;;;1;sx=128";
-static const char _data_CUBE_PLANE[]   PROGMEM = "Cube: Plane Sweep@Speed,Thickness,Direction,Trail,,Bounce,Two planes;;!;1;sx=96,ix=110,c1=0,c2=120,pal=0";
-static const char _data_CUBE_ROOT[]    PROGMEM = "Cube: Root Lightning@Growth,Strike rate,Corner,Root glow,,Random corner;;!;1;sx=160,ix=150,c1=0,c2=128,o1=1,pal=0";
-static const char _data_CUBE_PULSE[]   PROGMEM = "Cube: Corner Pulse@BPM,Thickness,,,,Random corner;;!;1;sx=145,ix=90,pal=0";
-static const char _data_CUBE_WAVES[]   PROGMEM = "Cube: Interference@Wave speed,Contrast,Wavelength,,,Three sources;;!;1;sx=90,ix=96,c1=100,pal=0";
-static const char _data_CUBE_NOISE[]   PROGMEM = "Cube: Noise Field@Flow,Contrast,Scale,,,Rise;;!;1;sx=64,ix=96,c1=96,o1=1,pal=0";
-static const char _data_CUBE_STROBE[]  PROGMEM = "Cube: BPM Strobe@BPM,Decay,,,,Double time,Random order;;!;1;sx=145,ix=96,pal=0";
+static const char _data_CUBE_PLANE[]   PROGMEM = "Cube: Plane Sweep@Speed,Thickness,Direction,Trail,,Bounce,Two planes;!,!,Accent;!;1;sx=96,ix=110,c1=0,c2=120,pal=0";
+static const char _data_CUBE_ROOT[]    PROGMEM = "Cube: Root Lightning@Growth,Strike rate,Corner,Root glow,,Random corner;!,!,Accent;!;1;sx=160,ix=150,c1=0,c2=128,o1=1,pal=0";
+static const char _data_CUBE_PULSE[]   PROGMEM = "Cube: Corner Pulse@BPM,Thickness,Expansion,Wake,,Random corner;!,!,Accent;!;1;sx=145,ix=90,c1=93,c2=0,pal=0";
+static const char _data_CUBE_WAVES[]   PROGMEM = "Cube: Interference@Wave speed,Contrast,Wavelength,Drift,,Three sources;!,!,Accent;!;1;sx=90,ix=96,c1=100,c2=128,pal=0";
+static const char _data_CUBE_NOISE[]   PROGMEM = "Cube: Noise Field@Flow,Contrast,Scale,Sparse,,Rise;!,!,Accent;!;1;sx=64,ix=96,c1=96,c2=0,o1=1,pal=0";
+static const char _data_CUBE_STROBE[]  PROGMEM = "Cube: BPM Strobe@BPM,Decay,Chase,Flicker,,Double time,Random order;!,!,Accent;!;1;sx=145,ix=96,c1=0,c2=0,pal=0";
 
 static const char _data_CUBE_WAVEGUIDE[] PROGMEM = "Cube: Waveguide@Wave speed,Damping,Pulse width,Pluck every,,Random edge,Signed colours;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=0,o2=1,pal=0";
 static const char _data_CUBE_SYNC[]    PROGMEM = "Cube: Synchrony@BPM,Coupling,Spread,Pulse width,,Scramble 8 beats,Antiphase,Colour by phase;!,!,Accent;!;1;sx=128,ix=100,c1=200,c2=100,pal=0";

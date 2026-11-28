@@ -225,7 +225,9 @@
       var d = F(F(F(wx(g, L) * nx) + F(wy(g, L) * ny)) + F(wz(g, L) * nz));
       var e = planeLevel(d, pos, dir);
       if (c.o2) { var e2 = planeLevel(d, -pos, -dir); if (e2 > e) e = e2; }
-      c.set(i, colorAt(c, Math.trunc(F(40 + F(e * 215))) & 255, u8(e)));
+      var col = colorAt(c, Math.trunc(F(40 + F(e * 215))) & 255, u8(e));
+      if (e > 0.92) col = addSat(col, accentCol(c, u8(F(F(e - 0.92) * 7))));
+      c.set(i, col);
     }
   }
 
@@ -256,7 +258,9 @@
       var e2 = behind < 0.25 ? 1 : F(F(0.35) + F(F(0.65) / F(1 + F(behind * 3))));
       e2 = F(F(e2 * fade) + F(flash * F(0.8)));
       e2 = F(e2 * F(F(0.75) + F((m.rand8() & 63) * F(0.25 / 63))));
-      c.set(i, addSat(baseCol, colorAt(c, u8(F(F(0.25) + F(e2 * F(0.75)))), u8(e2))));
+      var col = addSat(baseCol, colorAt(c, u8(F(F(0.25) + F(e2 * F(0.75)))), u8(e2)));
+      if (flash > 0) col = addSat(col, accentCol(c, u8(F(flash * F(0.6)))));
+      c.set(i, col);
     }
   }
 
@@ -271,7 +275,7 @@
       dv.setUint32(o, c.now, true); dv.setUint8(o + 4, c.o1 ? (m.rand8() & 7) : (n & 7)); dv.setUint8(o + 5, (n * 37) & 255);
     }
     var th = F(F(0.12) + F(c.intensity * F(0.5 / 255)));
-    var vel = F(F(3.6) / F(beatMs * F(1.6)));
+    var vel = F(F(3.6) / F(beatMs * F(F(0.8) + F(c.c1 * F(2.2 / 255))))), tail = F(c.c2 * F(1.2 / 255));
     for (var i = 0; i < c.len; i++) {
       var L = ledFor(c, g, i);
       if (L < 0) { c.set(i, 0); continue; }
@@ -284,8 +288,13 @@
         var P = g.cornerW[dv.getUint8(k * 8 + 4)];
         var dx = F(wx(g, L) - P[0]), dy = F(wy(g, L) - P[1]), dz = F(wz(g, L) - P[2]);
         var dist = m.sqrtf(F(F(F(dx * dx) + F(dy * dy)) + F(dz * dz)));
-        var e = F(clamp01(F(1 - F(F(dist > r ? dist - r : r - dist) / th))) * clamp01(F(F(1.2) - F(r / F(3.6)))));
-        if (e > 0) col = addSat(col, colorAt(c, c.usePal ? (Math.trunc(F(dv.getUint8(k * 8 + 5) + F(dist * 40))) & 255) : u8(F(F(0.3) + F(e * F(0.7)))), u8(e)));
+        var e0 = clamp01(F(1 - F(F(dist > r ? dist - r : r - dist) / th)));
+        if (dist < r && tail > 0) { var et = F(clamp01(F(1 - F(F(r - dist) / F(th + tail)))) * F(0.6)); if (et > e0) e0 = et; }
+        var e = F(e0 * clamp01(F(F(1.2) - F(r / F(3.6)))));
+        if (e > 0) {
+          col = addSat(col, colorAt(c, c.usePal ? (Math.trunc(F(dv.getUint8(k * 8 + 5) + F(dist * 40))) & 255) : u8(F(F(0.3) + F(e * F(0.7)))), u8(e)));
+          if (e0 > 0.9) col = addSat(col, accentCol(c, u8(F(F(F(e0 - 0.9) * 5) * e))));
+        }
       }
       c.set(i, col);
     }
@@ -294,9 +303,9 @@
   function fxInterference(c, g) {
     var m = CubeFX.math, t = F(F(c.now) * F(0.001));
     var w = F(F(0.15) + F(c.speed * F(1.2 / 255))), k = F(F(0.8) + F(c.c1 * F(3.5 / 255)));
-    var ns = c.o1 ? 3 : 2, S = [], s;
+    var ns = c.o1 ? 3 : 2, S = [], s, drift = F(F(0.25) + F(c.c2 * F(1.5 / 255)));
     for (s = 0; s < ns; s++) {
-      var a = F(F(t * F(F(0.05) + F(s * F(0.031)))) + F(s * F(0.33)));
+      var a = F(F(F(t * F(F(0.05) + F(s * F(0.031)))) * drift) + F(s * F(0.33)));
       S.push([F(F(0.8) * sinT(a)), F(F(0.8) * sinT(F(F(a * F(1.3)) + 0.25))), F(F(0.8) * sinT(F(F(a * F(0.7)) + 0.5)))]);
     }
     var gamma = F(1 + F(c.intensity * F(5 / 255)));
@@ -310,13 +319,15 @@
       }
       var e = clamp01(F(F(F(v / ns) + 1) * F(0.5)));
       var b = e; for (var p = 1; p < gamma; p += 1) b = F(b * e);
-      c.set(i, colorAt(c, u8(e), u8(b)));
+      var col = colorAt(c, u8(e), u8(b));
+      if (e > 0.9) col = addSat(col, accentCol(c, u8(F(F(F(e - 0.9) * 5) * b))));
+      c.set(i, col);
     }
   }
 
   function fxNoiseField(c, g) {
     var m = CubeFX.math, t = Math.imul(c.now, 1 + (c.speed >> 4)) >>> 0;
-    var sc = F(40 + F(c.c1 * F(220 / 255))), t12 = Math.floor(t / 12), t20 = Math.floor(t / 20);
+    var thr = F(c.c2 * F(0.5 / 255)), sc = F(40 + F(c.c1 * F(220 / 255))), t12 = Math.floor(t / 12), t20 = Math.floor(t / 20);
     var gain = F(1 + F(c.intensity / 64));                   // 1.f + c.intensity / 64.f
     for (var i = 0; i < c.len; i++) {
       var L = ledFor(c, g, i);
@@ -325,7 +336,10 @@
       var nz = (Math.trunc(F(F(wz(g, L) + 1) * sc)) - (c.o1 ? t12 : 0)) & 0xFFFF;   // integer subtraction, wraps like the C++
       var n = m.noise8((nx * 16) & 0xFFFF, (ny * 16 + (c.o1 ? 0 : t12)) & 0xFFFF, (nz * 16 + t20) & 0xFFFF);
       var e = clamp01(F(F(F(F(n - 128) * gain) / 255) + 0.5));
-      c.set(i, colorAt(c, u8(e), u8(F(e * e))));
+      e = clamp01(F(F(e - thr) / F(1 - thr)));
+      var col = colorAt(c, u8(e), u8(F(e * e)));
+      if (e > 0.9) col = addSat(col, accentCol(c, u8(F(F(F(e - 0.9) * 6) * e))));
+      c.set(i, col);
     }
   }
 
@@ -342,10 +356,15 @@
     var age = F(F((c.now - c.step) >>> 0) / beatMs);
     var decay = F(F(0.08) + F(c.intensity * F(0.85 / 255)));
     var e = clamp01(F(1 - F(age / decay)));
+    var ch = F(c.c1 * F(0.4 / 255)), fl = F(c.c2 * F(0.85 / 255)), off = Math.floor(c.now / 20) & 1;
     for (var i = 0; i < c.len; i++) {
       var L = ledFor(c, g, i);
       if (L < 0 || !(g.edgeGroup[g.edge[L]] & grp)) { c.set(i, 0); continue; }
-      c.set(i, colorAt(c, c.usePal ? ((c.aux0 * 32) & 255) : u8(F(F(0.55) + F(e * F(0.45)))), u8(e)));
+      var delay = F(ch * F(g.t[L] * K255)), ee = age < delay ? 0 : clamp01(F(1 - F(F(age - delay) / decay)));
+      if (off) ee = F(ee * F(1 - fl));
+      var col = colorAt(c, c.usePal ? ((c.aux0 * 32) & 255) : u8(F(F(0.55) + F(ee * F(0.45)))), u8(ee));
+      if (ee > 0.85) col = addSat(col, accentCol(c, u8(F(F(ee - 0.85) * 4))));
+      c.set(i, col);
     }
   }
 
@@ -800,12 +819,12 @@
     ['Cube Test: Wire ID Pulse@Pulse speed;;;1;sx=128', fxWireId],
     ['Cube Test: Edge Walker@Auto speed,Edge (max = auto);;;1;sx=128,ix=0', fxEdgeWalker],
     ['Cube Test: Axis Sweep@Speed;;;1;sx=128', fxAxisTest],
-    ['Cube: Plane Sweep@Speed,Thickness,Direction,Trail,,Bounce,Two planes;;!;1;sx=96,ix=110,c1=0,c2=120,pal=0', fxPlaneSweep],
-    ['Cube: Root Lightning@Growth,Strike rate,Corner,Root glow,,Random corner;;!;1;sx=160,ix=150,c1=0,c2=128,o1=1,pal=0', fxRootLightning],
-    ['Cube: Corner Pulse@BPM,Thickness,,,,Random corner;;!;1;sx=145,ix=90,pal=0', fxCornerPulse],
-    ['Cube: Interference@Wave speed,Contrast,Wavelength,,,Three sources;;!;1;sx=90,ix=96,c1=100,pal=0', fxInterference],
-    ['Cube: Noise Field@Flow,Contrast,Scale,,,Rise;;!;1;sx=64,ix=96,c1=96,o1=1,pal=0', fxNoiseField],
-    ['Cube: BPM Strobe@BPM,Decay,,,,Double time,Random order;;!;1;sx=145,ix=96,pal=0', fxBpmStrobe],
+    ['Cube: Plane Sweep@Speed,Thickness,Direction,Trail,,Bounce,Two planes;!,!,Accent;!;1;sx=96,ix=110,c1=0,c2=120,pal=0', fxPlaneSweep],
+    ['Cube: Root Lightning@Growth,Strike rate,Corner,Root glow,,Random corner;!,!,Accent;!;1;sx=160,ix=150,c1=0,c2=128,o1=1,pal=0', fxRootLightning],
+    ['Cube: Corner Pulse@BPM,Thickness,Expansion,Wake,,Random corner;!,!,Accent;!;1;sx=145,ix=90,c1=93,c2=0,pal=0', fxCornerPulse],
+    ['Cube: Interference@Wave speed,Contrast,Wavelength,Drift,,Three sources;!,!,Accent;!;1;sx=90,ix=96,c1=100,c2=128,pal=0', fxInterference],
+    ['Cube: Noise Field@Flow,Contrast,Scale,Sparse,,Rise;!,!,Accent;!;1;sx=64,ix=96,c1=96,c2=0,o1=1,pal=0', fxNoiseField],
+    ['Cube: BPM Strobe@BPM,Decay,Chase,Flicker,,Double time,Random order;!,!,Accent;!;1;sx=145,ix=96,c1=0,c2=0,pal=0', fxBpmStrobe],
     ['Cube: Waveguide@Wave speed,Damping,Pulse width,Pluck every,,Random edge,Signed colours;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=0,o2=1,pal=0', fxWaveguide],
     ['Cube: Synchrony@BPM,Coupling,Spread,Pulse width,,Scramble 8 beats,Antiphase,Colour by phase;!,!,Accent;!;1;sx=128,ix=100,c1=200,c2=100,pal=0', fxSynchrony],
     ['Cube: Edge Modes@Speed,Spread,Harmonics,Beating,,Pluck on beat,Signed colours,Depth modes;!,!,Accent;!;1;sx=96,ix=70,c1=30,c2=40,o2=1,pal=0', fxEdgeModes],
