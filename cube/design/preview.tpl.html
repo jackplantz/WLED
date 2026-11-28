@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cube Effects Preview</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: show-prep monitor for a light sculpture
+   IDEA: the cube in a dark room running the exact frames the firmware code produced
+   PICTURE: orbitable 3D cube playing each recorded effect
+   COLOUR and TYPE: black room, white ink, effect colours only; IBM Plex Sans
+   LAYOUT: cube large, effect list beside it, notes under */
+:root{color-scheme:dark;--bg:#0b0c10;--ink:#eef0f3;--dim:#8a93a3;--line:#232731;--panel:#11131a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+p{max-width:68ch;margin:0 0 10px}.dim{color:var(--dim)}
+.stage{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-top:18px}
+.fig{position:relative;min-height:480px;background:radial-gradient(circle at 50% 45%,#141822,#07080b 70%);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:grab}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;left:12px;right:12px;bottom:10px;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--dim);pointer-events:none}
+.list{display:flex;flex-direction:column;gap:6px}
+button{font:inherit;font-size:15px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px;text-align:left;cursor:pointer}
+button[aria-pressed=true]{border-color:#00e6c8;background:#0f1d1d}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1;text-align:center}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px;font-size:15px}
+.tag{font-size:13px;color:var(--dim)}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}.fig{min-height:380px}}
+</style></head><body>
+<section class="band">
+<h1>Cube effects preview</h1>
+<p class="dim">Recorded from the same C++ effect code that compiles into the cube's firmware, run on the 3D model with the default layout (43 LEDs per edge, Z up, +Y face toward the crowd). The noise and random functions are desktop stand-ins, so textures differ slightly on the real cube. Effects code written with AI (Claude).</p>
+<div class="stage">
+ <div class="fig" id="fig"><canvas id="cv" aria-label="3D cube playing the selected effect"></canvas><div class="hud"><span id="nm"></span><span style="margin-left:auto">Drag to orbit</span></div></div>
+ <div>
+  <div class="list" id="list"></div>
+  <div class="row" style="margin-top:10px"><button id="play" aria-pressed="true">Pause</button><button id="view">Crowd view</button></div>
+  <div class="note"><b id="title"></b><br><span id="note"></span></div>
+ </div>
+</div>
+<p class="tag" style="margin-top:14px">Loading frames takes a moment on slow connections.</p>
+</section>
+<script>
+{
+const IDX=%%IDX%%,GEO=%%GEO%%,NOTES=%%NOTES%%,B64="%%DATA%%";
+const N=IDX.leds,cv=document.getElementById('cv'),fig=document.getElementById('fig'),ctx=cv.getContext('2d');
+let frames=null,clip=0,offs=[],playing=true,az=-0.35,el=0.38,drag=null,t0=performance.now();
+let o=0;for(const c of IDX.clips){offs.push(o);o+=c.frames}
+async function load(){const bin=Uint8Array.from(atob(B64),c=>c.charCodeAt(0));
+ try{const s=new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));frames=new Uint8Array(await new Response(s).arrayBuffer())}catch(e){document.getElementById('nm').textContent='This browser cannot unpack the frames'}}
+const list=document.getElementById('list');
+list.innerHTML=IDX.clips.map((c,i)=>`<button data-i="${i}" aria-pressed="${i===0}">${c.name.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</button>`).join('');
+function pick(i){clip=i;t0=performance.now();list.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.i==i));document.getElementById('title').textContent=IDX.clips[i].name;document.getElementById('note').textContent=NOTES[IDX.clips[i].name]||''}
+list.addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(+b.dataset.i)});
+// world: x right, y depth (away from crowd), z up. Camera orbits around z.
+function basis(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el);
+ const d=[sa*ce,ca*ce,-se];/* view dir into scene */const r=[ca,-sa,0];const u=[r[1]*d[2]-r[2]*d[1],r[2]*d[0]-r[0]*d[2],r[0]*d[1]-r[1]*d[0]];return{r,u,d}}
+function size(){const b=fig.getBoundingClientRect(),dp=devicePixelRatio||1;cv.width=b.width*dp;cv.height=b.height*dp;ctx.setTransform(dp,0,0,dp,0,0)}
+const ro=new ResizeObserver(size);ro.observe(fig);
+const CORN=[];for(let k=0;k<8;k++)CORN.push(k);
+function draw(){const W=cv.clientWidth,H=cv.clientHeight,s=Math.min(W,H)*.3,{r,u,d}=basis();
+ const P=(x,y,z)=>[W/2+s*(x*r[0]+y*r[1]+z*r[2]),H/2-s*(x*u[0]+y*u[1]+z*u[2]),x*d[0]+y*d[1]+z*d[2]];
+ ctx.clearRect(0,0,W,H);
+ // frame
+ ctx.strokeStyle='rgba(255,255,255,.06)';ctx.lineWidth=6;ctx.lineCap='round';
+ for(let a=0;a<8;a++)for(const bit of [1,2,4])if(!(a&bit)){const b=a|bit;const A=[(a&4?1:-1),(a&2?1:-1),(a&1?1:-1)],Bc=[(b&4?1:-1),(b&2?1:-1),(b&1?1:-1)];const p=P(...A),q=P(...Bc);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke()}
+ // floor hint + crowd marker
+ ctx.fillStyle='#8a93a3';ctx.font='12px "IBM Plex Sans",sans-serif';ctx.textAlign='center';const cm=P(0,-1.55,-1);ctx.fillText('crowd',cm[0],cm[1]);
+ if(!frames)return;
+ const fps=IDX.fps,fr=IDX.clips[clip].frames,f=Math.floor(((performance.now()-t0)/1000*fps))%fr;const base=(offs[clip]+f)*N*3;
+ ctx.globalCompositeOperation='lighter';
+ for(let i=0;i<N;i++){const R=frames[base+3*i],G=frames[base+3*i+1],Bv=frames[base+3*i+2];if(R+G+Bv<4)continue;const g=GEO[i];const q=P(g[0]/127,g[1]/127,g[2]/127);
+  const off=(g[4]%2?1:-1)*1.6;ctx.fillStyle=`rgb(${R},${G},${Bv})`;ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(q[0]+off,q[1],5,0,7);ctx.fill();ctx.globalAlpha=1;ctx.beginPath();ctx.arc(q[0]+off,q[1],2,0,7);ctx.fill()}
+ ctx.globalCompositeOperation='source-over';
+ document.getElementById('nm').textContent=`frame ${f+1}/${fr}`}
+function loop(){if(playing)draw();requestAnimationFrame(loop)}
+fig.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY,az,el];fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!drag)return;az=drag[2]+(e.clientX-drag[0])*.01;el=Math.max(-1.3,Math.min(1.3,drag[3]+(e.clientY-drag[1])*.01));if(!playing)draw()});
+fig.addEventListener('pointerup',()=>drag=null);
+document.getElementById('play').onclick=e=>{playing=!playing;e.target.textContent=playing?'Pause':'Play';e.target.setAttribute('aria-pressed',playing)};
+document.getElementById('view').onclick=()=>{az=-0.35;el=0.38;if(!playing)draw()};
+pick(0);size();load().then(()=>{if(!playing)draw()});loop();
+}
+</script></body></html>

@@ -410,7 +410,8 @@ template <class C> static void fxNoiseField(C& c, const Geo& g, const Config&) {
     const Led* L = ledFor(c, g, i);
     if (!L) { c.set(i, 0); continue; }
     uint16_t nx = uint16_t((wx(*L) + 1.f) * sc), ny = uint16_t((wy(*L) + 1.f) * sc);
-    uint16_t nz = uint16_t((wz(*L) + 1.f) * sc - (c.o1 ? t / 12 : 0));
+    // Integer subtraction so the wrap is well defined (a negative float cast to uint16_t is undefined behaviour).
+    uint16_t nz = uint16_t(int32_t((wz(*L) + 1.f) * sc) - int32_t(c.o1 ? t / 12 : 0));
     uint8_t n = CUBE_NOISE8(uint16_t(nx * 16), uint16_t(ny * 16 + (c.o1 ? 0 : t / 12)), uint16_t(nz * 16 + t / 20));
     float e = clamp01((n - 128) * (1.f + c.intensity / 64.f) / 255.f + 0.5f);
     c.set(i, colorAt(c, u8(e), u8(e * e)));
