@@ -14,7 +14,7 @@ namespace cube {
 
 static constexpr uint8_t  NUM_WIRES   = 6;
 static constexpr uint8_t  NUM_EDGES   = 12;
-static constexpr uint16_t MAX_LEDS    = 2048;
+static constexpr uint16_t CUBE_MAX_LEDS    = 2048;
 
 // Corner index = X*4 + Y*2 + Z, using the binary XYZ corner names from the wiring map.
 // Wire paths as dictated by Jack (Nov 27, 2026); every wire starts at corner 000.
@@ -50,7 +50,7 @@ struct Led {          // 8 bytes per LED
 };
 
 struct Geo {
-  Led      led[MAX_LEDS];
+  Led      led[CUBE_MAX_LEDS];
   uint16_t count = 0;            // LEDs in the strip
   uint8_t  edgeA[NUM_EDGES], edgeB[NUM_EDGES];  // corner indices, edgeA < edgeB
   float    cornerW[8][3];        // corner world positions, -1..1
@@ -114,7 +114,7 @@ static void build(Geo& g, const Config& cfgIn, uint16_t stripLen) {
     g.edgeGroup[e] = m;
   }
 
-  g.count = stripLen > MAX_LEDS ? MAX_LEDS : stripLen;
+  g.count = stripLen > CUBE_MAX_LEDS ? CUBE_MAX_LEDS : stripLen;
   for (uint16_t i = 0; i < g.count; i++) { g.led[i] = {0, 0, 0, 255, 0, 0, 0}; }
   const uint16_t E = cfg.ledsPerEdge ? cfg.ledsPerEdge : 1;
   const uint16_t pitch = E + cfg.cornerGap;
