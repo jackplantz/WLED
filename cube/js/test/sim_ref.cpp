@@ -72,6 +72,12 @@ int main(int argc, char** argv) {
     FXS("Edge Modes", fxEdgeModes, 96, 70, 30, 40, false, true, false),
     FXS("Face Walk", fxFaceWalk, 100, 100, 0, 40, true, true, false),
     FXS("Root EQ", fxRootEq, 140, 100, 0, 60, false, false, true),
+    FXS("Neurons", fxNeurons, 128, 128, 100, 80, true, false, false),
+    FXS("Face Strobe", fxFaceStrobe, 145, 100, 0, 0, false, false, false),
+    FXS("Subtractive", fxSubtractive, 90, 140, 90, 60, false, false, false),
+    FXS("Sync Roll", fxSyncRoll, 100, 120, 100, 140, false, false, false),
+    FXS("Pendulum Wave", fxPendulumWave, 128, 110, 60, 0, false, false, false),
+    FXS("Walsh", fxWalsh, 110, 96, 0, 0, false, false, false),
 //@@NEW
   };
   FILE* f = fopen(out, "wb");

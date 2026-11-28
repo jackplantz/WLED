@@ -262,15 +262,22 @@ const ICON={
  sync:`<path d="M1 5C3 1 5 9 8 5S13 1 15 5M1 11C3 7 5 15 8 11S13 7 15 11" ${S}/>`,
  modes:`<path d="M1 8C3 1 6 1 8 8S13 15 15 8" ${S}/><path d="M1 8C3 15 6 15 8 8S13 1 15 8" ${S} stroke-opacity=".45"/>`,
  fwalk:`<path d="M2 5H9V12H2ZM9 5L14 3V10L9 12" ${S} stroke-opacity=".5"/><path d="M2 5H9V12H2Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>`,
- eq:`<path d="M3 14V9M6 14V4M9 14V7M12 14V2M1 14.5H15" ${S}/>`
+ eq:`<path d="M3 14V9M6 14V4M9 14V7M12 14V2M1 14.5H15" ${S}/>`,
+ neuron:`<circle cx="4.5" cy="8" r="2.5" ${S}/><path d="M7 8H10.5M10.5 8L14 3.5M10.5 8L14 12.5" ${S}/>`,
+ fstrobe:`<path d="M2 6H9V13H2Z" ${S}/><path d="M12 2V5M10.5 3.5H13.5M13 8.5H15M12 11L14 13" ${S}/>`,
+ subtr:`<circle cx="6" cy="6" r="4" ${S}/><circle cx="10" cy="6" r="4" ${S} stroke-opacity=".6"/><circle cx="8" cy="10" r="4" ${S} stroke-opacity=".3"/>`,
+ roll:`<path d="M1 3H15M1 8H8M11 8H15M1 13H15" ${S}/><path d="M8 8L11 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-opacity=".5"/>`,
+ pend:`<path d="M8 1V3M8 3L4 11M8 3L12 11" ${S}/><circle cx="4" cy="12" r="1.6" ${S}/><circle cx="12" cy="12" r="1.6" ${S} stroke-opacity=".5"/>`,
+ walsh:`<path d="M2 2H8V8H2ZM8 8H14V14H8Z" ${S}/><path d="M8 2H14V8M2 8V14H8" ${S} stroke-opacity=".4"/>`
 };
 const CAT=[
  {n:'Wire ID',i:'wire',c:'#2FD36B'},{n:'Wire ID Pulse',i:'pulse',c:'#FFF200'},{n:'Edge Walker',i:'edge',c:'#EC008C'},{n:'Axis Sweep',i:'axis',c:'#00AEEF'},
  {n:'Plane Sweep',i:'plane',c:'#9B5CFF'},{n:'Root Lightning',i:'root',c:'#FFF200'},{n:'Corner Pulse',i:'corner',c:'#00AEEF'},
- {n:'Interference',i:'interf',c:'#2FD36B'},{n:'Noise Field',i:'noise',c:'#EC008C'},{n:'BPM Strobe',i:'strobe',c:'#FF3B30'},
- {n:'Waveguide',i:'wguide',c:'#00AEEF'},{n:'Synchrony',i:'sync',c:'#FFF200'},{n:'Edge Modes',i:'modes',c:'#9B5CFF'},{n:'Face Walk',i:'fwalk',c:'#FF3B30'},{n:'Root EQ',i:'eq',c:'#2FD36B'}];
+ {n:'Interference',i:'interf',c:'#FF3B30'},{n:'Noise Field',i:'noise',c:'#EC008C'},{n:'BPM Strobe',i:'strobe',c:'#2FD36B'},
+ {n:'Waveguide',i:'wguide',c:'#00AEEF'},{n:'Synchrony',i:'sync',c:'#FFF200'},{n:'Edge Modes',i:'modes',c:'#9B5CFF'},{n:'Face Walk',i:'fwalk',c:'#FF3B30'},{n:'Root EQ',i:'eq',c:'#2FD36B'},
+ {n:'Neurons',i:'neuron',c:'#2FD36B'},{n:'Face Strobe',i:'fstrobe',c:'#2FD36B'},{n:'Subtractive',i:'subtr',c:'#FFF200'},{n:'Sync Roll',i:'roll',c:'#EC008C'},{n:'Pendulum Wave',i:'pend',c:'#FF3B30'},{n:'Walsh',i:'walsh',c:'#00AEEF'}];
 CAT.forEach((c,id)=>{c.id=id;c.meta=FX.effects[id].meta;c.p=FX.presetsFromMeta(c.meta);c.test=id<4});
-const FOLDERS=[{n:'roots',ids:[5,10],c:'var(--y)',open:true},{n:'space',ids:[4,7,8,12,13],c:'var(--p)',open:true},{n:'beat',ids:[6,9,11],c:'var(--c)',open:true},{n:'audio',ids:[14],c:'var(--g)',open:true},{n:'tests',ids:[0,1,2,3],c:'var(--g)',open:false}];
+const FOLDERS=[{n:'roots',ids:[5,10,15],c:'var(--y)',open:true},{n:'space',ids:[4,7,8,12,13,17,20],c:'var(--p)',open:true},{n:'beat',ids:[6,9,11,16,18,19],c:'var(--c)',open:true},{n:'audio',ids:[14],c:'var(--g)',open:true},{n:'tests',ids:[0,1,2,3],c:'var(--g)',open:false}];
 const icon=(k,sz=16)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 16 16" aria-hidden="true">${ICON[k]}</svg>`;
 const WIRE_HEX=FX.WIRE_COLOR.map(c=>c.toString(16).padStart(6,'0').toUpperCase());
 const AXES=['+X','-X','+Y','-Y','+Z','-Z'];

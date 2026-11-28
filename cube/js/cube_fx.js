@@ -569,6 +569,231 @@
     }
   }
 
+  // ---------- new effects, batch 2 ----------
+  function fxNeurons(c, g) {
+    var m = CubeFX.math, NSP = 24, q, k, e;
+    var s = c.state(function () {
+      return { last: 0, charge: new Float32Array(8), refr: new Uint16Array(8), fireAge: new Uint16Array(8),
+        edge: new Uint8Array(NSP), dir: new Uint8Array(NSP), act: new Uint8Array(NSP), inh: new Uint8Array(NSP), pos: new Uint16Array(NSP) };
+    });
+    var dt = dtOf(c, s); if (dt > 60) dt = 60;
+    if (c.call === 0) for (q = 0; q < 8; q++) s.fireAge[q] = 60000;
+    var beat = ticker(c, beatMsOf(c));
+    var leak = Math.fround(1 - dt * ((0.2 + c.c1 * (3 / 255)) * 0.001)), ex = 220 + c.intensity * 3;
+    var travel = 900 - c.c2 * 3, dp = Math.floor((dt * 65535) / travel);
+    for (q = 0; q < 8; q++) {
+      s.charge[q] *= leak;
+      s.refr[q] = s.refr[q] > dt ? s.refr[q] - dt : 0;
+      s.fireAge[q] = Math.min(60000, s.fireAge[q] + dt);
+      if (m.rand8() * 1000 < dt * 51) s.charge[q] += 1000;
+    }
+    if (beat && c.o1) s.charge[0] += 1000;
+    for (k = 0; k < NSP; k++) {
+      if (!s.act[k]) continue;
+      var np = s.pos[k] + dp;
+      if (np < 65535) { s.pos[k] = np; continue; }
+      s.act[k] = 0;
+      var far = s.dir[k] ? g.edgeA[s.edge[k]] : g.edgeB[s.edge[k]];
+      if (s.inh[k]) { s.charge[far] -= 450; if (s.charge[far] < 0) s.charge[far] = 0; }
+      else if (!s.refr[far]) s.charge[far] += ex;
+    }
+    for (q = 0; q < 8; q++) {
+      if (s.charge[q] < 1000 || s.refr[q]) continue;
+      s.charge[q] = 0; s.refr[q] = 300; s.fireAge[q] = 0;
+      for (e = 0; e < NUM_EDGES; e++) {
+        var dir;
+        if (g.edgeA[e] === q) dir = 0; else if (g.edgeB[e] === q && !c.o2) dir = 1; else continue;
+        for (k = 0; k < NSP; k++) if (!s.act[k]) {
+          s.edge[k] = e; s.dir[k] = dir; s.act[k] = 1; s.pos[k] = 0;
+          s.inh[k] = (c.o3 && ((e * 7 + 3) % 5) === 0) ? 1 : 0;
+          break;
+        }
+      }
+    }
+    for (var i = 0; i < c.len; i++) {
+      var L = ledFor(c, g, i);
+      if (L < 0) { c.set(i, 0); continue; }
+      var tf = g.t[L] * (1 / 255), ed = g.edge[L], A = g.edgeA[ed], B = g.edgeB[ed], col = 0;
+      var gl = clamp01(1 - tf / 0.14) * clamp01(s.charge[A] * 0.001) * 0.55;
+      var gb = clamp01(1 - (1 - tf) / 0.14) * clamp01(s.charge[B] * 0.001) * 0.55;
+      if (gb > gl) gl = gb;
+      if (gl > 0) col = colorAt(c, u8(0.3), u8(gl));
+      var fa = clamp01(1 - s.fireAge[A] / 260) * clamp01(1 - tf / 0.18);
+      var fb = clamp01(1 - s.fireAge[B] / 260) * clamp01(1 - (1 - tf) / 0.18);
+      if (fb > fa) fa = fb;
+      if (fa > 0) col = addSat(col, accentCol(c, u8(fa)));
+      for (k = 0; k < NSP; k++) {
+        if (!s.act[k] || s.edge[k] !== ed) continue;
+        var pos01 = s.pos[k] * (1 / 65535), hp = s.dir[k] ? 1 - pos01 : pos01;
+        var behind = s.dir[k] ? tf - hp : hp - tf;
+        var ee = behind >= 0 ? clamp01(1 - behind / 0.4) : clamp01(1 + behind / 0.05);
+        if (ee > 0) col = addSat(col, s.inh[k] ? colorAt(c, 235, u8(ee)) : colorAt(c, u8(0.25 + ee * 0.75), u8(ee)));
+      }
+      c.set(i, col);
+    }
+  }
+
+  function fxFaceStrobe(c, g) {
+    var m = CubeFX.math, k, e;
+    var s = c.state(function () { return { face: new Uint8Array(4).fill(255), t0: 0 }; });
+    var ms = Math.floor(beatMsOf(c) / (1 + (c.c2 >> 6))); if (ms < 40) ms = 40;
+    if (ticker(c, ms)) {
+      var n = c.o2 ? 2 : 1 + (c.c1 >> 6);
+      s.face.fill(255);
+      for (k = 0; k < n; k++) {
+        var f = 255;
+        if (c.o2 && k === 1) f = s.face[0] ^ 1;
+        else for (var tries = 0; tries < 12; tries++) {
+          var cand = m.rand8() % 6, used = false;
+          for (var j = 0; j < k; j++) if (s.face[j] === cand) used = true;
+          if (!used) { f = cand; break; }
+        }
+        s.face[k] = f;
+      }
+      s.t0 = c.now >>> 0;
+    }
+    var age = (c.now - s.t0) >>> 0, dec = ms * (0.12 + c.intensity * (0.88 / 255)), lv = clamp01(1 - age / dec);
+    if (c.o1 && (Math.floor(age / 25) & 1)) lv *= 0.2;
+    var lvl = [], idx = [];
+    for (e = 0; e < NUM_EDGES; e++) {
+      lvl[e] = 0; idx[e] = 0;
+      for (k = 0; k < 4; k++) if (s.face[k] < 6 && edgeOnFace(g, e, s.face[k])) { lvl[e] = lv; idx[e] = (s.face[k] * 42 + 21) & 255; }
+    }
+    for (var i = 0; i < c.len; i++) {
+      var L = ledFor(c, g, i);
+      if (L < 0 || lvl[g.edge[L]] <= 0) { c.set(i, 0); continue; }
+      var ed = g.edge[L], ee = lvl[ed];
+      var col = colorAt(c, c.usePal ? idx[ed] : u8(0.6 + ee * 0.4), u8(ee));
+      if (ee > 0.8) col = addSat(col, accentCol(c, u8((ee - 0.8) * 3)));
+      c.set(i, col);
+    }
+  }
+
+  function fxSubtractive(c, g) {
+    var t = c.o1 ? Math.trunc(c.now * beatsPerMs(c)) * 0.25 : c.now * (0.00005 + c.speed * 0.0000025);
+    var per = 1 + (255 - c.intensity) * (6 / 255), mm = c.c2 * (0.12 / 255), a;
+    var kk = [per, per * (1 + mm), per * (1 + 2 * mm)], vel = [1, c.o2 ? -0.73 : 0.73, 1.19];
+    var duty = c.o3 ? 0.30 : 0.5, b = 0.004 + c.c1 * (0.5 / 255);
+    var lc = [colorAt(c, u8(0.27), 255), colorAt(c, u8(0.78), 255), colorAt(c, u8(1.0), 255)];
+    for (var i = 0; i < c.len; i++) {
+      var L = ledFor(c, g, i);
+      if (L < 0) { c.set(i, 0); continue; }
+      var p = [wx(g, L), wy(g, L), wz(g, L)], col = 0;
+      for (a = 0; a < 3; a++) {
+        var s = wrap01(p[a] * 0.5 * kk[a] + t * vel[a]), tri = s < 0.5 ? 1 - 2 * s : 2 * s - 1;
+        var v = clamp01((duty - tri) / b + 0.5);
+        v = v * v * (3 - 2 * v);
+        if (v > 0) col = addSat(col, scale(lc[a], u8(v * 0.8)));
+      }
+      c.set(i, col);
+    }
+  }
+
+  function fxSyncRoll(c, g) {
+    var m = CubeFX.math, e;
+    var s = c.state(function () { return { last: 0, nextEv: 0, evEnd: 0, roll: 0, tear: new Int8Array(NUM_EDGES), evType: 0 }; });
+    var dt = dtOf(c, s);
+    if (c.call === 0) { s.nextEv = (c.now + 800) >>> 0; s.evEnd = 0; s.roll = 0; }
+    var start = false;
+    if (c.o1) { if (ticker(c, beatMsOf(c)) && c.now >= s.evEnd && m.rand8() < c.c2) start = true; }
+    else if (c.now >= s.nextEv && c.now >= s.evEnd) start = true;
+    if (start) {
+      s.evType = m.rand8() % 3; s.evEnd = (c.now + 90 + (m.rand8() & 127)) >>> 0;
+      for (e = 0; e < NUM_EDGES; e++) s.tear[e] = m.rand8() < 100 ? (m.rand8() - 128) : 0;
+      s.nextEv = (s.evEnd + 150 + Math.floor((m.rand8() * ((255 - c.c2) * 12 + 250)) / 255)) >>> 0;
+    }
+    var act = c.now < s.evEnd, rate = 0.05 + c.speed * (0.9 / 255);
+    if (act && s.evType === 0) rate *= 6;
+    if (!(act && c.o2)) s.roll = wrap01(s.roll + dt * 0.001 * rate);
+    var sf = c.c1 * (1 / 255); if (act && s.evType === 2) sf = clamp01(sf * 3 + 0.2);
+    var sh = sf * 0.22, tearAmt = (act && s.evType === 1) ? 0.08 + c.intensity * (0.5 / 255) : 0, gf = sf * 0.8;
+    function bar(ph) { var f = wrap01(ph), d = f < 0.5 ? 1 - 2 * f : 2 * f - 1; return clamp01((0.5 - d) / 0.25); }
+    for (var i = 0; i < c.len; i++) {
+      var L = ledFor(c, g, i);
+      if (L < 0) { c.set(i, 0); continue; }
+      var z = wz(g, L) + s.tear[g.edge[L]] * (1 / 128) * tearAmt, v0 = bar((z * 0.5 + s.roll) * 3);
+      var col = c.o3 ? scale(c.accent(), u8(v0)) : colorAt(c, u8(0.3 + v0 * 0.7), u8(v0));
+      if (gf > 0) {
+        var vl = bar(((z - sh) * 0.5 + s.roll) * 3), vr = bar(((z + sh) * 0.5 + s.roll) * 3);
+        col = addSat(col, colorAt(c, u8(0.12), u8(vl * gf)));
+        col = addSat(col, colorAt(c, u8(0.95), u8(vr * gf)));
+      }
+      c.set(i, col);
+    }
+  }
+
+  function fxPendulumWave(c, g) {
+    var NT = 6, e, m;
+    var T = c.o1 ? beatMsOf(c) * 16 : 40000 - Math.floor((c.speed * 34000) / 255);
+    if (T < 1000) T = 1000;
+    var trailMs = 30 + Math.floor((c.intensity * 900) / 255), dtm = Math.floor(trailMs / (NT - 1)), sp = 1 + (c.c2 >> 7), pos = [];
+    for (e = 0; e < NUM_EDGES; e++) pos.push([]);
+    for (m = 0; m < NT; m++) {
+      var tt = ((c.now - m * dtm) >>> 0) % T, phi = tt / T;
+      for (e = 0; e < NUM_EDGES; e++) { var u = 0.5 - 0.5 * sinT((8 + e * sp) * phi + 0.25); pos[e][m] = (c.o2 && (e & 1)) ? 1 - u : u; }
+    }
+    var w = 0.025 + c.c1 * (0.2 / 255);
+    for (var i = 0; i < c.len; i++) {
+      var L = ledFor(c, g, i);
+      if (L < 0) { c.set(i, 0); continue; }
+      var tf = g.t[L] * (1 / 255), best = 0, ed = g.edge[L];
+      for (m = 0; m < NT; m++) {
+        var d = tf > pos[ed][m] ? tf - pos[ed][m] : pos[ed][m] - tf, ee = clamp01(1 - d / w) * (1 - m * (1 / NT));
+        if (ee > best) best = ee;
+      }
+      c.set(i, best > 0 ? colorAt(c, c.o3 ? (ed * 21) & 255 : u8(0.25 + best * 0.75), u8(best)) : 0);
+    }
+  }
+
+  var WALSH_SEQ = [4, 2, 1, 6, 3, 5, 7];
+  function fxWalsh(c, g) {
+    var q, i;
+    var s = c.state(function () { return { last: 0, heat: new Float32Array(8), seen: 0 }; });
+    var dt = dtOf(c, s);
+    var stepMs = c.o1 ? beatMsOf(c) : 6000 - Math.floor((c.speed * 5000) / 255);
+    if (stepMs < 200) stepMs = 200;
+    var n = Math.floor(c.now / stepMs), fin = (c.now % stepMs) / stepMs, mo = clamp01((fin - 0.55) / 0.45);
+    mo = mo * mo * (3 - 2 * mo);
+    var vc = [];
+    if (c.o2) {
+      if (c.call === 0) { s.heat.fill(0); s.seen = n & 0xFFFF; s.heat[0] = 1; }
+      if (s.seen !== (n & 0xFFFF)) { s.seen = n & 0xFFFF; s.heat[n & 7] = 1; }
+      var k = dt * 0.0006 * (1 + c.speed * 0.02); if (k > 0.2) k = 0.2;
+      var nh = new Float32Array(8);
+      for (q = 0; q < 8; q++) {
+        var lap = 0;
+        for (var bit = 1; bit <= 4; bit <<= 1) lap += s.heat[q ^ bit] - s.heat[q];
+        nh[q] = (s.heat[q] + k * lap) * (1 - dt * 0.0004);
+      }
+      for (q = 0; q < 8; q++) { s.heat[q] = nh[q]; vc[q] = clamp01(nh[q]); }
+    } else {
+      var mix = 1 + Math.floor(c.c2 / 86), pat = c.c1 >> 5, va = [], vb = [];
+      for (var pass = 0; pass < 2; pass++) {
+        var kk = n + pass, out = pass ? vb : va;
+        for (q = 0; q < 8; q++) {
+          var sum = 0;
+          for (i = 0; i < mix; i++) {
+            var j = pat ? ((pat - 1 + 3 * i) % 7) + 1 : WALSH_SEQ[(kk + 2 * i) % 7];
+            var sg = (popcount3(j & q) & 1) ? -1 : 1;
+            if (pat && (kk & 1)) sg = -sg;
+            sum += sg;
+          }
+          out[q] = sum / mix;
+        }
+      }
+      for (q = 0; q < 8; q++) { vc[q] = (1 - mo) * va[q] + mo * vb[q]; if (c.o3) vc[q] = -vc[q]; }
+    }
+    var gam = 1 + c.intensity * (3 / 255);
+    for (i = 0; i < c.len; i++) {
+      var L = ledFor(c, g, i);
+      if (L < 0) { c.set(i, 0); continue; }
+      var a = vc[g.edgeA[g.edge[L]]], v = a + (vc[g.edgeB[g.edge[L]]] - a) * (g.t[L] * (1 / 255));
+      var e = v < 0 ? -v : v, sh = e;
+      for (var p = 1; p < gam; p += 1) sh *= e;
+      c.set(i, c.o2 ? colorAt(c, u8(0.15 + sh * 0.85), u8(sh)) : signedCol(c, v < 0 ? -sh : sh));
+    }
+  }
+
   // WLED metadata strings, copied from cube_fx.cpp (_data_CUBE_*).
   var FX = [
     ['Cube Test: Wire ID@,Brightness;;;1;ix=200', fxWireIdSolid],
@@ -585,7 +810,13 @@
     ['Cube: Synchrony@BPM,Coupling,Spread,Pulse width,,Scramble 8 beats,Antiphase,Colour by phase;!,!,Accent;!;1;sx=128,ix=100,c1=200,c2=100,pal=0', fxSynchrony],
     ['Cube: Edge Modes@Speed,Spread,Harmonics,Beating,,Pluck on beat,Signed colours,Depth modes;!,!,Accent;!;1;sx=96,ix=70,c1=30,c2=40,o2=1,pal=0', fxEdgeModes],
     ['Cube: Face Walk@BPM,Fade,Beats/step,Hot spot,,Arrival flash,No backtrack;!,!,Accent;!;1;sx=100,ix=100,c1=0,c2=40,o1=1,o2=1,pal=0', fxFaceWalk],
-    ['Cube: Root EQ@Sim BPM,Gain,Mode,Decay,,Peak hold,Sparkle,Idle glow;!,!,Accent;!;1f;sx=140,ix=100,c1=0,c2=60,o3=1,pal=0', fxRootEq]
+    ['Cube: Root EQ@Sim BPM,Gain,Mode,Decay,,Peak hold,Sparkle,Idle glow;!,!,Accent;!;1f;sx=140,ix=100,c1=0,c2=60,o3=1,pal=0', fxRootEq],
+    ['Cube: Neurons@BPM,Excitability,Leak,Spike speed,,Beat fires root,Feed-forward,Inhibitory edges;!,!,Accent;!;1;sx=128,ix=128,c1=100,c2=80,o1=1,pal=0', fxNeurons],
+    ['Cube: Face Strobe@BPM,Flash length,Faces/hit,Hits/beat,,Flicker,Opposite pair;!,!,Accent;!;1;sx=145,ix=100,c1=0,c2=0,pal=0', fxFaceStrobe],
+    ['Cube: Subtractive@Drift,Band width,Blur,Moire,,Step on beat,Reverse Y,Wide gaps;!,!,Accent;!;1;sx=90,ix=140,c1=90,c2=60,pal=0', fxSubtractive],
+    ['Cube: Sync Roll@Roll speed,Tear,Split,Glitch rate,,Glitch on beat,Freeze,Mono;!,!,Accent;!;1;sx=100,ix=120,c1=100,c2=140,pal=0', fxSyncRoll],
+    ['Cube: Pendulum Wave@Cycle,Trail,Dot size,Spread,,Cycle = 16 beats,Antiphase,Colour by edge;!,!,Accent;!;1;sx=128,ix=110,c1=60,c2=0,pal=0', fxPendulumWave],
+    ['Cube: Walsh@Morph speed,Contrast,Pattern,Mix,,Step on beat,Heat mode,Invert;!,!,Accent;!;1;sx=110,ix=96,c1=0,c2=0,pal=0', fxWalsh]
   ];
   var effects = FX.map(function (f, i) { return { id: i, name: f[0].split('@')[0], meta: f[0], fn: f[1] }; });
 

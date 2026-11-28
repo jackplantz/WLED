@@ -62,6 +62,12 @@ CUBE_FX(mode_cube_synchrony,    fxSynchrony)
 CUBE_FX(mode_cube_edgemodes,    fxEdgeModes)
 CUBE_FX(mode_cube_facewalk,     fxFaceWalk)
 CUBE_FX(mode_cube_rooteq,       fxRootEq)
+CUBE_FX(mode_cube_neurons, fxNeurons)
+CUBE_FX(mode_cube_facestrobe, fxFaceStrobe)
+CUBE_FX(mode_cube_subtractive, fxSubtractive)
+CUBE_FX(mode_cube_syncroll, fxSyncRoll)
+CUBE_FX(mode_cube_pendulumwave, fxPendulumWave)
+CUBE_FX(mode_cube_walsh, fxWalsh)
 
 // Effect metadata: "Name@sliders;colors;palette;flags;defaults". Palette "Default" (0) uses the built-in Roots ramp.
 static const char _data_CUBE_WIRESOLID[] PROGMEM = "Cube Test: Wire ID@,Brightness;;;1;ix=200";
@@ -80,6 +86,12 @@ static const char _data_CUBE_SYNC[]    PROGMEM = "Cube: Synchrony@BPM,Coupling,S
 static const char _data_CUBE_MODES[]   PROGMEM = "Cube: Edge Modes@Speed,Spread,Harmonics,Beating,,Pluck on beat,Signed colours,Depth modes;!,!,Accent;!;1;sx=96,ix=70,c1=30,c2=40,o2=1,pal=0";
 static const char _data_CUBE_FACEWALK[] PROGMEM = "Cube: Face Walk@BPM,Fade,Beats/step,Hot spot,,Arrival flash,No backtrack;!,!,Accent;!;1;sx=100,ix=100,c1=0,c2=40,o1=1,o2=1,pal=0";
 static const char _data_CUBE_ROOTEQ[]  PROGMEM = "Cube: Root EQ@Sim BPM,Gain,Mode,Decay,,Peak hold,Sparkle,Idle glow;!,!,Accent;!;1f;sx=140,ix=100,c1=0,c2=60,o3=1,pal=0";
+static const char _data_CUBE_NEURONS[] PROGMEM = "Cube: Neurons@BPM,Excitability,Leak,Spike speed,,Beat fires root,Feed-forward,Inhibitory edges;!,!,Accent;!;1;sx=128,ix=128,c1=100,c2=80,o1=1,pal=0";
+static const char _data_CUBE_FACESTROBE[] PROGMEM = "Cube: Face Strobe@BPM,Flash length,Faces/hit,Hits/beat,,Flicker,Opposite pair;!,!,Accent;!;1;sx=145,ix=100,c1=0,c2=0,pal=0";
+static const char _data_CUBE_SUBTRACT[] PROGMEM = "Cube: Subtractive@Drift,Band width,Blur,Moire,,Step on beat,Reverse Y,Wide gaps;!,!,Accent;!;1;sx=90,ix=140,c1=90,c2=60,pal=0";
+static const char _data_CUBE_SYNCROLL[] PROGMEM = "Cube: Sync Roll@Roll speed,Tear,Split,Glitch rate,,Glitch on beat,Freeze,Mono;!,!,Accent;!;1;sx=100,ix=120,c1=100,c2=140,pal=0";
+static const char _data_CUBE_PENDULUM[] PROGMEM = "Cube: Pendulum Wave@Cycle,Trail,Dot size,Spread,,Cycle = 16 beats,Antiphase,Colour by edge;!,!,Accent;!;1;sx=128,ix=110,c1=60,c2=0,pal=0";
+static const char _data_CUBE_WALSH[] PROGMEM = "Cube: Walsh@Morph speed,Contrast,Pattern,Mix,,Step on beat,Heat mode,Invert;!,!,Accent;!;1;sx=110,ix=96,c1=0,c2=0,pal=0";
 
 static uint32_t parseColor(JsonVariant v, uint32_t def) {
   if (v.is<const char*>()) { const char* s = v.as<const char*>(); if (s && strlen(s) >= 6) return (uint32_t)strtoul(s, nullptr, 16) & 0xFFFFFF; }
@@ -151,6 +163,12 @@ class CubeFxUsermod : public Usermod {
     strip.addEffect(255, &mode_cube_edgemodes,     _data_CUBE_MODES);
     strip.addEffect(255, &mode_cube_facewalk,      _data_CUBE_FACEWALK);
     strip.addEffect(255, &mode_cube_rooteq,        _data_CUBE_ROOTEQ);
+    strip.addEffect(255, &mode_cube_neurons, _data_CUBE_NEURONS);
+    strip.addEffect(255, &mode_cube_facestrobe, _data_CUBE_FACESTROBE);
+    strip.addEffect(255, &mode_cube_subtractive, _data_CUBE_SUBTRACT);
+    strip.addEffect(255, &mode_cube_syncroll, _data_CUBE_SYNCROLL);
+    strip.addEffect(255, &mode_cube_pendulumwave, _data_CUBE_PENDULUM);
+    strip.addEffect(255, &mode_cube_walsh, _data_CUBE_WALSH);
     cubeDirty = true;
   }
 
