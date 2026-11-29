@@ -397,13 +397,13 @@ class CubeFxUsermod : public Usermod {
     flagString(buf);  o[F("reversed")] = buf;
     o[F("bpm")] = cubeBpm;
     o[F("ok")]  = cubeGeo && cubeGeo->orientationOk;
-    o[F("vm")]  = cvm::VERSION;
+    o[F("vm")]  = cvm::VM_VERSION;
   }
 
   // Script slot status for the control page: name, ok, error, render time.
   void addToJsonInfo(JsonObject& root) override {
     JsonObject o = root.createNestedObject(F("cubevm"));
-    o[F("v")] = cvm::VERSION;
+    o[F("v")] = cvm::VM_VERSION;
     JsonArray a = o.createNestedArray(F("slots"));
     for (uint8_t k = 0; k <= NUM_SCRIPTS; k++) {
       const ScriptSlot& s = cubeScripts[k];

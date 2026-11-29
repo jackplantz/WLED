@@ -82,7 +82,7 @@ namespace cvm {
 //   Unknown fields fail the load.
 // ============================================================================
 
-static constexpr uint8_t  VERSION       = 1;
+static constexpr uint8_t  VM_VERSION       = 1;
 static constexpr uint16_t MAX_CODE      = 4096;
 static constexpr uint8_t  STACK         = 32;
 static constexpr uint8_t  NGLOB         = 64;
@@ -236,7 +236,7 @@ inline uint8_t load(Program& p, const uint8_t* buf, size_t len) {
   uint16_t pc = 0;
   if (!buf || len < 4 || memcmp(buf, "CVM1", 4) != 0) e = E_MAGIC;
   else if (len < HEADER) e = E_SIZE;
-  else if (buf[4] != VERSION) e = E_VERSION;
+  else if (buf[4] != VM_VERSION) e = E_VERSION;
   uint16_t fOff = 0, fLen = 0, pOff = 0, pLen = 0, codeLen = 0;
   if (e == E_OK) {
     fOff = rdU16(buf + 32); fLen = rdU16(buf + 34);
