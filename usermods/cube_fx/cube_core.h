@@ -28,7 +28,8 @@ static const uint8_t WIRE_PATH[NUM_WIRES][5] = {
 };
 
 // Wire colours used by test effects; same colours as the 3D model page.
-static const uint32_t WIRE_COLOR[NUM_WIRES] = {0xFF3B6B, 0x16C7C7, 0xFFB000, 0x9A6BFF, 0x3D8BFF, 0x4FD16A};
+// Test colours match the physical wire labels (Emma, Nov 29): white, brown, yellow, purple, green, orange
+static const uint32_t WIRE_COLOR[NUM_WIRES] = {0xFFFFFF, 0x7A2A08, 0xFFD000, 0x9A6BFF, 0x00D040, 0xFF5A00};
 
 // Orientation codes: 0 +X, 1 -X, 2 +Y, 3 -Y, 4 +Z, 5 -Z (cube axis that points up / toward the crowd)
 struct Config {

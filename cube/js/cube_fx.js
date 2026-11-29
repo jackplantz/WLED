@@ -16,7 +16,8 @@
   var F = Math.fround, NUM_WIRES = 6, NUM_EDGES = 12, MAX_LEDS = 2048, MAX_TOUCH = 12;
   var K127 = F(1 / 127), K255 = F(1 / 255);
   var WIRE_PATH = [[0, 2, 6, 4, 5], [0, 1, 3, 2, 6], [0, 2, 3, 7, 6], [0, 4, 5, 1, 3], [0, 1, 5, 7, 3], [0, 4, 6, 7, 5]];
-  var WIRE_COLOR = [0xFF3B6B, 0x16C7C7, 0xFFB000, 0x9A6BFF, 0x3D8BFF, 0x4FD16A];
+  // Test colours match the physical wire labels (Emma, Nov 29): white, brown, yellow, purple, green, orange
+  var WIRE_COLOR = [0xFFFFFF, 0x7A2A08, 0xFFD000, 0x9A6BFF, 0x00D040, 0xFF5A00];
   var GRP = { VERT: 1, TOP: 2, BOTTOM: 4, FRONT: 8, BACK: 16, LEFT: 32, RIGHT: 64 };
 
   // ---------- pluggable math (same stand-ins as sim.cpp) ----------
