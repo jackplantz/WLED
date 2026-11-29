@@ -204,6 +204,20 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 .showrow .pn{color:var(--ink)}
 #showName{border:1px solid var(--line);border-radius:8px;height:44px;padding:0 10px;width:100%;font-family:var(--jura);font-size:18px;user-select:text;-webkit-user-select:text;margin-bottom:10px}
 
+/* ---------- v2: corner map + wiring editor (TEST tab) ---------- */
+#cornerLabels{position:absolute;inset:0;pointer-events:none;display:none;z-index:2}
+#stage.corners #cornerLabels{display:block}
+.clab{position:absolute;left:0;top:0;width:48px;height:44px;margin:-22px 0 0 -24px;border:1px solid #fff;border-radius:11px;background:rgba(0,0,0,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .2s}
+.clab b{font-family:var(--jura);font-weight:300;font-size:22px;line-height:1;color:#fff}
+.clab i{font-family:var(--gm);font-weight:200;font-style:normal;font-size:9px;letter-spacing:.1em;color:var(--dim);margin-top:3px}
+.clab.far{opacity:.45}
+.wrow{display:grid;grid-template-columns:44px repeat(5,minmax(0,1fr));gap:6px;align-items:center;margin-top:8px}
+.wrow .wl{font-family:var(--gm);font-size:12px;letter-spacing:.08em;border:1px solid;border-radius:10px;text-align:center;padding:0;height:40px;opacity:.55}
+.wrow .wl[aria-pressed=true]{opacity:1;box-shadow:0 0 0 1px currentColor inset}
+.wrow input{height:40px;border:1px solid var(--line);border-radius:10px;text-align:center;font-family:var(--jura);font-size:20px;width:100%;user-select:text;-webkit-user-select:text}
+.wrow input:focus{border-color:#fff}.wrow input.bad{border-color:var(--r)}
+#wMsg{padding-left:18px;margin:10px 0 0}#wMsg li{margin:4px 0}#wMsg .ok{color:var(--g)}#wMsg .err{color:var(--r)}
+
 /* ---------- smaller screens / iPad ---------- */
 @media (max-width:1180px){:root{--side:320px;--gap:24px}.hl{gap:16px}nav{gap:18px}.tile{padding:10px}.tn{letter-spacing:.02em;font-size:12px}}
 @media (max-width:900px){
@@ -259,6 +273,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
     <span id="srcLbl" class="cap" style="font-size:10px;line-height:8px;margin-right:-.1em">free</span></button>
   </div>
   <div id="ctl"><div id="opts"></div><div id="knobs"></div></div>
+  <div id="cornerLabels" aria-hidden="true"></div>
   <div id="edit" role="dialog" aria-label="Edit effect instance">
    <canvas id="ecv" aria-label="Preview of the instance being edited. Drag to orbit."></canvas>
    <div id="ehead"><input id="eName" aria-label="Instance name" maxlength="40" spellcheck="false"><span id="eFx" class="cap"></span><button id="eClose" class="cap">close ✕</button></div>
@@ -321,6 +336,17 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
   </section>
 
   <section class="pane noscroll" id="pane-layout" aria-label="Cube layout">
+   <div class="sec"><h2 class="cap dim">corners</h2>
+    <p class="note">The numbers are on the cube while this tab is open. 1 is the controller corner, 1–4 go clockwise round the bottom seen from above, 5–8 sit above them.</p>
+    <button class="btn cap" id="wEditBtn" aria-expanded="false" aria-controls="wEdit" style="width:100%;margin-top:10px">edit wiring</button>
+    <div id="wEdit" hidden>
+     <p class="note">Type the corners each wire passes through, starting at the controller (1). Tap a W to light just that wire on the cube.</p>
+     <div id="wRows"></div>
+     <div class="row2" style="margin-top:10px"><button class="btn cap" id="wCheck">check</button><button class="btn pri cap" id="wApply">apply</button></div>
+     <div class="row2" style="margin-top:10px"><button class="btn cap" id="wReset">reset to model</button><button class="btn cap" id="wCopy">copy routes</button></div>
+     <button class="btn cap" id="wOff" style="width:100%;margin-top:10px">lights off · end test</button>
+     <ul class="note" id="wMsg" aria-live="polite"></ul>
+    </div></div>
    <div class="sec"><h2 class="cap dim">cube layout</h2>
     <p class="note">Change these until the tests match the real cube. Every effect and this model follow them.</p>
     <div class="row2" style="margin-top:12px">
@@ -744,6 +770,76 @@ $('shSync').onclick=async()=>{if(!connected){$('shMsg').textContent='Connect to 
 $('shPull').onclick=e=>{if(!connected){$('shMsg').textContent='Connect to the cube first.';return}
  arm(e.currentTarget,'load from cube',async()=>{try{replaceShow(await api('/show.json'),'Loaded the show saved on the cube.')}catch(x){$('shMsg').textContent='No show saved on the cube yet.'}})};
 
+// ---------- v2: corner labels + wiring editor ----------
+// Labels (Jack, Nov 29): 1 = controller corner (model 000), bottom 1-4 clockwise seen from above, 5-8 directly above 1-4.
+const LAB_EDGES=[[1,2],[2,3],[3,4],[4,1],[5,6],[6,7],[7,8],[8,5],[1,5],[2,6],[3,7],[4,8]];
+const WIRE_UI=[['#FFFFFF','white'],['#B8642E','brown'],['#FFD000','yellow'],['#9A6BFF','purple'],['#2FD36B','green'],['#FF7A1A','orange']];
+const bin3=k=>k.toString(2).padStart(3,'0');
+// model corner (0-7) -> label (1-8) for a layout; null if the controller corner isn't at the bottom
+function labelMap(l){const g2=FX.buildGeo(cfgFrom(l),6*l.lpw),W=g2.cornerW;if(!(W[0][2]<0))return null;
+ const bot=[0,1,2,3,4,5,6,7].filter(k=>W[k][2]<0),ang=k=>Math.atan2(W[k][1],W[k][0]),a0=ang(0);
+ const cw=bot.map(k=>({k,d:((a0-ang(k))%(2*Math.PI)+2*Math.PI)%(2*Math.PI)})).sort((a,b)=>a.d-b.d).map(o=>o.k);  // clockwise from above (right-handed, z up)
+ const lab=new Array(8);cw.forEach((k,i)=>lab[k]=i+1);
+ for(let k=0;k<8;k++)if(W[k][2]>0){const b=bot.find(j=>Math.abs(W[j][0]-W[k][0])<1e-3&&Math.abs(W[j][1]-W[k][1])<1e-3);lab[k]=lab[b]+4}
+ return lab}
+function routesFor(l){const lab=labelMap(l);if(!lab)return null;const ord=[...l.order].map(d=>(+d||1)-1);return ord.map(w=>FX.WIRE_PATH[w%6].map(k=>lab[k]))}
+let cornerLab=null;
+// corner number labels on the main 3D cube (shown while SETTINGS is open)
+function drawCorners(){cornerLab=labelMap(L)||labelMap(Object.assign({},L,{up:4,front:2}));
+ $('cornerLabels').innerHTML=[0,1,2,3,4,5,6,7].map(k=>`<div class="clab" data-k="${k}"><b>${cornerLab[k]}</b><i>${bin3(k)}</i></div>`).join('')}
+function placeCorners(){if(!R||!cornerLab||!stage.classList.contains('corners'))return;const zs=[];
+ $('cornerLabels').querySelectorAll('.clab').forEach(el=>{const q=R.project(geo.cornerW[+el.dataset.k]);el.style.transform=`translate(${q[0]}px,${q[1]}px)`;zs.push([el,q[2]||0])});
+ const zmax=Math.max(...zs.map(z=>z[1]));zs.forEach(([el,z])=>el.classList.toggle('far',z===zmax))}   // the farthest corner is dimmed
+// turn the view so corner 1 (the controller corner) is nearest
+function faceCorner1(){if(!geo)return;const c=geo.cornerW[0];az=Math.atan2(-c[0],-c[1])}
+function buildWireRows(R){$('wRows').innerHTML=R.map((r,k)=>`<div class="wrow"><button class="wl" data-light="${k}" aria-pressed="${testMode==='w'+k}" style="color:${WIRE_UI[k][0]};border-color:${WIRE_UI[k][0]}" aria-label="Light wire ${k+1} (${WIRE_UI[k][1]}) only">W${k+1}</button>${r.map((n,j)=>`<input inputmode="numeric" maxlength="1" data-w="${k}" data-j="${j}" value="${n}" aria-label="Wire ${k+1} corner ${j+1}">`).join('')}</div>`).join('')}
+function readRoutes(){const R=[[],[],[],[],[],[]];$('wRows').querySelectorAll('input').forEach(i=>{R[+i.dataset.w][+i.dataset.j]=i.value.trim()});return R}
+// returns {errs:[], bad:Set of "w,j"}
+function checkRoutes(R){const errs=[],bad=new Set(),adj=new Set(LAB_EDGES.map(([a,b])=>a<b?a+'-'+b:b+'-'+a)),use={};
+ R.forEach((r,w)=>{const W=`W${w+1}`;
+  r.forEach((v,j)=>{if(!/^[1-8]$/.test(v)){errs.push(`${W}: corner ${j+1} must be a number from 1 to 8.`);bad.add(w+','+j)}});
+  if(r[0]!=='1'){errs.push(`${W} must start at corner 1 (the controller).`);bad.add(w+',0')}
+  const seen=new Set();
+  for(let j=0;j<4;j++){const a=+r[j],b=+r[j+1];if(!a||!b)continue;const key=a<b?a+'-'+b:b+'-'+a;
+   if(!adj.has(key)){errs.push(`${W}: ${a} → ${b} isn't an edge of the cube.`);bad.add(w+','+(j+1));continue}
+   if(seen.has(key)){errs.push(`${W} uses edge ${key} twice.`);bad.add(w+','+(j+1))}seen.add(key);(use[key]=use[key]||[]).push(W)}});
+ if(!errs.length)for(const key of adj){const u=use[key]||[];if(u.length!==2)errs.push(`Edge ${key} carries ${u.length} strip${u.length===1?'':'s'}${u.length?' ('+u.join(', ')+')':''}; every edge has exactly 2.`)}
+ return{errs,bad}}
+function perms(a){if(a.length<2)return[a];const o=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>o.push([x,...p])));return o}
+// find wire order + up axis that make the model produce these routes (no firmware change needed)
+function solveRoutes(R){const want=R.map(r=>r.map(Number).join(','));
+ for(const up of [L.up,0,2,4].filter((v,i,a)=>a.indexOf(v)===i)){if(up&1)continue;const front=((+L.front>>1)!==(up>>1))?+L.front:(up===4?2:4);
+  const l2=Object.assign({},L,{up,front,order:'123456'}),lab=labelMap(l2);if(!lab)continue;
+  const paths=FX.WIRE_PATH.map(p=>p.map(k=>lab[k]).join(','));
+  const ord=[];for(let k=0;k<6;k++){const i=paths.indexOf(want[k]);if(i<0||ord.includes(i)){ord.length=0;break}ord.push(i)}
+  if(ord.length===6)return{up,front,order:ord.map(i=>i+1).join('')}}
+ return null}
+function wMsg(items){$('wMsg').innerHTML=items.map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')}
+function runCheck(){const R=readRoutes(),{errs,bad}=checkRoutes(R);
+ $('wRows').querySelectorAll('input').forEach(i=>i.classList.toggle('bad',bad.has(i.dataset.w+','+i.dataset.j)));
+ if(errs.length){wMsg(errs.map(e=>['err',e]));return null}
+ const sol=solveRoutes(R);
+ if(sol)wMsg([['ok','Wiring is valid.'],['',sol.order==='123456'&&+sol.up===+L.up?'It matches the current model. Nothing to change.':`Fix with settings only: wire order ${sol.order}, up = ${['+X','-X','+Y','-Y','+Z','-Z'][sol.up]}. Press apply.`]]);
+ else wMsg([['ok','Wiring is valid: every edge has 2 strips.'],['err',"These routes don't match the model's 6 wire paths after any rotation or plug order, so the firmware's wire table needs updating (next build). Press copy routes and send them to Jack."]]);
+ return{R,sol}}
+$('wEditBtn').onclick=()=>{const open=$('wEdit').hidden;$('wEdit').hidden=!open;$('wEditBtn').setAttribute('aria-expanded',open);
+ if(open){buildWireRows(store.get('v2.routes',null)||routesFor(L)||routesFor(Object.assign({},L,{up:4,front:2})));wMsg([])}};
+$('wRows').addEventListener('input',e=>{if(e.target.matches('input'))store.set('v2.routes',readRoutes())});
+$('wCheck').onclick=runCheck;
+// light one data line while editing (same as W1-W6 in the TEST tab)
+$('wRows').addEventListener('click',async e=>{const b=e.target.closest('[data-light]');if(!b)return;const k=+b.dataset.light;
+ stopTest();if(connected&&!saved)await startTest();testMode='w'+k;markTests();showWire(k);
+ $('wRows').querySelectorAll('[data-light]').forEach(x=>x.setAttribute('aria-pressed',x===b));wMsg([['',`Wire ${k+1} (${WIRE_UI[k][1]}) is lit. Type the corners it passes through.`]])});
+$('wOff').onclick=async()=>{await endTest();$('wRows').querySelectorAll('[data-light]').forEach(x=>x.setAttribute('aria-pressed',false));wMsg([['','Test ended.']])};
+$('wReset').onclick=()=>{store.set('v2.routes',null);buildWireRows(routesFor(L)||routesFor(Object.assign({},L,{up:4,front:2})));wMsg([['','Back to what the model expects now.']])};
+$('wCopy').onclick=async()=>{const t=readRoutes().map((r,k)=>`W${k+1} (${WIRE_UI[k][1]}): ${r.join(' → ')}`).join('\n');
+ try{await navigator.clipboard.writeText(t);wMsg([['ok','Routes copied.']])}catch(e){wMsg([['',t]])}};
+$('wApply').onclick=()=>{const r=runCheck();if(!r||!r.sol)return;const s2=r.sol;
+ L=Object.assign({},L,{order:s2.order,up:s2.up,front:s2.front});store.set('layout',L);rebuild();fillLayout();drawCorners();
+ if(connected&&hasCube){sendNow({cube:{layout:{ledsPerWire:L.lpw,ledsPerEdge:L.lpe,cornerGap:L.gap,order:L.order,reversed:L.rev,up:L.up,front:L.front},save:true}});wMsg([['ok','Applied and saved to the cube. Run W1–W6 again to confirm.']])}
+ else wMsg([['ok','Applied to the model here. Connect to the cube to save it there.']]);
+ store.set('v2.routes',null);buildWireRows(routesFor(L))};
+
 // ---------- v2: keys ----------
 document.addEventListener('keydown',e=>{const tg=document.activeElement&&document.activeElement.tagName;
  if(e.key==='Escape'&&ed){closeEdit();return}
@@ -781,7 +877,8 @@ $('srch').oninput=()=>{const q=$('srch').value.trim().toLowerCase();if(q)setTab(
   fb.style.display=any?'':'none';if(q&&any){g.hidden=false}else if(!q){g.hidden=fb.getAttribute('aria-expanded')!=='true'}})};
 
 // ---------- tabs ----------
-function setTab(t){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+t))}
+function setTab(t){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+t));
+ const on=t==='layout';if(on&&!stage.classList.contains('corners')){drawCorners();faceCorner1()}stage.classList.toggle('corners',on)}
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 
 // ---------- effects tab extras ----------
@@ -803,7 +900,7 @@ $('psList').onclick=e=>{const b=e.target.closest('[data-ps]');if(!b)return;if(te
 function fillLayout(){$('lpw').value=L.lpw;$('lpe').value=L.lpe;$('gap').value=L.gap;$('order').value=L.order;$('rev').value=L.rev;$('up').value=L.up;$('front').value=L.front}
 function readLayout(){return{lpw:+$('lpw').value,lpe:+$('lpe').value,gap:+$('gap').value,order:$('order').value.trim(),rev:$('rev').value.trim(),up:+$('up').value,front:+$('front').value}}
 function applyLayout(){const n=readLayout();if(!validLayout(n)){$('layMsg').textContent='Check the values: order uses each of 1–6 once, reversed is six 0s or 1s, up and front on different axes.';return false}
- L=n;store.set('layout',L);rebuild();$('layMsg').textContent='Model updated.';if(testMode&&T[testMode]){stopTest();T[testMode]()}return true}
+ L=n;store.set('layout',L);rebuild();drawCorners();$('layMsg').textContent='Model updated.';if(testMode&&T[testMode]){stopTest();T[testMode]()}return true}
 $('layApply').onclick=applyLayout;
 $('laySend').onclick=()=>{if(!applyLayout())return;if(!hasCube){$('layMsg').textContent='Saved here only. The controller needs the Cube FX firmware to store it.';return}
  sendNow({cube:{layout:{ledsPerWire:L.lpw,ledsPerEdge:L.lpe,cornerGap:L.gap,order:L.order,reversed:L.rev,up:L.up,front:L.front},save:true}});$('layMsg').textContent='Saved to the cube.'};
@@ -955,7 +1052,7 @@ function frame(t){
  else{const pi=playInst();runner.render(fxIdOf(pi.fx),P(Object.assign({},pi,{ownCol:false})),now,buf);   // main cube = live look
  const k=bri/255;if(k<1)for(let i=0;i<buf.length;i++)buf[i]*=k}
  if(!(connected&&live&&liveBuf&&hasCube))FX.Touch.apply(touch,geo,buf,now);
- if(R&&!ed)R.draw(buf);
+ if(R&&!ed){R.draw(buf);placeCorners()}
  else if(R&&t-lastBg>120){lastBg=t;R.draw(buf)}     // main cube keeps running (slower) behind the edit view
  if(ed&&ER&&erun){erun.render(fxIdOf(ed.fx),P(ed),now,ebuf);const k=bri/255;if(k<1)for(let i=0;i<ebuf.length;i++)ebuf[i]*=k;ER.draw(ebuf)}
  if(t-lastLive>66){lastLive=t;const lc=$('liveTile').querySelector('canvas'),w=lc.clientWidth,h=lc.clientHeight,d=Math.min(devicePixelRatio||1,2);
@@ -978,7 +1075,7 @@ function frame(t){
 
 // ---------- start ----------
 function start(){
- rebuild();fillLayout();buildFolders();buildRows();showBpm();setInfo();buildCue();showPlaying();buildShows();
+ rebuild();fillLayout();buildFolders();buildRows();showBpm();setInfo();buildCue();showPlaying();buildShows();drawCorners();
  useRenderer(make2D(cv));
  const go3D=()=>{const r=make3D(cv3);if(r){cv.replaceWith(cv3);cv3.id='cv';useRenderer(r)}};
  // a fresh canvas for WebGL (a canvas can't switch from 2D to WebGL)
