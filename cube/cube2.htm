@@ -126,7 +126,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 
 /* ---------- v2: cue strip ---------- */
 :root{--strip:150px}
-#stage canvas#cv,#stage>canvas{bottom:var(--strip);height:auto;transition:transform .45s cubic-bezier(.2,.7,.2,1),filter .45s,opacity .45s;transform-origin:50% 45%}
+#stage canvas#cv,#stage>canvas{top:0;bottom:auto;height:calc(100% - var(--strip));transition:transform .45s cubic-bezier(.2,.7,.2,1),filter .45s,opacity .45s;transform-origin:50% 45%}
 #tempo,#ctl{bottom:calc(var(--strip) + 18px)}
 #strip{position:absolute;left:16px;right:16px;bottom:16px;height:calc(var(--strip) - 28px);display:flex;align-items:stretch;gap:10px;border-top:1px solid #fff;padding-top:10px}
 #strip .slbl{writing-mode:vertical-rl;transform:rotate(180deg);text-align:right;flex:none;font-size:11px}
@@ -163,7 +163,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 #colTab:hover{border-color:var(--dim)}#colTab[aria-expanded=true]{border-color:#fff;right:280px}
 #colp{position:absolute;top:0;right:0;bottom:var(--strip);width:280px;z-index:3;background:#000;border-left:1px solid #fff;padding:12px 0 16px 16px;overflow-y:auto;transform:translateX(105%);transition:transform .3s;visibility:hidden}
 #colp.on{transform:none;visibility:visible}
-#stage.colon>#cv{right:296px}#stage.colon #ecv{width:calc(100% - 296px)}
+#stage.colon>#cv{right:296px;width:calc(100% - 296px)}#stage.colon #ecv{width:calc(100% - 296px)}
 #stage.colon #ctl,#stage.colon #ectl{right:312px}
 #stage.colon #ebtns{bottom:auto;top:60px;right:312px;flex-wrap:wrap}#stage.colon #ebtns .btn{min-height:36px;min-width:0}
 #eknobs{display:flex;flex-direction:row-reverse;gap:22px}#eopts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
@@ -212,7 +212,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
  #stage{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;column-gap:16px;padding-bottom:8px}
  #stage canvas{position:relative;inset:auto;grid-column:1/-1;height:58vh;min-height:360px}
  #tempo,#ctl{position:static}
- #stage{--strip:0px}#stage canvas#cv,#stage>canvas{position:relative;bottom:auto}
+ #stage{--strip:0px}#stage canvas#cv,#stage>canvas{position:relative;bottom:auto;height:58vh}
  #strip{position:relative;left:auto;right:auto;bottom:auto;grid-column:1/-1;height:130px;margin-top:12px}
  #colTab{top:8px}#colTab[aria-expanded=true]{right:min(280px,80vw)}#colp{width:min(280px,80vw);bottom:0}
  #edit{inset:0}
@@ -429,11 +429,14 @@ const fxIdOf=name=>{const m=/^Cube(?: Test)?: (.*)$/.exec(name||'');const k=m?CA
 const uid=()=>Math.random().toString(36).slice(2,7)+(Date.now()%1e6).toString(36);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const hexRgb=h=>{const v=parseInt(h,16)||0;return[v>>16&255,v>>8&255,v&255]};
-function blankShow(){return{format:'cube-show',version:1,name:'untitled show',saved:'',firmware:{},palettes:[],instances:[],cue:[],pads:{},bpm:128}}
+function blankShow(){return{format:'cube-show',version:1,name:'untitled show',saved:'',firmware:{},palettes:[],look:{col:['FFFFFF','000000','FFFFFF'],pal:0},instances:[],cue:[],pads:{},bpm:128}}
+// v2 (Jack, Nov 29): colour is independent of the effect. One current look (3 colours + palette) for the whole show;
+// switching effects keeps it. Instances still carry col/pal as a snapshot for the file format, but they aren't applied.
+const look=()=>show.look||(show.look={col:['FFFFFF','000000','FFFFFF'],pal:0});
 let show=store.get('v2.show',null)||blankShow();
 let playId=store.get('v2.play',null),scratch=null,ed=null,cpMap={};
 function newInst(fxId){const d=CAT[fxId].p.defaults,base=CAT[fxId].n.toLowerCase();let name=base,n=2;while(show.instances.some(x=>x.name===name))name=base+' '+n++;
- return{id:uid(),name,fx:fxName(fxId),sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3,pal:0,col:['FFFFFF','000000','FFFFFF'],tag:CAT[fxId].c.slice(1).toUpperCase(),fade:0}}
+ return{id:uid(),name,fx:fxName(fxId),sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3,pal:look().pal,col:look().col.slice(),tag:CAT[fxId].c.slice(1).toUpperCase(),fade:0}}
 const inst=id=>show.instances.find(x=>x.id===id)||null;
 const inShow=x=>show.instances.includes(x);
 function playInst(){return(playId&&inst(playId))||scratch||(scratch=newInst(curFx))}
@@ -444,22 +447,22 @@ const lutCache={};
 function lutFrom(st){const k=st.join(),h=lutCache[k];if(h)return h;const c=st.map(hexRgb),n=c.length,L=new Uint32Array(256);
  for(let i=0;i<256;i++){let r,g,b;if(n===1)[r,g,b]=c[0];else{const t=i/255*(n-1),j=Math.min(n-2,Math.floor(t)),f=t-j,a=c[j],q=c[j+1];r=a[0]+(q[0]-a[0])*f;g=a[1]+(q[1]-a[1])*f;b=a[2]+(q[2]-a[2])*f}
   L[i]=((r&255)<<16|(g&255)<<8|(b&255))>>>0}return lutCache[k]=L}
-function palStops(x){const p=x.pal;if(pbOn&&x===cTarget())return pbStops;if(p===2)return[x.col[0]];if(p===3)return[x.col[0],x.col[0],x.col[1],x.col[1]];
+function palStops(x){const L=look(),p=L.pal;if(pbOn)return pbStops;if(p===2)return[L.col[0]];if(p===3)return[L.col[0],L.col[0],L.col[1],L.col[1]];
  if(typeof p==='string'){const q=show.palettes.find(z=>z.id===p);return q?q.colors:null}return null}
 function P(x){const st=palStops(x),L=st&&lutFrom(st);
- return{speed:x.sx,intensity:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,bpm:bpmOn?bpm:0,usePal:x.pal!==0,pal:L?(i=>L[i&255]):undefined,accent:parseInt(x.col[2],16)||0xFFFFFF}}
-function wPal(x){const p=x.pal;if(typeof p==='string'){const m=cpMap[p];return m!=null?m:0}return p}
+ return{speed:x.sx,intensity:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,bpm:bpmOn?bpm:0,usePal:look().pal!==0||!!st,pal:L?(i=>L[i&255]):undefined,accent:parseInt(look().col[2],16)||0xFFFFFF}}
+function wPal(){const p=look().pal;if(typeof p==='string'){const m=cpMap[p];return m!=null?m:0}return p}
 function stateOf(x){const id=fxIdOf(x.fx);
- return{on:true,tt:Math.round((x.fade||0)/100),seg:[{id:0,start:0,stop:stripLen(),frz:false,fx:wledIds[id],sx:x.sx,ix:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,pal:wPal(x),col:x.col.map(hexRgb)}]}}
+ return{on:true,tt:Math.round((x.fade||0)/100),seg:[{id:0,start:0,stop:stripLen(),frz:false,fx:wledIds[id],sx:x.sx,ix:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,pal:wPal(),col:look().col.map(hexRgb)}]}}
 const canSend=x=>connected&&hasCube&&wledIds[fxIdOf(x.fx)]!=null;
 function liveSend(x,obj){if(x===playInst()&&canSend(x))sendSoon(obj)}
 function touched(x){if(inShow(x))saveSoon();if(x===playInst())showPlaying()}
 function setInstKey(x,key,v){x[key]=v;if(inShow(x))saveSoon();liveSend(x,{seg:{id:0,[key]:v}})}
-function liveCol(x){liveSend(x,{seg:{id:0,col:x.col.map(hexRgb),pal:wPal(x)}})}
+function liveCol(){const x=playInst();if(canSend(x))sendSoon({seg:{id:0,col:look().col.map(hexRgb),pal:wPal()}})}
 function go(x){if(!x)return;if(testMode){stopTest();testMode=null;testCols=null;markTests()}
  if(x!==scratch){addInst(x);playId=x.id;store.set('v2.play',playId)}
  showPlaying();
- if(connected){if(canSend(x)){pending=null;if(typeof x.pal==='string'&&cpMap[x.pal]==null)toast('palette not on the cube yet · send it from the colour panel',3500);sendNow(stateOf(x))}
+ if(connected){if(canSend(x)){pending=null;if(typeof look().pal==='string'&&cpMap[look().pal]==null)toast('palette not on the cube yet · send it from the colour panel',3500);sendNow(stateOf(x))}
   else toast('preview only · the cube needs the cube fx firmware for this',3500)}}
 function nextInst(){const c=show.cue;if(!c.length)return null;const i=c.indexOf(playId);return inst(c[(i+1)%c.length])}
 function goNext(){const nx=nextInst();if(nx)go(nx);else toast('the cue is empty')}
@@ -497,7 +500,7 @@ async function connect(){
   const seg=j.state&&j.state.seg&&j.state.seg[0];
   if(seg&&!playId){const k=Object.keys(wledIds).find(k=>wledIds[k]===seg.fx);if(k!=null){scratch=newInst(+k);
    Object.assign(scratch,{name:'live on cube',sx:seg.sx,ix:seg.ix,c1:seg.c1,c2:seg.c2,o1:!!seg.o1,o2:!!seg.o2,o3:!!seg.o3,pal:typeof seg.pal==='number'&&seg.pal<6?seg.pal:0});
-   if(Array.isArray(seg.col))seg.col.slice(0,3).forEach((c,i)=>{if(Array.isArray(c))scratch.col[i]=c.slice(0,3).map(v=>(v&255).toString(16).padStart(2,'0')).join('').toUpperCase()});showPlaying()}}
+   if(typeof seg.pal==='number'&&seg.pal<6)look().pal=seg.pal;if(Array.isArray(seg.col))seg.col.slice(0,3).forEach((c,i)=>{if(Array.isArray(c))look().col[i]=c.slice(0,3).map(v=>(v&255).toString(16).padStart(2,'0')).join('').toUpperCase()});showPlaying()}}
   setInfo();openWs(host);loadPalettes();loadPresets();
   if(info.leds.count!==N)$('layMsg').textContent=`The controller has ${info.leds.count} LEDs; this layout expects ${N}.`;
   toast(hasCube?'connected':'connected · cube fx firmware not installed yet, tests still work',4000);
@@ -625,11 +628,11 @@ $('eDel').onclick=e=>arm(e.currentTarget,'delete',()=>{const x=ed;if(x===playIns
 const SLOT_N=['base','second','accent'];
 const SW=['FFFFFF','00AEEF','EC008C','FFF200','9B5CFF','2FD36B','FF3B30','FF7A00','000000'];
 let slotSel=0,pbOn=false,pbStops=[],pbSel=0,wledPals=[];
-function cTarget(){return ed||playInst()}
+function cTarget(){return look()}
 function cssBar(st){if(!st){const L=[];for(let i=0;i<=8;i++)L.push('#'+FX.roots(i*31.8|0).toString(16).padStart(6,'0'));st=L.map(c=>c.slice(1))}
  return st.length===1?`#${st[0]}`:`linear-gradient(90deg,${st.map(c=>'#'+c).join(',')})`}
-function refreshColour(){if(!$('colp').classList.contains('on'))return;const x=cTarget();
- $('cTarget').textContent=(ed?'editing · ':'playing · ')+x.name;
+function refreshColour(){if(!$('colp').classList.contains('on'))return;const x=look();
+ $('cTarget').textContent='all effects · stays when you switch';
  $('slots').innerHTML=SLOT_N.map((n,i)=>`<button class="slot" data-s="${i}" aria-pressed="${!pbOn&&i===slotSel}"><i style="background:#${x.col[i]}"></i><span class="cap">${n}</span></button>`).join('');
  const cur=pbOn?pbStops[pbSel]:x.col[slotSel];$('hex').value='#'+cur;$('cpick').value='#'+cur.toLowerCase();
  $('csw').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cur));
@@ -642,14 +645,14 @@ function refreshColour(){if(!$('colp').classList.contains('on'))return;const x=c
  const miss=show.palettes.filter(p=>cpMap[p.id]==null).length;
  $('palMsg').textContent=miss?`${miss} palette${miss>1?'s':''} marked · not on the cube yet. Send to cube before the show.`:(show.palettes.length?'All palettes are on the cube.':'');}
 function setColour(h){h=h.replace('#','').toUpperCase();if(!HEX.test(h))return;
- if(pbOn)pbStops[pbSel]=h;else{const x=cTarget();x.col[slotSel]=h;touched(x);liveCol(x)}refreshColour()}
-function setPal(v){const x=cTarget();x.pal=v;touched(x);liveCol(x);refreshColour()}
+ if(pbOn)pbStops[pbSel]=h;else{look().col[slotSel]=h;saveSoon();liveCol()}refreshColour()}
+function setPal(v){look().pal=v;saveSoon();liveCol();refreshColour()}
 $('csw').innerHTML=SW.map(c=>`<button data-c="${c}" aria-label="#${c}" style="color:#${c}"><span></span></button>`).join('');
 $('csw').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColour(b.dataset.c)};
 $('cpick').oninput=()=>setColour($('cpick').value);
 $('hex').onchange=()=>setColour($('hex').value);
 $('slots').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;slotSel=+b.dataset.s;if(pbOn){pbOn=false;$('pb').classList.remove('on')}refreshColour()};
-$('pals').onclick=e=>{const d=e.target.closest('[data-pdel]');if(d){const id=d.dataset.pdel;show.palettes=show.palettes.filter(p=>p.id!==id);show.instances.forEach(x=>{if(x.pal===id)x.pal=0});if(scratch&&scratch.pal===id)scratch.pal=0;saveSoon();liveCol(cTarget());refreshColour();return}
+$('pals').onclick=e=>{const d=e.target.closest('[data-pdel]');if(d){const id=d.dataset.pdel;show.palettes=show.palettes.filter(p=>p.id!==id);if(look().pal===id)look().pal=0;saveSoon();liveCol();refreshColour();return}
  const r=e.target.closest('[data-pal]');if(!r)return;const v=r.dataset.pal;setPal(/^\d+$/.test(v)?+v:v)};
 $('pals').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const r=e.target.closest('[data-pal]');if(r){e.preventDefault();r.click()}}};
 $('colTab').onclick=()=>{const on=!$('colp').classList.contains('on');$('colp').classList.toggle('on',on);$('colTab').setAttribute('aria-expanded',on);stage.classList.toggle('colon',on&&innerWidth>900);setTimeout(()=>{sizeStage();sizeEdit()},330);if(on){briK.draw();refreshColour()}};
@@ -669,7 +672,7 @@ async function sendPalettes(){if(!connected){toast('connect to the cube first');
   for(const p of show.palettes){let k=own[p.id];if(k==null){if(cnt>=(inf.cpalmax||10)){toast('the cube has no free palette slots');break}k=cnt++}
    const c=p.colors.length===1?[p.colors[0],p.colors[0]]:p.colors,arr=c.flatMap((h,i)=>[Math.round(i*255/(c.length-1)),h]);
    await upload('/palette'+k+'.json',JSON.stringify({n:'cube:'+p.id,palette:arr}));cpMap[p.id]=200-k}
-  store.set('v2.cubePal.'+base.replace('http://',''),cpMap);liveCol(playInst());refreshColour();toast('palettes sent to the cube')}
+  store.set('v2.cubePal.'+base.replace('http://',''),cpMap);liveCol();refreshColour();toast('palettes sent to the cube')}
  catch(e){toast('could not send palettes · is the settings pin locked?',4000)}}
 $('pbSend').onclick=sendPalettes;
 
@@ -683,6 +686,8 @@ function checkShow(o){if(!o||o.format!=='cube-show'||!Array.isArray(o.instances)
   if(typeof y.pal==='string'&&!sh.palettes.some(p=>p.id===y.pal))y.pal=0;return y});
  const ids=new Set(sh.instances.map(x=>x.id));sh.cue=(Array.isArray(o.cue)?o.cue:[]).map(String).filter(id=>ids.has(id));
  sh.pads=o.pads&&typeof o.pads==='object'?o.pads:{};
+ const lk=o.look||sh.instances[0]||{};sh.look={col:[0,1,2].map(i=>{const c=String((lk.col||[])[i]||['FFFFFF','000000','FFFFFF'][i]).replace('#','').toUpperCase();return HEX.test(c)?c:'FFFFFF'}),
+  pal:(typeof lk.pal==='number'||sh.palettes.some(p=>p.id===lk.pal))?lk.pal:0};
  return{show:sh,warn:bad.length?`Skipped ${bad.length} instance${bad.length>1?'s':''} with unknown effects (${[...new Set(bad)].join(', ')}).`:''}}
 function replaceShow(o,msg){const r=checkShow(o);if(r.err){$('shMsg').textContent=r.err;return false}
  show=r.show;playId=null;store.set('v2.play',null);saveSoon();if(ed)closeEdit();buildCue();showPlaying();buildShows();
@@ -816,7 +821,7 @@ function draw2D(ctx,W,H,src,o){
 }
 function make2D(cv){const ctx=cv.getContext('2d');let W=1,H=1,P=null;
  return{kind:'2d',resize(w,h,dpr){cv.width=w*dpr;cv.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);W=w;H=h},
-  draw(src){P=draw2D(ctx,W,H,src,{scale:.26,oy:.4,persp:true,glow:true,floor:true,tube:true,K:16})},
+  draw(src){P=draw2D(ctx,W,H,src,{scale:.26,oy:.5,persp:true,glow:true,floor:true,tube:true,K:16})},
   project(p){return P?P(p):[0,0]}}}
 
 // 3D renderer (Three.js stored on the controller as three.js)
@@ -824,7 +829,7 @@ function make3D(cv){
  const T3=window.THREE;let ren;
  try{ren=new T3.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){return null}
  ren.setClearColor(0x000000,1);
- const scene=new T3.Scene(),cam=new T3.PerspectiveCamera(22,1,.1,100),tgt=new T3.Vector3(0,-.42,0);
+ const scene=new T3.Scene(),cam=new T3.PerspectiveCamera(22,1,.1,100),tgt=new T3.Vector3(0,0,0);   // v2: aim at the cube's centre
  const V=p=>new T3.Vector3(p[0],p[2],-p[1]);           // cube world (z up, y = depth) -> three (y up)
  let tex,data,group=null,floorU;
  const vsT=`varying float vt;varying vec3 vN;uniform float h;void main(){vt=position.y/h+.5;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
@@ -857,7 +862,8 @@ function make3D(cv){
  }
  build();
  let W=1,H=1;
- function place(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),D=(W/H<1.15?11.6*Math.pow(1.15/Math.max(.5,W/H),.45):11.6);
+ // v2: fit the cube's bounding sphere (corners + glow, r≈2) into whichever field of view is tighter, so it stays centred at any window shape
+ function place(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),hv=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(hv)*W/H),D=2.0/Math.sin(Math.min(hv,hh))*1.05;
   cam.position.set(-sa*ce*D+tgt.x,se*D+tgt.y,ca*ce*D+tgt.z);cam.up.set(0,1,0);cam.lookAt(tgt)}
  return{kind:'3d',rebuild:build,
   resize(w,h,dpr){W=w;H=h;ren.setPixelRatio(Math.min(dpr,2));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()},
