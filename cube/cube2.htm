@@ -430,13 +430,14 @@ const uid=()=>Math.random().toString(36).slice(2,7)+(Date.now()%1e6).toString(36
 const clone=o=>JSON.parse(JSON.stringify(o));
 const hexRgb=h=>{const v=parseInt(h,16)||0;return[v>>16&255,v>>8&255,v&255]};
 function blankShow(){return{format:'cube-show',version:1,name:'untitled show',saved:'',firmware:{},palettes:[],look:{col:['FFFFFF','000000','FFFFFF'],pal:0},instances:[],cue:[],pads:{},bpm:128}}
-// v2 (Jack, Nov 29): colour is independent of the effect. One current look (3 colours + palette) for the whole show;
-// switching effects keeps it. Instances still carry col/pal as a snapshot for the file format, but they aren't applied.
+// v2 (Jack, Nov 29): live, colour and effect change independently: one current look (3 colours + palette).
+// An instance with ownCol (everything in the cue) saves its own colours; GO on it applies effect AND colour,
+// and its colour becomes the live look. Instances without ownCol just use the live look.
 const look=()=>show.look||(show.look={col:['FFFFFF','000000','FFFFFF'],pal:0});
 let show=store.get('v2.show',null)||blankShow();
 let playId=store.get('v2.play',null),scratch=null,ed=null,cpMap={};
 function newInst(fxId){const d=CAT[fxId].p.defaults,base=CAT[fxId].n.toLowerCase();let name=base,n=2;while(show.instances.some(x=>x.name===name))name=base+' '+n++;
- return{id:uid(),name,fx:fxName(fxId),sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3,pal:look().pal,col:look().col.slice(),tag:CAT[fxId].c.slice(1).toUpperCase(),fade:0}}
+ return{id:uid(),name,fx:fxName(fxId),sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3,pal:look().pal,col:look().col.slice(),ownCol:false,tag:CAT[fxId].c.slice(1).toUpperCase(),fade:0}}
 const inst=id=>show.instances.find(x=>x.id===id)||null;
 const inShow=x=>show.instances.includes(x);
 function playInst(){return(playId&&inst(playId))||scratch||(scratch=newInst(curFx))}
@@ -447,10 +448,11 @@ const lutCache={};
 function lutFrom(st){const k=st.join(),h=lutCache[k];if(h)return h;const c=st.map(hexRgb),n=c.length,L=new Uint32Array(256);
  for(let i=0;i<256;i++){let r,g,b;if(n===1)[r,g,b]=c[0];else{const t=i/255*(n-1),j=Math.min(n-2,Math.floor(t)),f=t-j,a=c[j],q=c[j+1];r=a[0]+(q[0]-a[0])*f;g=a[1]+(q[1]-a[1])*f;b=a[2]+(q[2]-a[2])*f}
   L[i]=((r&255)<<16|(g&255)<<8|(b&255))>>>0}return lutCache[k]=L}
-function palStops(x){const L=look(),p=L.pal;if(pbOn)return pbStops;if(p===2)return[L.col[0]];if(p===3)return[L.col[0],L.col[0],L.col[1],L.col[1]];
+const csrc=x=>x&&x.ownCol?x:look();   // where an instance's colours come from
+function palStops(x){const L=csrc(x),p=L.pal;if(pbOn&&L===colourSrc())return pbStops;if(p===2)return[L.col[0]];if(p===3)return[L.col[0],L.col[0],L.col[1],L.col[1]];
  if(typeof p==='string'){const q=show.palettes.find(z=>z.id===p);return q?q.colors:null}return null}
 function P(x){const st=palStops(x),L=st&&lutFrom(st);
- return{speed:x.sx,intensity:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,bpm:bpmOn?bpm:0,usePal:look().pal!==0||!!st,pal:L?(i=>L[i&255]):undefined,accent:parseInt(look().col[2],16)||0xFFFFFF}}
+ return{speed:x.sx,intensity:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,bpm:bpmOn?bpm:0,usePal:csrc(x).pal!==0||!!st,pal:L?(i=>L[i&255]):undefined,accent:parseInt(csrc(x).col[2],16)||0xFFFFFF}}
 function wPal(){const p=look().pal;if(typeof p==='string'){const m=cpMap[p];return m!=null?m:0}return p}
 function stateOf(x){const id=fxIdOf(x.fx);
  return{on:true,tt:Math.round((x.fade||0)/100),seg:[{id:0,start:0,stop:stripLen(),frz:false,fx:wledIds[id],sx:x.sx,ix:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,pal:wPal(),col:look().col.map(hexRgb)}]}}
@@ -460,13 +462,15 @@ function touched(x){if(inShow(x))saveSoon();if(x===playInst())showPlaying()}
 function setInstKey(x,key,v){x[key]=v;if(inShow(x))saveSoon();liveSend(x,{seg:{id:0,[key]:v}})}
 function liveCol(){const x=playInst();if(canSend(x))sendSoon({seg:{id:0,col:look().col.map(hexRgb),pal:wPal()}})}
 function go(x){if(!x)return;if(testMode){stopTest();testMode=null;testCols=null;markTests()}
+ if(x.ownCol){look().col=x.col.slice();look().pal=x.pal;saveSoon()}   // cue items bring their colour
  if(x!==scratch){addInst(x);playId=x.id;store.set('v2.play',playId)}
  showPlaying();
  if(connected){if(canSend(x)){pending=null;if(typeof look().pal==='string'&&cpMap[look().pal]==null)toast('palette not on the cube yet · send it from the colour panel',3500);sendNow(stateOf(x))}
   else toast('preview only · the cube needs the cube fx firmware for this',3500)}}
 function nextInst(){const c=show.cue;if(!c.length)return null;const i=c.indexOf(playId);return inst(c[(i+1)%c.length])}
 function goNext(){const nx=nextInst();if(nx)go(nx);else toast('the cue is empty')}
-function cueMove(id,where){const c=show.cue,j=c.indexOf(id);if(j>=0)c.splice(j,1);if(where==='end')c.push(id);else{const i=c.indexOf(playId);c.splice(i+1,0,id)}saveSoon();buildCue()}
+function snapCol(x){if(!x.ownCol){x.col=look().col.slice();x.pal=look().pal;x.ownCol=true}}
+function cueMove(id,where){const q=inst(id);if(q)snapCol(q);const c=show.cue,j=c.indexOf(id);if(j>=0)c.splice(j,1);if(where==='end')c.push(id);else{const i=c.indexOf(playId);c.splice(i+1,0,id)}saveSoon();buildCue()}
 function arm(b,label,fn){if(b.dataset.arm){delete b.dataset.arm;b.textContent=label;fn();return}b.dataset.arm=1;b.textContent='tap again';setTimeout(()=>{if(b.dataset.arm){delete b.dataset.arm;b.textContent=label}},2500)}
 
 // ---------- connection to WLED ----------
@@ -628,11 +632,12 @@ $('eDel').onclick=e=>arm(e.currentTarget,'delete',()=>{const x=ed;if(x===playIns
 const SLOT_N=['base','second','accent'];
 const SW=['FFFFFF','00AEEF','EC008C','FFF200','9B5CFF','2FD36B','FF3B30','FF7A00','000000'];
 let slotSel=0,pbOn=false,pbStops=[],pbSel=0,wledPals=[];
-function cTarget(){return look()}
+function cTarget(){return ed||look()}
+const colourSrc=()=>ed?csrc(ed):look();
 function cssBar(st){if(!st){const L=[];for(let i=0;i<=8;i++)L.push('#'+FX.roots(i*31.8|0).toString(16).padStart(6,'0'));st=L.map(c=>c.slice(1))}
  return st.length===1?`#${st[0]}`:`linear-gradient(90deg,${st.map(c=>'#'+c).join(',')})`}
-function refreshColour(){if(!$('colp').classList.contains('on'))return;const x=look();
- $('cTarget').textContent='all effects · stays when you switch';
+function refreshColour(){if(!$('colp').classList.contains('on'))return;const x=colourSrc();
+ $('cTarget').textContent=!ed?'live · stays when you switch effects':ed.ownCol?'saved with '+ed.name:'live colour · changes here save with '+ed.name;
  $('slots').innerHTML=SLOT_N.map((n,i)=>`<button class="slot" data-s="${i}" aria-pressed="${!pbOn&&i===slotSel}"><i style="background:#${x.col[i]}"></i><span class="cap">${n}</span></button>`).join('');
  const cur=pbOn?pbStops[pbSel]:x.col[slotSel];$('hex').value='#'+cur;$('cpick').value='#'+cur.toLowerCase();
  $('csw').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cur));
@@ -645,18 +650,21 @@ function refreshColour(){if(!$('colp').classList.contains('on'))return;const x=l
  const miss=show.palettes.filter(p=>cpMap[p.id]==null).length;
  $('palMsg').textContent=miss?`${miss} palette${miss>1?'s':''} marked · not on the cube yet. Send to cube before the show.`:(show.palettes.length?'All palettes are on the cube.':'');}
 function setColour(h){h=h.replace('#','').toUpperCase();if(!HEX.test(h))return;
- if(pbOn)pbStops[pbSel]=h;else{look().col[slotSel]=h;saveSoon();liveCol()}refreshColour()}
-function setPal(v){look().pal=v;saveSoon();liveCol();refreshColour()}
+ if(pbOn)pbStops[pbSel]=h;else{editCol(L=>{L.col[slotSel]=h})}refreshColour()}
+// colour edits: in the editor they save with that instance (and go live only if it's the one playing); otherwise they change the live look
+function editCol(fn){if(ed){snapCol(ed);fn(ed);if(inShow(ed))saveSoon();if(ed===playInst()){look().col=ed.col.slice();look().pal=ed.pal;liveCol()}buildCueSoon()}else{fn(look());saveSoon();liveCol()}}
+let cueT=null;const buildCueSoon=()=>{clearTimeout(cueT);cueT=setTimeout(markCue,50)};
+function setPal(v){editCol(L=>{L.pal=v});refreshColour()}
 $('csw').innerHTML=SW.map(c=>`<button data-c="${c}" aria-label="#${c}" style="color:#${c}"><span></span></button>`).join('');
 $('csw').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColour(b.dataset.c)};
 $('cpick').oninput=()=>setColour($('cpick').value);
 $('hex').onchange=()=>setColour($('hex').value);
 $('slots').onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;slotSel=+b.dataset.s;if(pbOn){pbOn=false;$('pb').classList.remove('on')}refreshColour()};
-$('pals').onclick=e=>{const d=e.target.closest('[data-pdel]');if(d){const id=d.dataset.pdel;show.palettes=show.palettes.filter(p=>p.id!==id);if(look().pal===id)look().pal=0;saveSoon();liveCol();refreshColour();return}
+$('pals').onclick=e=>{const d=e.target.closest('[data-pdel]');if(d){const id=d.dataset.pdel;show.palettes=show.palettes.filter(p=>p.id!==id);if(look().pal===id)look().pal=0;show.instances.forEach(x=>{if(x.pal===id)x.pal=0});saveSoon();liveCol();refreshColour();return}
  const r=e.target.closest('[data-pal]');if(!r)return;const v=r.dataset.pal;setPal(/^\d+$/.test(v)?+v:v)};
 $('pals').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const r=e.target.closest('[data-pal]');if(r){e.preventDefault();r.click()}}};
 $('colTab').onclick=()=>{const on=!$('colp').classList.contains('on');$('colp').classList.toggle('on',on);$('colTab').setAttribute('aria-expanded',on);stage.classList.toggle('colon',on&&innerWidth>900);setTimeout(()=>{sizeStage();sizeEdit()},330);if(on){briK.draw();refreshColour()}};
-$('pbNew').onclick=()=>{const x=cTarget();pbOn=true;pbSel=0;pbStops=[x.col[0]==='FFFFFF'?'00AEEF':x.col[0],'EC008C'];$('pbName').value='';$('pb').classList.add('on');refreshColour()};
+$('pbNew').onclick=()=>{const x=colourSrc();pbOn=true;pbSel=0;pbStops=[x.col[0]==='FFFFFF'?'00AEEF':x.col[0],'EC008C'];$('pbName').value='';$('pb').classList.add('on');refreshColour()};
 $('pbStops').onclick=e=>{const b=e.target.closest('[data-st]');if(b){pbSel=+b.dataset.st;refreshColour()}};
 $('pbAdd').onclick=()=>{if(pbStops.length<4){pbStops.push(pbStops[pbStops.length-1]);pbSel=pbStops.length-1;refreshColour()}};
 $('pbRem').onclick=()=>{if(pbStops.length>1){pbStops.splice(pbSel,1);pbSel=Math.min(pbSel,pbStops.length-1);refreshColour()}};
@@ -683,7 +691,7 @@ function checkShow(o){if(!o||o.format!=='cube-show'||!Array.isArray(o.instances)
  sh.instances=o.instances.filter(x=>{if(!x||fxIdOf(x.fx)<0){bad.push(x&&x.fx||'?');return false}return true}).map(x=>{const d=newInst(fxIdOf(x.fx));
   const y=Object.assign(d,x,{id:String(x.id||d.id)});KEYS.forEach(k=>y[k]=Math.max(0,Math.min(255,+y[k]|0)));['o1','o2','o3'].forEach(k=>y[k]=!!y[k]);
   y.col=[0,1,2].map(i=>{const c=String((x.col||[])[i]||d.col[i]).replace('#','').toUpperCase();return HEX.test(c)?c:d.col[i]});
-  if(typeof y.pal==='string'&&!sh.palettes.some(p=>p.id===y.pal))y.pal=0;return y});
+  if(typeof y.pal==='string'&&!sh.palettes.some(p=>p.id===y.pal))y.pal=0;y.ownCol=x.ownCol!=null?!!x.ownCol:(Array.isArray(o.cue)&&o.cue.map(String).includes(y.id));return y});
  const ids=new Set(sh.instances.map(x=>x.id));sh.cue=(Array.isArray(o.cue)?o.cue:[]).map(String).filter(id=>ids.has(id));
  sh.pads=o.pads&&typeof o.pads==='object'?o.pads:{};
  const lk=o.look||sh.instances[0]||{};sh.look={col:[0,1,2].map(i=>{const c=String((lk.col||[])[i]||['FFFFFF','000000','FFFFFF'][i]).replace('#','').toUpperCase();return HEX.test(c)?c:'FFFFFF'}),
@@ -919,7 +927,8 @@ function frame(t){
  const now=t|0;
  if(testMode&&testCols)buf.set(testCols);
  else if(connected&&live&&liveBuf&&performance.now()-liveAt<3000)fillLive();
- else{const pi=playInst();runner.render(fxIdOf(pi.fx),P(pi),now,buf);const k=bri/255;if(k<1)for(let i=0;i<buf.length;i++)buf[i]*=k}
+ else{const pi=playInst();runner.render(fxIdOf(pi.fx),P(Object.assign({},pi,{ownCol:false})),now,buf);   // main cube = live look
+ const k=bri/255;if(k<1)for(let i=0;i<buf.length;i++)buf[i]*=k}
  if(!(connected&&live&&liveBuf&&hasCube))FX.Touch.apply(touch,geo,buf,now);
  if(R&&!ed)R.draw(buf);
  else if(R&&t-lastBg>120){lastBg=t;R.draw(buf)}     // main cube keeps running (slower) behind the edit view
