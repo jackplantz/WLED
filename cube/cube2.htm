@@ -131,13 +131,16 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 #strip{position:absolute;left:16px;right:16px;bottom:16px;height:calc(var(--strip) - 28px);display:flex;align-items:stretch;gap:10px;border-top:1px solid #fff;padding-top:10px}
 #strip .slbl{writing-mode:vertical-rl;transform:rotate(180deg);text-align:right;flex:none;font-size:11px}
 #cueTiles{flex:1;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity}
-#cueTiles:empty::after{content:'tap an effect in the sidebar, set it up, then add it to the cue';font-family:var(--jura);font-size:14px;color:var(--dim);align-self:center;padding-left:6px}
+#cueTiles:empty::after{content:'set up the live cube, then tap + to add it to the cue';font-family:var(--jura);font-size:14px;color:var(--dim);align-self:center;padding-left:6px}
 .ctile{position:relative;flex:none;height:100%;aspect-ratio:1/1;border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px;scroll-snap-align:start;transition:border-color .2s}
 .ctile:hover{border-color:var(--dim)}.ctile.next{border-color:var(--c)}.ctile.play{border-color:#fff}
 .ctile .tn{font-size:11px;line-height:13px}
 .ctile canvas{width:100%;flex:1;min-height:0;display:block}
 .ctile .num{position:absolute;right:8px;bottom:6px;font-family:var(--jura);font-size:12px;color:var(--dim)}
 .ctile.play .num{color:#fff}
+.ctile.live{border-color:var(--line)}.ctile.live[aria-pressed=true]{border-color:#fff}
+.ctile.live .tn{color:#fff}#liveFx{display:none;font-size:9px;color:var(--dim);max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#addCue{border-color:var(--line)}#addCue:hover{border-color:#fff}
 .bigbtn{flex:none;height:100%;aspect-ratio:1/1;border:1px solid #fff;border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;padding:9px 10px}
 .bigbtn b{font-family:var(--jura);font-weight:300;font-size:34px;line-height:.9}
 .bigbtn:active{border-color:var(--c)}
@@ -234,7 +237,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
    <button class="tab cap" role="tab" data-tab="perform" aria-selected="true">perform</button>
    <button class="tab cap" role="tab" data-tab="effects" aria-selected="false">effects</button>
    <button class="tab cap" role="tab" data-tab="test" aria-selected="false">test</button>
-   <button class="tab cap" role="tab" data-tab="layout" aria-selected="false">layout</button>
+   <button class="tab cap" role="tab" data-tab="layout" aria-selected="false">settings</button>
    <button class="tab cap" role="tab" data-tab="presets" aria-selected="false">presets</button>
   </nav>
  </div>
@@ -262,7 +265,10 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
    <div id="ebtns"><button class="btn pri cap" id="eGo">go</button><button class="btn cap" id="eCue">add to cue</button><button class="btn cap" id="eNext">play next</button><button class="btn cap" id="eDup">duplicate</button><button class="btn cap" id="eDel">delete</button></div>
    <div id="ectl"><div id="eopts"></div><div id="eknobs"></div></div>
   </div>
-  <div id="strip"><span class="slbl cap dim">cue</span><div id="cueTiles" aria-label="Cue"></div>
+  <div id="strip"><span class="slbl cap dim">cue</span>
+   <button class="ctile live" id="liveTile" aria-pressed="true" aria-label="Live cube: effects and colours go straight to the cube"><span class="tt"><span class="tn">live</span><span class="ti cap" id="liveFx"></span></span><canvas aria-hidden="true"></canvas></button>
+   <div id="cueTiles" aria-label="Cue"></div>
+   <button class="bigbtn" id="addCue" aria-label="Add what's live to the cue"><span class="cap">add live</span><b>+</b></button>
    <button class="bigbtn" id="goBtn" aria-label="Go: play the next instance in the cue"><span class="cap" id="goNext">next —</span><b>GO</b></button></div>
   <button id="colTab" class="cap" aria-expanded="false" aria-controls="colp">colour</button>
   <div id="colp" aria-label="Colour settings">
@@ -603,7 +609,7 @@ function buildCue(){const el=$('cueTiles');
   return`<button class="ctile" data-id="${x.id}" aria-label="${esc(x.name)}"><span class="tt"><span class="tn" style="color:#${x.tag}">${esc(x.name)}</span><span class="ti" style="color:#${x.tag}">${icon(c.i,14)}</span></span><canvas aria-hidden="true"></canvas><span class="num">${String(i+1).padStart(2,'0')}</span></button>`}).join('');
  ctiles.length=0;if(cueIO)cueIO.disconnect();cueIO=new IntersectionObserver(es=>es.forEach(en=>{const t=ctiles.find(t=>t.el===en.target);if(t)t.vis=en.isIntersecting}),{root:el});
  el.querySelectorAll('.ctile').forEach(t=>{const cv=t.querySelector('canvas'),o={el:t,cv,ctx:cv.getContext('2d'),id:t.dataset.id,run:FX.createRunner(geo,cfg),buf:new Uint8Array(N*3),vis:true};ctiles.push(o);cueIO.observe(t)});markCue()}
-function markCue(){const nx=nextInst();ctiles.forEach(t=>{t.el.classList.toggle('play',t.id===playId);t.el.classList.toggle('next',!!nx&&t.id===nx.id&&t.id!==playId)});
+function markCue(){markLive();const nx=nextInst();ctiles.forEach(t=>{t.el.classList.toggle('play',t.id===playId);t.el.classList.toggle('next',!!nx&&t.id===nx.id&&t.id!==playId)});
  $('goNext').textContent=nx?'next · '+nx.name:'cue empty'}
 $('cueTiles').onclick=e=>{const t=e.target.closest('.ctile');if(t)openEdit(inst(t.dataset.id))};
 $('goBtn').onclick=goNext;
@@ -615,9 +621,21 @@ function openEdit(x){if(!x)return;ed=x;stage.classList.add('editing');requestAni
  if(!ER){ER=(window.THREE&&make3D($('ecv')))||make2D($('ecv'));new ResizeObserver(sizeEdit).observe($('ecv'))}
  erun=FX.createRunner(geo,cfg);ebuf=new Uint8Array(N*3);sizeEdit();
  $('eName').value=x.name;$('eFx').textContent=CAT[fxIdOf(x.fx)].n+(inShow(x)?'':' · new');edK.draw();drawOptsFor($('eopts'),x);
- $('eDel').hidden=!inShow(x);$('eDup').hidden=!inShow(x);refreshColour()}
-function closeEdit(){ed=null;stage.classList.remove('shown','editing');if(pbOn){pbOn=false;$('pb').classList.remove('on')}refreshColour()}
+ $('eDel').hidden=!inShow(x);$('eDup').hidden=!inShow(x);markLive();refreshColour()}
+function closeEdit(){ed=null;stage.classList.remove('shown','editing');markLive();if(pbOn){pbOn=false;$('pb').classList.remove('on')}refreshColour()}
 const openNew=id=>openEdit(newInst(id));
+// v2 (Jack, Nov 29): LIVE is the default. A sidebar effect goes straight to the cube (colour stays);
+// while a cue item is open in the edit view, it changes that item's effect instead.
+function pickFx(id){
+ if(ed){const d=CAT[id].p.defaults,old=CAT[fxIdOf(ed.fx)].n.toLowerCase();if(ed.name.indexOf(old)===0)ed.name=CAT[id].n.toLowerCase()+ed.name.slice(old.length);
+  Object.assign(ed,{fx:fxName(id),sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3,tag:CAT[id].c.slice(1).toUpperCase()});if(inShow(ed))saveSoon();
+  erun=FX.createRunner(geo,cfg);openEdit(ed);buildCue();if(ed===playInst())go(ed);return}
+ scratch=newInst(id);playId=null;store.set('v2.play',null);go(scratch)}
+function markLive(){$('liveTile').setAttribute('aria-pressed',!ed);$('liveFx').textContent=CAT[curFx]?CAT[curFx].n:''}
+$('liveTile').onclick=()=>{if(ed)closeEdit()};
+$('addCue').onclick=()=>{const x=Object.assign(clone(playInst()),{id:uid(),col:look().col.slice(),pal:look().pal,ownCol:true});
+ const base=CAT[fxIdOf(x.fx)].n.toLowerCase();let n=1,name=base;while(show.instances.some(z=>z.name===name))name=base+' '+(++n);x.name=name;
+ show.instances.push(x);show.cue.push(x.id);saveSoon();buildCue();toast('added to the cue: '+x.name)};
 $('eClose').onclick=closeEdit;
 $('eName').oninput=()=>{if(!ed)return;ed.name=$('eName').value.trim()||ed.name;touched(ed)};
 $('eName').onchange=()=>{if(ed&&inShow(ed))buildCue()};
@@ -747,9 +765,9 @@ function buildFolders(){
 }
 $('folders').onclick=e=>{const f=e.target.closest('[data-fold]');if(f){const g=$('fold'+f.dataset.fold),o=f.getAttribute('aria-expanded')!=='true';f.setAttribute('aria-expanded',o);g.hidden=!o;
   const st=store.get('folders',{});st[FOLDERS[f.dataset.fold].n]=o;store.set('folders',st);return}
- const t=e.target.closest('[data-fx]');if(t)openNew(+t.dataset.fx)};
+ const t=e.target.closest('[data-fx]');if(t)pickFx(+t.dataset.fx)};
 function buildRows(){$('fxRows').innerHTML=CAT.map(c=>`<button class="li" data-fx="${c.id}" aria-pressed="${c.id===curFx}"><span class="ti" style="color:${c.c};margin:0">${icon(c.i)}</span><span class="tn" style="color:${c.c}">${esc(c.n)}</span><span class="k cap">${esc(c.p.sliders.filter(Boolean).join(' · '))}</span></button>`).join('')}
-$('fxRows').onclick=e=>{const t=e.target.closest('[data-fx]');if(t)openNew(+t.dataset.fx)};
+$('fxRows').onclick=e=>{const t=e.target.closest('[data-fx]');if(t)pickFx(+t.dataset.fx)};
 $('srch').oninput=()=>{const q=$('srch').value.trim().toLowerCase();if(q)setTab('perform');
  FOLDERS.forEach((f,fi)=>{const g=$('fold'+fi),fb=document.querySelector(`[data-fold="${fi}"]`);let any=0;
   g.querySelectorAll('.tile').forEach(t=>{const m=!q||CAT[+t.dataset.fx].n.toLowerCase().includes(q);t.style.display=m?'':'none';any+=m});
@@ -920,7 +938,7 @@ function tapped(h){
 function fillLive(){const n=liveN,len=Math.floor(liveBuf.length/3);
  for(let i=0;i<N;i++){const a=Math.floor(i/n),f=(i%n)/n,b=Math.min(a+1,len-1),o=i*3;if(a>=len){buf[o]=buf[o+1]=buf[o+2]=0;continue}
   for(let c=0;c<3;c++)buf[o+c]=liveBuf[a*3+c]*(1-f)+liveBuf[b*3+c]*f}}
-let domT=0,lastTile=0,tileIdx=0,lastBg=0,cueIdx=0;
+let domT=0,lastTile=0,tileIdx=0,lastBg=0,cueIdx=0,lastLive=0,lsqBuf=null;
 function domCol(){let R_=0,G=0,B=0;for(let i=0;i<N*3;i+=3){R_+=buf[i];G+=buf[i+1];B+=buf[i+2]}const m=Math.max(R_,G,B);if(m<N*2)return'#8E8E93';
  return'#'+[R_,G,B].map(v=>Math.round(v*255/m).toString(16).padStart(2,'0')).join('')}
 function frame(t){
@@ -933,6 +951,9 @@ function frame(t){
  if(R&&!ed)R.draw(buf);
  else if(R&&t-lastBg>120){lastBg=t;R.draw(buf)}     // main cube keeps running (slower) behind the edit view
  if(ed&&ER&&erun){erun.render(fxIdOf(ed.fx),P(ed),now,ebuf);const k=bri/255;if(k<1)for(let i=0;i<ebuf.length;i++)ebuf[i]*=k;ER.draw(ebuf)}
+ if(t-lastLive>66){lastLive=t;const lc=$('liveTile').querySelector('canvas'),w=lc.clientWidth,h=lc.clientHeight,d=Math.min(devicePixelRatio||1,2);
+  if(w>10&&h>10){if(lc.width!==Math.round(w*d)){lc.width=Math.round(w*d);lc.height=Math.round(h*d)}const lx=lc.getContext('2d');lx.setTransform(d,0,0,d,0,0);
+   if(!lsqBuf||lsqBuf.length!==buf.length)lsqBuf=new Uint8Array(buf.length);for(let i=0;i<buf.length;i++){const v=buf[i];lsqBuf[i]=v<4?0:Math.min(255,40+v*1.5)}draw2D(lx,w,h,lsqBuf,{scale:.3,oy:.52,K:8,lw:1.4})}}
  // cue tiles: real-time effect clock, ~2 tiles per frame round robin
  if(ctiles.length){for(let n=0;n<Math.min(2,ctiles.length);n++){const tl=ctiles[cueIdx=(cueIdx+1)%ctiles.length],x=inst(tl.id);if(!x||!tl.vis)continue;
    const w=tl.cv.clientWidth,h=tl.cv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(w<10||h<10)continue;

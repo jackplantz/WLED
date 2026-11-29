@@ -9,7 +9,8 @@ with sync_playwright() as p:
     print("info:",pg.inner_text("#info"),"| 3d:",pg.evaluate("!!window.THREE"))
     pg.screenshot(path="/tmp/v2_home.png")
     # library tile -> zoom edit view, drag a knob, add to cue
-    pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(700)
+    pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(300);print("live:",pg.inner_text('#actName'))
+    pg.click('#addCue');pg.wait_for_timeout(200);pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
     print("editing:",pg.evaluate("document.getElementById('stage').classList.contains('editing')"),pg.input_value('#eName'))
     k=pg.locator('#eknobs .knob').nth(0);bb=k.bounding_box()
     pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-20,steps=5);pg.mouse.up()
@@ -22,10 +23,10 @@ with sync_playwright() as p:
     pg.fill('#pbName','sunset');pg.click('#pbSave');pg.wait_for_timeout(200)
     print("target:",pg.inner_text('#cTarget'),"| palettes:",pg.locator('#pals .palrow').count(),"| msg:",pg.inner_text('#palMsg'))
     pg.screenshot(path="/tmp/v2_edit_colour.png")
-    pg.click('#eCue');pg.wait_for_timeout(300)
-    # a second instance of the same effect
-    pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(500);pg.fill('#eName','strobe slow white');pg.click('#eCue');pg.wait_for_timeout(300)
-    pg.click('#folders [data-fx="11"]');pg.wait_for_timeout(500);pg.click('#eNext');pg.wait_for_timeout(300)
+    pg.click('#liveTile');pg.wait_for_timeout(300)
+    # a second instance of the same effect, then another effect
+    pg.click('#folders [data-fx="9"]');pg.click('#addCue');pg.wait_for_timeout(200)
+    pg.click('#folders [data-fx="11"]');pg.click('#addCue');pg.wait_for_timeout(300)
     print("cue tiles:",pg.locator('.ctile').count(),"| go label:",pg.inner_text('#goNext'))
     pg.click('#goBtn');pg.wait_for_timeout(300);print("playing:",pg.inner_text('#actName'),"| next:",pg.inner_text('#goNext'))
     pg.keyboard.press('Space');pg.wait_for_timeout(300);print("after space:",pg.inner_text('#actName'))
@@ -35,7 +36,7 @@ with sync_playwright() as p:
     pg.click('#pbSend');pg.wait_for_timeout(800);print("after send:",pg.inner_text('#palMsg'))
     pg.wait_for_timeout(1500);pg.screenshot(path="/tmp/v2_cue.png")
     # open a cue tile, then GO from the editor
-    pg.click('.ctile >> nth=0');pg.wait_for_timeout(600);pg.click('#eGo');pg.wait_for_timeout(300);print("editor go:",pg.inner_text('#actName'));pg.keyboard.press('Escape')
+    pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600);pg.click('#eGo');pg.wait_for_timeout(300);print("editor go:",pg.inner_text('#actName'));pg.keyboard.press('Escape')
     # shows
     pg.click('[data-tab="presets"]');pg.fill('#showName','test night');pg.click('#shSave');pg.wait_for_timeout(200)
     with pg.expect_download() as d: pg.click('#shExport')
