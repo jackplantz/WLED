@@ -15,7 +15,8 @@
   'use strict';
   var F = Math.fround, NUM_WIRES = 6, NUM_EDGES = 12, MAX_LEDS = 2048, MAX_TOUCH = 12;
   var K127 = F(1 / 127), K255 = F(1 / 255);
-  var WIRE_PATH = [[0, 2, 6, 4, 5], [0, 1, 3, 2, 6], [0, 2, 3, 7, 6], [0, 4, 5, 1, 3], [0, 1, 5, 7, 3], [0, 4, 6, 7, 5]];
+  // Wire paths as measured on the cube (Emma, Nov 29): routes 1-2-3-4-8, 1-5-8-7-6, 1-2-6-7-3, 1-4-3-7-8, 1-4-8-5-6, 1-5-6-2-3
+  var WIRE_PATH = [[0, 2, 6, 4, 5], [0, 1, 5, 7, 3], [0, 2, 3, 7, 6], [0, 4, 6, 7, 5], [0, 4, 5, 1, 3], [0, 1, 3, 2, 6]];
   // Test colours match the physical wire labels (Emma, Nov 29): white, brown, yellow, purple, green, orange
   var WIRE_COLOR = [0xFFFFFF, 0x7A2A08, 0xFFD000, 0x9A6BFF, 0x00D040, 0xFF5A00];
   var GRP = { VERT: 1, TOP: 2, BOTTOM: 4, FRONT: 8, BACK: 16, LEFT: 32, RIGHT: 64 };

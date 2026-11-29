@@ -17,14 +17,15 @@ static constexpr uint8_t  NUM_EDGES   = 12;
 static constexpr uint16_t CUBE_MAX_LEDS    = 2048;
 
 // Corner index = X*4 + Y*2 + Z, using the binary XYZ corner names from the wiring map.
-// Wire paths as dictated by Jack (Nov 27, 2026); every wire starts at corner 000.
+// Wire paths as measured on the cube (Emma, Nov 29, 2026; corner labels 1-8 in brackets:
+// 1=000 2=010 3=110 4=100 bottom, clockwise from above; 5-8 directly above). Every wire starts at 000.
 static const uint8_t WIRE_PATH[NUM_WIRES][5] = {
-  {0, 2, 6, 4, 5},  // wire 1: 000 010 110 100 101
-  {0, 1, 3, 2, 6},  // wire 2: 000 001 011 010 110
-  {0, 2, 3, 7, 6},  // wire 3: 000 010 011 111 110
-  {0, 4, 5, 1, 3},  // wire 4: 000 100 101 001 011
-  {0, 1, 5, 7, 3},  // wire 5: 000 001 101 111 011
-  {0, 4, 6, 7, 5},  // wire 6: 000 100 110 111 101
+  {0, 2, 6, 4, 5},  // wire 1 (white):  000 010 110 100 101  [1 2 3 4 8]
+  {0, 1, 5, 7, 3},  // wire 2 (brown):  000 001 101 111 011  [1 5 8 7 6]
+  {0, 2, 3, 7, 6},  // wire 3 (yellow): 000 010 011 111 110  [1 2 6 7 3]
+  {0, 4, 6, 7, 5},  // wire 4 (purple): 000 100 110 111 101  [1 4 3 7 8]
+  {0, 4, 5, 1, 3},  // wire 5 (green):  000 100 101 001 011  [1 4 8 5 6]
+  {0, 1, 3, 2, 6},  // wire 6 (orange): 000 001 011 010 110  [1 5 6 2 3]
 };
 
 // Wire colours used by test effects; same colours as the 3D model page.
