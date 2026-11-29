@@ -1,0 +1,40 @@
+; Speed test: 3D noise drifting upward, coloured by the palette. Knob 1 = flow speed.
+name Noise Bench
+pixel:
+  in x
+  2
+  mul
+  in y
+  2
+  mul
+  in z
+  2
+  mul
+  in t
+  in k1
+  mul
+  sub
+  noise3
+  dup
+  stl 0
+  in x
+  in y
+  add
+  0.25
+  mul
+  in t
+  0.1
+  mul
+  add
+  sin
+  0.15
+  mul
+  add
+  fract
+  ldl 0
+  ldl 0
+  mul
+  2
+  mul
+  sat
+  out_pal

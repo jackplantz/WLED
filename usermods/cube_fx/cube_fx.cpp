@@ -10,6 +10,9 @@
 #define CUBE_RAND8()        hw_random8()
 #define CUBE_SQRTF(x)       sqrtf(x)
 #include "cube_core.h"
+#define CVM_SINF(x)         sin_approx(x)
+#define CVM_COSF(x)         cos_approx(x)
+#include "cube_vm.h"
 
 static cube::Config cubeCfg;
 static cube::Geo*   cubeGeo = nullptr;     // allocated once in setup()
@@ -93,6 +96,138 @@ static const char _data_CUBE_SYNCROLL[] PROGMEM = "Cube: Sync Roll@Roll speed,Te
 static const char _data_CUBE_PENDULUM[] PROGMEM = "Cube: Pendulum Wave@Cycle,Trail,Dot size,Spread,,Cycle = 16 beats,Antiphase,Colour by edge;!,!,Accent;!;1;sx=128,ix=110,c1=60,c2=0,pal=0";
 static const char _data_CUBE_WALSH[] PROGMEM = "Cube: Walsh@Morph speed,Contrast,Pattern,Mix,,Step on beat,Heat mode,Invert;!,!,Accent;!;1;sx=110,ix=96,c1=0,c2=0,pal=0";
 
+// ---------- script slots (cube_vm.h) ----------
+// Effects "Cube Script 1..8" run /script1.cvm .. /script8.cvm from the file system; /touch.cvm (if present)
+// replaces the built-in touch glow. Upload a file, then send {"cube":{"reload":true}}: no reboot needed.
+static constexpr uint8_t NUM_SCRIPTS = 8;
+static constexpr uint8_t TOUCH_SLOT  = NUM_SCRIPTS;          // slot index of the touch layer
+struct ScriptSlot {
+  cvm::Program* prog = nullptr;   // allocated on first load
+  cvm::State    st;
+  bool     tried = false;         // load attempted since the last reload request
+  bool     found = false;         // file exists
+  uint32_t t0 = 0, lastNow = 0, frames = 0;
+  uint32_t usAvg = 0;             // smoothed render time per frame, microseconds
+};
+static ScriptSlot cubeScripts[NUM_SCRIPTS + 1];
+static bool       cubeReload = false;
+
+static void scriptPath(uint8_t k, char* buf, size_t n) {
+  if (k == TOUCH_SLOT) strlcpy(buf, "/touch.cvm", n); else snprintf(buf, n, "/script%u.cvm", unsigned(k + 1));
+}
+
+// Reads the slot's file and validates it. Missing or invalid files leave prog->ok false.
+static void loadScript(uint8_t k) {
+  ScriptSlot& s = cubeScripts[k];
+  s.tried = true; s.found = false;
+  char path[16]; scriptPath(k, path, sizeof(path));
+  if (!WLED_FS.exists(path)) { if (s.prog) { s.prog->ok = false; s.prog->err = cvm::E_NOT_LOADED; } return; }
+  File f = WLED_FS.open(path, "r");
+  if (!f) return;
+  size_t len = f.size();
+  if (!s.prog) { void* m = d_malloc(sizeof(cvm::Program)); if (!m) { f.close(); return; } s.prog = new (m) cvm::Program(); }
+  s.found = true;
+  if (len > cvm::HEADER + cvm::MAX_CODE) { f.close(); s.prog->ok = false; s.prog->err = cvm::E_SIZE; return; }
+  uint8_t* buf = (uint8_t*)d_malloc(len ? len : 1);
+  if (!buf) { f.close(); s.prog->ok = false; s.prog->err = cvm::E_SIZE; return; }
+  size_t got = f.read(buf, len); f.close();
+  cvm::load(*s.prog, buf, got);
+  d_free(buf);
+  cvm::reset(s.st); s.t0 = strip.now; s.lastNow = strip.now; s.frames = 0; s.usAvg = 0;
+}
+
+static float hostNoise(float x, float y, float z) {   // 1.0 = one noise cell (256 input units of perlin8)
+  return perlin8(uint16_t(int32_t(x * 256.f)), uint16_t(int32_t(y * 256.f)), uint16_t(int32_t(z * 256.f))) * (1.f / 255.f);
+}
+static float hostRand() { return hw_random16() * (1.f / 65535.f); }
+static Segment* hostSeg = nullptr;                    // segment whose palette and colours scripts use
+static void hostPal(float idx, float rgb[3]) {
+  Segment& sg = hostSeg ? *hostSeg : strip.getMainSegment();
+  uint8_t i = uint8_t(idx * 255.f + 0.5f);
+  uint32_t c = sg.palette ? sg.color_from_palette(i, false, false, 0) : cube::roots(i);
+  rgb[0] = R(c) * (1.f / 255.f); rgb[1] = G(c) * (1.f / 255.f); rgb[2] = B(c) * (1.f / 255.f);
+}
+static void hostSlot(int k, float rgb[3]) {
+  Segment& sg = hostSeg ? *hostSeg : strip.getMainSegment();
+  uint32_t c = sg.colors[k < 0 ? 0 : (k > 2 ? 2 : k)];
+  if (k == 2 && !(c & 0xFFFFFF)) c = 0xFFFFFF;        // accent: black = white, as in the built-in effects
+  rgb[0] = R(c) * (1.f / 255.f); rgb[1] = G(c) * (1.f / 255.f); rgb[2] = B(c) * (1.f / 255.f);
+}
+static const cvm::Host cubeHost = { hostNoise, hostRand, hostPal, hostSlot };
+
+static inline uint32_t packRgb(const float o[3]) {
+  return cube::rgb(uint8_t(o[0] * 255.f + 0.5f), uint8_t(o[1] * 255.f + 0.5f), uint8_t(o[2] * 255.f + 0.5f));
+}
+
+// Frame inputs shared by effect slots and the touch layer.
+static void fillFrame(cvm::FrameIn& f, ScriptSlot& s, const Segment& sg, uint16_t count) {
+  uint32_t now = strip.now;
+  f.t = (now - s.t0) * 0.001f; f.dt = (now - s.lastNow) * 0.001f; s.lastNow = now;
+  f.bpm = cubeBpm ? cubeBpm : 60.f + sg.speed * (120.f / 255.f);
+  f.beats = f.t * f.bpm * (1.f / 60.f); f.beat = f.beats - floorf(f.beats);
+  f.k[0] = sg.speed * (1.f / 255.f); f.k[1] = sg.intensity * (1.f / 255.f);
+  f.k[2] = sg.custom1 * (1.f / 255.f); f.k[3] = sg.custom2 * (1.f / 255.f); f.k[4] = sg.custom3 * (1.f / 31.f);
+  f.opt[0] = sg.check1; f.opt[1] = sg.check2; f.opt[2] = sg.check3;
+  f.count = count; f.frame = float(s.frames++);
+  uint8_t bands[16];
+  f.hasAudio = 0.f; memset(f.audio, 0, sizeof(f.audio));
+  um_data_t* um = nullptr;
+  if (UsermodManager::getUMData(&um, USERMOD_ID_AUDIOREACTIVE) && um && um->u_data[2]) {
+    memcpy(bands, um->u_data[2], 16); f.hasAudio = 1.f;
+    for (int i = 0; i < 16; i++) f.audio[i] = bands[i] * (1.f / 255.f);
+  }
+  for (int k = 0; k < cvm::NTOUCH; k++) {
+    const cube::Touch& t = cubeTouch.t[k]; cvm::TouchIn& o = f.touch[k];
+    float age = float(now - t.t0);
+    float life = t.dur ? cube::clamp01(1.f - age / t.dur) : 1.f;
+    bool on = t.kind && life > 0.f;
+    o.active = on; o.kind = on ? t.kind : 0; o.id = t.id; o.age = age * 0.001f; o.life = on ? life : 0.f;
+    o.r = ((t.col >> 16) & 255) * (1.f / 255.f); o.g = ((t.col >> 8) & 255) * (1.f / 255.f); o.b = (t.col & 255) * (1.f / 255.f);
+    o.dur = t.dur * 0.001f;
+  }
+}
+
+static inline void fillPixel(cvm::PixIn& p, const cube::Led& L, uint16_t idx) {
+  const cube::Geo& g = *cubeGeo;
+  p.x = cube::wx(L); p.y = cube::wy(L); p.z = cube::wz(L); p.u = L.t * (1.f / 255.f);
+  p.edge = L.edge; p.ca = g.edgeA[L.edge]; p.cb = g.edgeB[L.edge]; p.wire = L.wire;
+  p.axis = cube::edgeAxis(g, L.edge); p.group = g.edgeGroup[L.edge]; p.dataIdx = L.dataIdx; p.idx = idx;
+}
+
+// Renders script slot k on the current segment. Missing or broken scripts show a dim red cube.
+static void runScriptSlot(uint8_t k) {
+  if (!cubeGeo || !cubeGeo->count) { mode_static_cube(); return; }
+  ScriptSlot& s = cubeScripts[k];
+  if (!s.tried || SEGENV.call == 0) loadScript(k);              // picking the effect again re-reads the file
+  if (!s.prog || !s.prog->ok) { SEGMENT.fill(cube::rgb(24, 0, 0)); return; }
+  uint32_t t0us = micros();
+  hostSeg = &SEGMENT;
+  static cvm::FrameIn f;                                         // ~600 bytes; keep it off the stack
+  fillFrame(f, s, SEGMENT, cubeGeo->count);
+  cvm::runFrame(*s.prog, s.st, f, cubeHost);
+  cvm::PixIn px; float out[3];
+  uint16_t len = SEGLEN, start = SEGMENT.start;
+  for (uint16_t i = 0; i < len && s.prog->ok; i++) {
+    uint32_t gi = uint32_t(start) + i;
+    const cube::Led* L = gi < cubeGeo->count ? &cubeGeo->led[gi] : nullptr;
+    if (!L || L->edge >= cube::NUM_EDGES) { SEGMENT.setPixelColor(int(i), 0); continue; }
+    fillPixel(px, *L, uint16_t(gi));
+    cvm::runPixel(*s.prog, s.st, f, px, cubeHost, out);
+    SEGMENT.setPixelColor(int(i), packRgb(out));
+  }
+  hostSeg = nullptr;
+  if (!s.prog->ok) SEGMENT.fill(cube::rgb(24, 0, 0));
+  uint32_t us = micros() - t0us;
+  s.usAvg = s.usAvg ? (s.usAvg * 7 + us) / 8 : us;
+}
+
+#define CUBE_SCRIPT(n) static void mode_cube_script##n(void) { runScriptSlot(n - 1); }
+CUBE_SCRIPT(1) CUBE_SCRIPT(2) CUBE_SCRIPT(3) CUBE_SCRIPT(4) CUBE_SCRIPT(5) CUBE_SCRIPT(6) CUBE_SCRIPT(7) CUBE_SCRIPT(8)
+#define CUBE_SCRIPT_META(n) static const char _data_CUBE_SCRIPT##n[] PROGMEM = \
+  "Cube Script " #n "@Knob 1,Knob 2,Knob 3,Knob 4,Knob 5,Option 1,Option 2,Option 3;!,!,Accent;!;1;sx=128,ix=128,c1=128,c2=128,pal=0";
+CUBE_SCRIPT_META(1) CUBE_SCRIPT_META(2) CUBE_SCRIPT_META(3) CUBE_SCRIPT_META(4)
+CUBE_SCRIPT_META(5) CUBE_SCRIPT_META(6) CUBE_SCRIPT_META(7) CUBE_SCRIPT_META(8)
+
 static uint32_t parseColor(JsonVariant v, uint32_t def) {
   if (v.is<const char*>()) { const char* s = v.as<const char*>(); if (s && strlen(s) >= 6) return (uint32_t)strtoul(s, nullptr, 16) & 0xFFFFFF; }
   if (v.is<JsonArray>()) { JsonArray a = v.as<JsonArray>(); if (a.size() >= 3) return cube::rgb(a[0] | 0, a[1] | 0, a[2] | 0); }
@@ -169,6 +304,14 @@ class CubeFxUsermod : public Usermod {
     strip.addEffect(255, &mode_cube_syncroll, _data_CUBE_SYNCROLL);
     strip.addEffect(255, &mode_cube_pendulumwave, _data_CUBE_PENDULUM);
     strip.addEffect(255, &mode_cube_walsh, _data_CUBE_WALSH);
+    strip.addEffect(255, &mode_cube_script1, _data_CUBE_SCRIPT1);
+    strip.addEffect(255, &mode_cube_script2, _data_CUBE_SCRIPT2);
+    strip.addEffect(255, &mode_cube_script3, _data_CUBE_SCRIPT3);
+    strip.addEffect(255, &mode_cube_script4, _data_CUBE_SCRIPT4);
+    strip.addEffect(255, &mode_cube_script5, _data_CUBE_SCRIPT5);
+    strip.addEffect(255, &mode_cube_script6, _data_CUBE_SCRIPT6);
+    strip.addEffect(255, &mode_cube_script7, _data_CUBE_SCRIPT7);
+    strip.addEffect(255, &mode_cube_script8, _data_CUBE_SCRIPT8);
     cubeDirty = true;
   }
 
@@ -179,6 +322,12 @@ class CubeFxUsermod : public Usermod {
       cube::build(*cubeGeo, cubeCfg, total);
       cubeDirty = false;
     }
+    if (cubeReload) {                                              // file reads happen here, not in the JSON handler
+      cubeReload = false;
+      for (uint8_t k = 0; k <= NUM_SCRIPTS; k++) cubeScripts[k].tried = false;
+      loadScript(TOUCH_SLOT);
+    }
+    if (!cubeScripts[TOUCH_SLOT].tried) loadScript(TOUCH_SLOT);
     for (auto& t : cubeTouch.t)                                    // retire finished touches
       if (t.kind && t.dur && strip.now - t.t0 > t.dur) t.kind = 0;
   }
@@ -189,6 +338,23 @@ class CubeFxUsermod : public Usermod {
     bool any = false;
     for (auto& t : cubeTouch.t) if (t.kind) { any = true; break; }
     if (!any) return;
+    ScriptSlot& ts = cubeScripts[TOUCH_SLOT];
+    if (ts.prog && ts.prog->ok) {                                  // touch-layer script replaces the built-in glow
+      static cvm::FrameIn f;
+      hostSeg = nullptr;
+      fillFrame(f, ts, strip.getMainSegment(), cubeGeo->count);
+      cvm::runFrame(*ts.prog, ts.st, f, cubeHost);
+      cvm::PixIn px; float out[3];
+      for (uint16_t i = 0; i < cubeGeo->count && ts.prog->ok; i++) {
+        const cube::Led& L = cubeGeo->led[i];
+        if (L.edge >= cube::NUM_EDGES) continue;
+        fillPixel(px, L, i);
+        cvm::runPixel(*ts.prog, ts.st, f, px, cubeHost, out);
+        uint32_t c = packRgb(out);
+        if (c) strip.setPixelColor(i, color_add(strip.getPixelColor(i), c));
+      }
+      return;
+    }
     for (uint16_t i = 0; i < cubeGeo->count; i++) {
       const cube::Led& L = cubeGeo->led[i];
       if (L.edge >= cube::NUM_EDGES) continue;
@@ -204,6 +370,7 @@ class CubeFxUsermod : public Usermod {
     if (o.isNull()) return;
     if (!o[F("bpm")].isNull()) { int b = o[F("bpm")] | 0; cubeBpm = (b >= 30 && b <= 300) ? b : 0; }
     if (o[F("clear")] | false) for (auto& t : cubeTouch.t) t.kind = 0;
+    if (o[F("reload")] | false) cubeReload = true;
     auto touchOne = [&](JsonObject t) {
       uint32_t col = parseColor(t[F("col")], 0xFFFFFF);
       uint16_t dur = t[F("dur")] | 1200;
@@ -230,6 +397,24 @@ class CubeFxUsermod : public Usermod {
     flagString(buf);  o[F("reversed")] = buf;
     o[F("bpm")] = cubeBpm;
     o[F("ok")]  = cubeGeo && cubeGeo->orientationOk;
+    o[F("vm")]  = cvm::VERSION;
+  }
+
+  // Script slot status for the control page: name, ok, error, render time.
+  void addToJsonInfo(JsonObject& root) override {
+    JsonObject o = root.createNestedObject(F("cubevm"));
+    o[F("v")] = cvm::VERSION;
+    JsonArray a = o.createNestedArray(F("slots"));
+    for (uint8_t k = 0; k <= NUM_SCRIPTS; k++) {
+      const ScriptSlot& s = cubeScripts[k];
+      JsonObject j = a.createNestedObject();
+      j[F("file")] = s.found;
+      j[F("ok")] = s.prog && s.prog->ok;
+      j[F("name")] = s.prog ? s.prog->name : "";
+      j[F("err")] = s.prog ? cvm::errName(s.prog->err) : "not loaded";
+      j[F("pc")] = s.prog ? s.prog->errPc : 0;
+      j[F("us")] = s.usAvg;
+    }
   }
 
   void addToConfig(JsonObject& root) override {

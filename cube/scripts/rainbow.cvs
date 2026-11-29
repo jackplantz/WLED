@@ -1,0 +1,19 @@
+; Slot 1 test: rainbow drifting through the cube. Knob 1 = speed.
+name Rainbow Test
+pixel:
+  in x
+  0.5
+  mul
+  in z
+  0.3
+  mul
+  add
+  in t
+  in k1
+  0.5
+  mul
+  mul
+  add
+  1
+  1
+  out_hsv

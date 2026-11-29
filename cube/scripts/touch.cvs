@@ -1,0 +1,86 @@
+; Touch layer: corner taps send a ring along the edges, edge taps glow the edge. Same as the built-in glow, as a script.
+name Touch Rings
+touch
+pixel:
+  0
+  stl 0         ; k
+  0
+  stl 1
+  0
+  stl 2
+  0
+  stl 3
+loop:
+  ldl 0
+  12
+  lt
+  jz done
+  ldl 0
+  tch active
+  jz next
+  ldl 0
+  tch kind
+  2
+  eq
+  jz edgecase
+  1             ; e = sat(1 - |gdist(id) - age*4| / 0.35) * life
+  ldl 0
+  tch id
+  gdist
+  ldl 0
+  tch age
+  4
+  mul
+  sub
+  abs
+  0.35
+  div
+  sub
+  sat
+  ldl 0
+  tch life
+  mul
+  stl 4
+  jmp acc
+edgecase:
+  ldl 0
+  tch id
+  in edge
+  eq
+  ldl 0
+  tch life
+  mul
+  stl 4
+acc:
+  ldl 1
+  ldl 0
+  tch r
+  ldl 4
+  mul
+  add
+  stl 1
+  ldl 2
+  ldl 0
+  tch g
+  ldl 4
+  mul
+  add
+  stl 2
+  ldl 3
+  ldl 0
+  tch b
+  ldl 4
+  mul
+  add
+  stl 3
+next:
+  ldl 0
+  1
+  add
+  stl 0
+  jmp loop
+done:
+  ldl 1
+  ldl 2
+  ldl 3
+  out_rgb
