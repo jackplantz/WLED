@@ -308,6 +308,8 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
      <button class="btn cap" data-test="wires" aria-pressed="false">wire colours</button><button class="btn cap" data-test="chase" aria-pressed="false">data chase</button>
      <button class="btn cap" data-test="starts" aria-pressed="false">edge starts</button><button class="btn cap" data-test="edge" aria-pressed="false">tapped edge</button>
      <button class="btn cap" data-test="walk" aria-pressed="false">walk edges</button><button class="btn cap" data-test="off" aria-pressed="false">all off</button>
+     <button class="btn cap" data-test="cyclew" aria-pressed="false">cycle wires</button></div>
+    <div class="row2" style="margin-top:10px;grid-template-columns:repeat(6,minmax(0,1fr))" id="wireBtns"><button class="btn cap" data-test="w0" aria-pressed="false" aria-label="Light wire 1 only">w1</button><button class="btn cap" data-test="w1" aria-pressed="false" aria-label="Light wire 2 only">w2</button><button class="btn cap" data-test="w2" aria-pressed="false" aria-label="Light wire 3 only">w3</button><button class="btn cap" data-test="w3" aria-pressed="false" aria-label="Light wire 4 only">w4</button><button class="btn cap" data-test="w4" aria-pressed="false" aria-label="Light wire 5 only">w5</button><button class="btn cap" data-test="w5" aria-pressed="false" aria-label="Light wire 6 only">w6</button>
     </div><p class="note" id="testInfo">Tap a pattern. Colours match the wiring map.</p></div>
    <div class="sec"><h2 class="cap dim">what to check</h2>
     <ol class="note">
@@ -558,9 +560,14 @@ const T={
   step();testT=setInterval(step,150);$('testInfo').textContent='Pulses run in data direction from the controller corner.'},
  edge(){showEdge(selEdge)},
  walk(){let e=0;const step=()=>{showEdge(e);e=(e+1)%12};step();testT=setInterval(step,2500)},
- off(){showTest([0,stripLen(),'000000']);$('testInfo').textContent='All off.'}
+ off(){showTest([0,stripLen(),'000000']);$('testInfo').textContent='All off.'},
+ cyclew(){let k=0;const step=()=>{showWire(k);k=(k+1)%6};step();testT=setInterval(step,3000)},
+ w0(){showWire(0)},w1(){showWire(1)},w2(){showWire(2)},w3(){showWire(3)},w4(){showWire(4)},w5(){showWire(5)}
 };
 function edgeText(e){const w=[...new Set(strips[e].map(s=>s.length?geo.wire[s[0]]+1:0))].filter(Boolean);return`Edge ${e}: ${cname(geo.edgeA[e])}–${cname(geo.edgeB[e])}, outputs ${w.join(' and ')}.`}
+// one data wire (output) at a time, in its label colour
+const WIRE_NAMES=['white','brown','yellow','purple','green','orange'];
+function showWire(k){showTest([0,stripLen(),'000000',...runs(i=>geo.wire[i]===k&&geo.edge[i]<12,pathHex)]);$('testInfo').textContent=`Wire ${k+1} only (${WIRE_NAMES[k]} wire label).`}
 function showEdge(e){selEdge=e;showTest([0,stripLen(),'000000',...runs(i=>geo.edge[i]===e,pathHex)]);$('testInfo').textContent=edgeText(e)}
 function markTests(){document.querySelectorAll('[data-test]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.test===testMode))}
 $('tStart').onclick=startTest;$('tEnd').onclick=endTest;
