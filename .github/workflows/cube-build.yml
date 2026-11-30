@@ -10,7 +10,7 @@ on:
         type: string
         default: ''
   push:
-    branches: [cube]
+    branches: [cube, cube-v3]
     paths: ['usermods/cube_fx/**', 'cube/**', '.github/workflows/cube-build.yml']
 # Target board: QuinLED Dig-Octa Brainboard-32-8L v4 (ESP32-WROOM-32UE, 16 MB flash, LAN8720A) -> cube_esp32_16M_eth
 
@@ -29,6 +29,8 @@ jobs:
           - { env: cube_esp32_eth,     default_release: ESP32_Ethernet }
           - { env: cube_esp32_16M,     default_release: ESP32_16M }
           - { env: cube_esp32_16M_eth, default_release: ESP32_16M_Ethernet }
+          - { env: cube_esp32_16M_eth_full, default_release: ESP32_16M_Ethernet }
+          - { env: cube_esp32_eth_slim, default_release: ESP32_16M_Ethernet }
     steps:
     - uses: actions/checkout@v4
     - uses: actions/setup-node@v4
@@ -63,7 +65,17 @@ jobs:
         mkdir -p out
         cp build_output/release/*.bin out/ 2>/dev/null || cp .pio/build/${{ matrix.env }}/firmware.bin out/${{ matrix.env }}_$CUBE_RELEASE.bin
         ls -la out
+    - name: Size report
+      run: |
+        # firmware size and per-effect sizes (cube/tools/fx_sizes.py); the page shows these in the effects list
+        NM=$(ls ~/.platformio/packages/toolchain-xtensa*/bin/xtensa-esp32-elf-nm | head -n1)
+        ELF=.pio/build/${{ matrix.env }}/firmware.elf
+        BIN=.pio/build/${{ matrix.env }}/firmware.bin
+        python3 cube/tools/fx_sizes.py "$NM" "$ELF" "$BIN" out/fx_sizes_${{ matrix.env }}.json
+        echo "### ${{ matrix.env }}: firmware $(stat -c %s $BIN) bytes" >> $GITHUB_STEP_SUMMARY
     - uses: actions/upload-artifact@v4
       with:
         name: ${{ matrix.env }}
-        path: out/*.bin
+        path: |
+          out/*.bin
+          out/*.json
