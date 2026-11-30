@@ -19,3 +19,9 @@ Design notes
   * Lightning caches each touch's bolt shape (edge bit mask) in globals when the touch first appears (max 2 new touches per
     frame, extra ones start one frame later), so the knob BRANCHES only affects bolts created afterwards.
   * Globals: 24..27 knob parameters, 32..44 draw list, Lightning also 0..23 per slot cache, 28 budget, 32..51 scratch, 52..60 table.
+
+Native touch effects (usermods/cube_fx/cube_touchfx.h)
+  bash cube/test/touch/run_native.sh   builds tfx_run.cpp (desktop harness for the C++ effects), runs all five effects on all scenarios and
+                    compares with CubeFX.TouchFX (the JS twins) through parity.js; max channel diff must be <= 4/255. Prints us per frame.
+  run_all.sh        runs run_native.sh, then the old scripts as look reference (scripts draw max 4 touches: use the one/four scenarios).
+  Scenario pos/seed values are exact multiples of 1/65535 (the firmware stores them as 16 bit), so VM, native and JS see the same numbers.
