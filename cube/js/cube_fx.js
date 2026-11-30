@@ -977,7 +977,9 @@
     add: function (s, kind, id, col, dur, now, pos, seed) {
       var t = s.t[s.next]; s.next = (s.next + 1) % MAX_TOUCH;
       t.t0 = (now >>> 0) || 1; t.kind = kind; t.id = id & 255; t.col = col >>> 0; t.dur = dur & 0xFFFF;
-      t.pos = pos == null ? 0.5 : F(pos); t.seed = seed == null ? F(Math.random()) : F(seed); t.lm = null;
+      // pos and seed are 16 bit in the firmware (uint16 / 65535): quantize the same way so the preview matches
+      var q = function (v) { return F(Math.round(v * 65535) * F(1 / 65535)); };
+      t.pos = kind === 1 ? q(pos == null ? 0.5 : pos) : 0; t.seed = q(seed == null ? Math.random() : seed); t.lm = null;
     },
     clear: function (s) { s.t.forEach(function (t) { t.kind = 0; }); },
     // Colour to add on top of the running effect for LED index i (0 = nothing).
@@ -1014,7 +1016,7 @@
   // JS twins of the touch-layer scripts cube/scripts/touch_*.cvs (and touch.cvs for 'rings'). Same maths as the VM: float32
   // rounding via F() at every operation, same hash, same per-pixel formulas, so frames match the firmware within rounding.
   // TouchFX.apply(id, s, g, outRGB, now, k) adds effect `id` for the touches in s (Touch.create) onto outRGB (Uint8Array rgb);
-  // k = [k0..k3] touch knobs 0..1 (VM inputs k1..k4). Like the firmware, at most the 4 newest active touches are drawn.
+  // k = [k0..k3] touch knobs 0..1 (VM inputs k1..k4). All active touches are drawn (no cap).
   var TouchFX = (function () {
     var f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
     function hash(x) {                                    // cvm::hash01
@@ -1034,30 +1036,25 @@
       var out = [];
       for (var j = 0; j < MAX_TOUCH; j++) {
         var t = s.t[j]; if (!t.kind) continue;
-        var ageMs = (now - t.t0) >>> 0, life = t.dur ? clamp01(F(1 - F(ageMs / t.dur))) : 1;
+        var ageMs = (now - t.t0) >>> 0; if (ageMs > 0x7fffffff) ageMs = 0; var  life = t.dur ? clamp01(F(1 - F(ageMs / t.dur))) : 1;
         if (life <= 0) continue;
         out.push({
-          j: j, rec: t, kind: t.kind, id: t.id, age: F(F(ageMs) * F(0.001)), life: life,
+          j: j, rec: t, kind: t.kind, id: t.id, ageMs: ageMs, age: F(F(ageMs) * F(0.001)), life: life,
           r: F(((t.col >>> 16) & 255) * K255), g: F(((t.col >>> 8) & 255) * K255), b: F((t.col & 255) * K255),
           pos: t.kind === 1 ? t.pos : 0, seed: t.seed
         });
       }
       return out;
     }
-    // Draw list: max 4, when more are active the oldest drop out (same rule as the scripts). A, B: edge touch = its corners,
-    // corner touch = A = B = corner, face touch = A = bit of the face axis, B = side.
+    // All active touches (slot order). A, B: edge touch = its corners, corner touch = A = B = corner, face touch = A = bit of the face axis, B = side.
     function drawList(g, act) {
       var list = [];
       for (var n = 0; n < act.length; n++) {
         var e = act[n];
-        if (e.kind === 3) { e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
-        else if (e.kind === 2) { e.A = e.B = e.id; }
-        else { e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
-        if (list.length < 4) { list.push(e); continue; }
-        var best = -1, w = 0;
-        for (var i = 0; i < 4; i++) { if (list[i].age <= best) continue; best = list[i].age; w = i; }
-        if (e.age >= best) continue;
-        list[w] = e;
+        if (e.kind === 3) { if (e.id >= 6) continue; e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
+        else if (e.kind === 2) { if (e.id >= 8) continue; e.A = e.B = e.id; }
+        else { if (e.id >= NUM_EDGES) continue; e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
+        list.push(e);
       }
       return list;
     }
@@ -1094,18 +1091,39 @@
     }
     function kf(k) { return [F(k[0] || 0), F(k[1] || 0), F(k[2] || 0), F(k[3] || 0)]; }
 
-    // ---- rings: same look as touch.cvs (corner: ring of graph distance age*4, edge: whole edge; face: its 4 edges) ----
-    function rings(s, g, outRGB, now) {
+    // ---- glow and rings (shared fade shape life^p, p = 0.25 + 1.5*(1-k)) ----
+    function fadeExp(k) { return F(F(0.25) + F(F(1.5) * F(1 - k))); }
+    function fadedLife(t, pe) { return t.life < 1 ? F(Math.pow(t.life, pe)) : 1; }
+    function glow(s, g, outRGB, now, k) {
+      k = kf(k);
+      var size = F(F(0.4) + F(F(1.2) * k[0])), w = F(F(0.35) * size), core = F(F(0.15) * size), pe = fadeExp(k[1]);
       run(s, g, outRGB, now, null, function (i, list, o) {
         for (var m = 0; m < list.length; m++) {
-          var t = list[m], e = 0, edge = g.edge[i];
+          var t = list[m], edge = g.edge[i], l2 = fadedLife(t, pe), e1 = l2;
           if (t.kind === 2) {
-            var u = F(g.t[i] * K255), a1 = F(popcount3(g.edgeA[edge] ^ t.id) + u), b1 = F(popcount3(g.edgeB[edge] ^ t.id) + F(1 - u));
-            var d = a1 < b1 ? a1 : b1;
-            e = F(sat(F(1 - F(Math.abs(F(d - F(t.age * 4))) / F(0.35)))) * t.life);
-          } else if (t.kind === 3) e = edgeOnFace(g, edge, t.id) ? t.life : 0;
-          else e = edge === t.id ? t.life : 0;
-          o[0] = F(o[0] + F(t.r * e)); o[1] = F(o[1] + F(t.g * e)); o[2] = F(o[2] + F(t.b * e));
+            var d = distD(g, i, t), r = F(t.ageMs / 260), diff = d > r ? F(d - r) : F(r - d);
+            e1 = F(sat(F(1 - F(diff / w))) * l2);
+            if (d < core) e1 = e1 > l2 ? e1 : l2;
+          } else if (t.kind === 3) e1 = edgeOnFace(g, edge, t.id) ? l2 : 0;
+          else e1 = edge === t.id ? l2 : 0;
+          o[0] = F(o[0] + F(t.r * e1)); o[1] = F(o[1] + F(t.g * e1)); o[2] = F(o[2] + F(t.b * e1));
+        }
+      });
+    }
+    function rings(s, g, outRGB, now, k) {
+      k = kf(k);
+      var w = F(F(0.1) + F(F(0.5) * k[0])), speed = F(1 + F(6 * k[1])), pe = fadeExp(k[3]), n = 1 + Math.trunc(F(sat(F(F(k[2] - F(0.5)) * 2)) * F(3.999)));
+      var amp = [1]; for (var j = 1; j < 4; j++) amp[j] = F(amp[j - 1] * F(0.6));
+      run(s, g, outRGB, now, null, function (i, list, o) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], edge = g.edge[i], l2 = fadedLife(t, pe), e1 = l2;
+          if (t.kind === 2) {
+            var d = distD(g, i, t), r = F(t.age * speed), sm = 0;
+            for (var q = 0; q < n; q++) sm = F(sm + F(sat(F(1 - F(Math.abs(F(d - F(r - q))) / w))) * amp[q]));
+            e1 = F(sm * l2);
+          } else if (t.kind === 3) e1 = edgeOnFace(g, edge, t.id) ? l2 : 0;
+          else e1 = edge === t.id ? l2 : 0;
+          o[0] = F(o[0] + F(t.r * e1)); o[1] = F(o[1] + F(t.g * e1)); o[2] = F(o[2] + F(t.b * e1));
         }
       });
     }
@@ -1151,7 +1169,8 @@
           if (y >= P[1]) continue;
           x = F(F(x - F(y * LAP)) - c12);
           sv = F(F((x < 0 ? 1 : 0) * sat(F(1 + F(x / c12)))) + F((x >= 0 ? 1 : 0) * sat(F(1 - F(x / P[2])))));
-          sv = F(F(F(sv * sv) * pw(P[3], y)) * sat(F(t.life * 4)));
+          var dp = 1; for (var q = 0; q < y; q++) dp = F(dp * P[3]);
+          sv = F(F(F(sv * sv) * dp) * sat(F(t.life * 4)));
           tv = F(F(F(F(sv * sv) * sv) * sv) * c03);
           o[0] = F(F(o[0] + F(t.r * sv)) + tv); o[1] = F(F(o[1] + F(t.g * sv)) + tv); o[2] = F(F(o[2] + F(t.b * sv)) + tv);
         }
@@ -1193,10 +1212,10 @@
       var act = activeTouches(s, now);
       for (var n = 0; n < act.length; n++) {          // cache each touch's bolt shape the first time it is drawn
         var e = act[n], rec = e.rec;
-        if (e.kind === 3) { e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
-        else if (e.kind === 2) { e.A = e.B = e.id; }
-        else { e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
-        if (!rec.lm || rec.lm.t0 !== rec.t0) rec.lm = { t0: rec.t0, mask: lightningMask(e, bp) };
+        if (e.kind === 3) { if (e.id >= 6) continue; e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
+        else if (e.kind === 2) { if (e.id >= 8) continue; e.A = e.B = e.id; }
+        else { if (e.id >= NUM_EDGES) continue; e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
+        if (!rec.lm || rec.lm.t0 !== rec.t0 || rec.lm.seed !== rec.seed || rec.lm.id !== rec.id || rec.lm.kind !== rec.kind) rec.lm = { t0: rec.t0, seed: rec.seed, id: rec.id, kind: rec.kind, mask: lightningMask(e, bp) };
       }
       run(s, g, outRGB, now, P, function (i, list, o, P) {
         var edge = g.edge[i], p2 = Math.pow(2, g.edgeA[edge] * 3 + (g.edgeB[edge] - g.edgeA[edge] > 1 ? 1 : 0) + (g.edgeB[edge] - g.edgeA[edge] > 2 ? 1 : 0));
@@ -1221,18 +1240,20 @@
     }
 
     var list = [
-      { id: 'glow', name: 'Glow', knobs: ['', '', '', ''], desc: 'Built-in glow: ring from a corner, whole edge or face.' },
-      { id: 'rings', name: 'Touch Rings', knobs: ['', '', '', ''], desc: 'Corner taps send a ring along the edges, edge taps glow the edge.' },
+      { id: 'glow', name: 'Glow', knobs: ['size', 'fade', '', ''], desc: 'Built-in glow: ring from a corner, whole edge or face.' },
+      { id: 'rings', name: 'Touch Rings', knobs: ['width', 'speed', 'rings', 'fade'], desc: 'Corner taps send rings along the edges, edge taps glow the edge.' },
       { id: 'lightning', name: 'Lightning', knobs: ['reach', 'speed', 'branches', 'flicker'], desc: 'Bolts race out along the edges and fork at corners, different every tap.' },
       { id: 'sparkle', name: 'Sparkle', knobs: ['spread', 'density', 'twinkle', 'fade'], desc: 'Twinkling sparks around the tap, thinning with distance and time.' },
       { id: 'wave', name: 'Wave', knobs: ['laps', 'speed', 'width', 'decay'], desc: 'A pulse expands from the tap and laps the cube, dimmer each time.' }
     ];
-    var fns = { rings: rings, lightning: lightning, sparkle: sparkle, wave: wave };
+    var ids = { glow: 0, rings: 1, lightning: 2, sparkle: 3, wave: 4 };   // {"cube":{"tfx":N}} numbers
+    var fns = { glow: glow, rings: rings, lightning: lightning, sparkle: sparkle, wave: wave };
     return {
-      list: list,
+      list: list, ids: ids,
+      // id: name ('rings') or number (1, the firmware's tfx value); unknown = glow. k = 4 knobs 0..1.
       apply: function (id, s, g, outRGB, now, k) {
-        if (id === 'glow' || !fns[id]) return Touch.apply(s, g, outRGB, now);
-        fns[id](s, g, outRGB, now >>> 0, k || [0.5, 0.5, 0.5, 0.5]);
+        if (typeof id === 'number') id = list[id] ? list[id].id : 'glow';
+        (fns[id] || glow)(s, g, outRGB, now >>> 0, k || [0.5, 0.5, 0.5, 0.5]);
       }
     };
   })();

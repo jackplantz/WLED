@@ -14,15 +14,16 @@ open(sys.argv[2], 'w').write(s)
 PY
 g++ -std=c++17 -O2 -I"$W/inc" -I"$R/usermods/cube_fx" "$T/touch_run.cpp" -o "$W/touch_run"
 NODE=${NODE:-/opt/node22/bin/node}; [ -x "$NODE" ] || NODE=node
+# 1) native C++ vs JS twins (the real parity test)
+bash "$T/run_native.sh" || echo "NATIVE PARITY FAILED"
+# 2) look reference: the scripts (max 4 touches, 1 and 4 touch scenarios) vs the JS twins at the same knobs
 for fx in lightning sparkle wave; do
-  for sc in mid lo hi mix; do
-    echo "== $fx / $sc"; "$W/touch_run" "$R/cube/scripts/touch_$fx.cvm" "$T/scenarios/$sc.txt" "$W/$fx.$sc.bin" | grep -v "^cube/scripts"
+  for sc in one four mid lo hi mix; do
+    echo "== script $fx / $sc"; "$W/touch_run" "$R/cube/scripts/touch_$fx.cvm" "$T/scenarios/$sc.txt" "$W/$fx.$sc.bin" | grep -v "^cube/scripts"
     $NODE "$T/parity.js" $fx "$T/scenarios/$sc.txt" "$W/$fx.$sc.bin" | tail -1
   done
-  echo "== $fx / perf (12 touches at once)"; "$W/touch_run" "$R/cube/scripts/touch_$fx.cvm" "$T/scenarios/perf.txt" "$W/$fx.perf.bin" | grep -v "^cube/scripts"
-  $NODE "$T/parity.js" $fx "$T/scenarios/perf.txt" "$W/$fx.perf.bin" | tail -1
 done
-echo "== rings (touch.cvm vs JS 'rings', edge+corner touches only)"
+echo "== script rings (touch.cvm) vs JS rings at knobs 0.5 (script has no knobs; expect small differences: speed 4.01 vs 4, 1 ring)"
 "$W/touch_run" "$R/cube/scripts/touch.cvm" "$T/scenarios/rings.txt" "$W/rings.bin" | grep -v "^cube/scripts"
 $NODE "$T/parity.js" rings "$T/scenarios/rings.txt" "$W/rings.bin" | tail -1
 python3 "$T/maxops.py" "$R/cube/scripts/touch_lightning.cvs"; python3 "$T/maxops.py" "$R/cube/scripts/touch_sparkle.cvs"; python3 "$T/maxops.py" "$R/cube/scripts/touch_wave.cvs"
