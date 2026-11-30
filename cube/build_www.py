@@ -36,8 +36,12 @@ def main():
         shutil.copy(os.path.join(HERE, "vendor", f), os.path.join(UP, f))
     fonts64 = {f: base64.b64encode(rd("vendor/" + f, "rb")).decode() for f in FONTS}
 
+    mod = rd("js/cube_mod.js")
+    assert "</script" not in mod
     for src, demo_name in PAGES:
         page = rd(src)
+        # cube_mod.js (MOD tab) is inlined into the page itself, so the cube needs no extra file
+        page = page.replace('<script src="cubemod.js"></script>', "<script>\n" + mod + "\n</script>")
         gz(page.encode(), os.path.join(UP, src + ".gz"))
         demo = page
         for f in FONTS:
