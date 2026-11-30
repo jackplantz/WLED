@@ -248,21 +248,28 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 #pb{display:block;border:1px solid transparent;border-radius:12px;padding:10px;margin:0 0 6px}
 #pb.on{border-color:#fff}
 #pbStops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;touch-action:none}
-#pbStops button{aspect-ratio:1;border-radius:8px;border:1px solid var(--line);padding:0;outline-offset:2px}
-#pbStops button[aria-pressed=true]{outline:1.5px solid #fff}
-#pbStops .plus{border-style:dashed;color:var(--dim);font-family:var(--jura);font-size:20px;background:none}
+#pbStops .sq{position:relative}
+#pbStops .sqb,#pbStops .plus{width:100%;aspect-ratio:1;border-radius:8px;border:1px solid var(--line);padding:0;outline-offset:2px;display:block}
+#pbStops .sqb[aria-pressed=true]{outline:1.5px solid #fff}
+#pbStops .plus{border-style:dashed;color:var(--dim);font-family:var(--jura);font-size:20px;line-height:1;background:none;display:flex;align-items:center;justify-content:center}
+#pbStops .sqx{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;background:#000;border:1px solid var(--dim);color:#fff;font-size:11px;line-height:1;padding:0;display:flex;align-items:center;justify-content:center;z-index:1}
+#pb:not(.on) .sqx{display:none}
 #pbStops .drag{opacity:.55}
-.pnrow{display:flex;gap:10px;align-items:center;margin-top:10px}
-.pnrow .pdot{width:14px;height:14px;padding:0;border:0;cursor:pointer;flex:none}
-.pnrow .pdot[aria-pressed=true]{outline:1.5px solid #fff;outline-offset:4px}
-#pbName{border:1px solid var(--line);border-radius:8px;height:36px;padding:0 8px;width:100%;font-family:var(--tmrw);font-weight:100;font-size:14px;letter-spacing:.06em;text-transform:uppercase;user-select:text;-webkit-user-select:text}
-#pbName[readonly]{border-color:transparent;padding-left:0;cursor:pointer}
-#pbView,#pbEditBtns,#pbRem{margin-top:10px}
-#pb.on #pbView,#pb:not(.on) #pbEditBtns,#pb:not(.on) #pbRem{display:none}
+#pb .pcard{border:0;padding:12px 0 0;cursor:default}
+#pb .pcard .pdot{border:0;padding:0;cursor:pointer}
+#pb .pcard .pdot[aria-pressed=true]{outline:1.5px solid #fff;outline-offset:4px}
+#pbName{border:0;background:none;padding:0;width:100%;color:#fff;outline:none;user-select:text;-webkit-user-select:text}
+#pb.on #pbName{border-bottom:1px dashed var(--line)}
+#pbName[readonly]{cursor:pointer}
+#pbView,#pbEditBtns{margin-top:12px}
+#pb.on #pbView,#pb:not(.on) #pbEditBtns{display:none}
 .currow{display:flex;gap:8px;align-items:center;margin-top:12px}
 .cursq{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);flex:none}
-.currow #hex{width:84px;flex:none;padding:0 6px}
-.currow #addPal{flex:1;min-width:0;white-space:nowrap;padding:0 8px;font-size:11px;letter-spacing:.08em}
+.currow #hex{width:84px;height:40px;box-sizing:border-box;flex:none;padding:0 6px}
+.currow #harmBtn{flex:1;min-width:0;height:40px;min-height:0;box-sizing:border-box;white-space:nowrap;padding:0 8px}
+.wheelrow{border-top:1px solid var(--line);padding-top:12px}
+#harmBtn[aria-pressed=true]{color:var(--c);border-color:var(--c)}
+#pb .pcard .pn{color:#fff}
 #wMarks{position:absolute;inset:0;width:176px;height:176px;pointer-events:none;overflow:visible}
 #csw{margin-bottom:4px}
 /* AI: end */
@@ -370,14 +377,13 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
     <div class="wheelrow"><div class="vcol"><div class="wheel" id="wheel"><canvas id="wheelCv" width="352" height="352" aria-hidden="true"></canvas><svg id="wMarks" viewBox="0 0 176 176" aria-hidden="true"></svg><span class="wmark" id="wMark"></span></div><span class="cap">hue</span></div>
      <div class="vcol"><div class="vsl" id="satS" role="slider" tabindex="0" aria-label="Saturation" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="cap">sat</span></div>
      <div class="vcol"><div class="vsl" id="valS" role="slider" tabindex="0" aria-label="Value (brightness of this color)" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="cap">val</span></div></div>
-    <div class="currow"><span class="cursq" id="curSw"></span><input id="hex" class="cap" maxlength="7" aria-label="Hex color" spellcheck="false"><button class="btn cap" id="addPal">add to palette</button></div></div>
+    <div class="currow"><span class="cursq" id="curSw"></span><input id="hex" class="cap" maxlength="7" aria-label="Hex color" spellcheck="false"><button class="btn cap" id="harmBtn" aria-pressed="false" title="Dragging one color moves the whole palette, keeping its harmony">harmony</button></div></div>
    <div class="sec"><h2 class="cap dim">palette</h2>
     <div id="pb">
      <div id="pbStops"></div>
-     <div class="pnrow"><button class="pdot" id="pbAcc" aria-label="Accent color"></button><input id="pbName" maxlength="28" aria-label="Palette name" spellcheck="false" readonly></div>
+     <div class="pcard" id="pbCard"><input id="pbName" class="pn" maxlength="28" aria-label="Palette name" spellcheck="false" readonly><span class="pg"><button class="pdot" id="pbAcc" aria-label="Accent color"></button><span class="pgr" id="pbGr"></span></span></div>
      <div class="row2" id="pbView"><button class="btn cap" id="pbEdit">edit</button><span></span></div>
-     <div class="row2" id="pbEditBtns"><button class="btn pri cap" id="pbSave">save</button><button class="btn cap" id="pbCancel">cancel</button></div>
-     <button class="btn cap" id="pbRem" style="margin-top:8px;width:100%">remove selected color</button></div>
+     <div class="row2" id="pbEditBtns"><button class="btn pri cap" id="pbSave">save</button><button class="btn cap" id="pbCancel">cancel</button></div></div>
     <div class="pals" id="pals"></div>
     <div class="row2" style="margin-top:10px"><button class="btn cap" id="pbSend">send to cube</button><span></span></div>
     <p class="note" id="palMsg"></p></div>
@@ -1837,7 +1843,7 @@ async function api(path,body){const opt=body?{method:'POST',headers:{'Content-Ty
  const r=await fetch(base+path,opt);if(!r.ok)throw new Error(r.status);return r.json()}
 function sendNow(obj){if(!connected)return;if(ws&&ws.readyState===1)ws.send(JSON.stringify(obj));else api('/json/state',obj).catch(()=>{})}
 function merge(a,b){for(const k in b){if(b[k]&&typeof b[k]==='object'&&!Array.isArray(b[k])&&a[k]&&typeof a[k]==='object')merge(a[k],b[k]);else a[k]=b[k]}return a}
-function sendSoon(obj){if(!connected)return;pending=pending?merge(pending,obj):obj;if(!sendT)sendT=setTimeout(()=>{sendT=null;const p=pending;pending=null;
+function sendSoon(obj){if(!connected)return;pending=pending?merge(pending,obj):obj;if(!sendT)sendT=setTimeout(()=>{sendT=null;const p=pending;pending=null;if(!p)return;   // AI: a direct send may already have taken the queued message
  if(p.seg&&!Array.isArray(p.seg))p.seg=[p.seg];sendNow(p)},60)}
 async function connect(){
  const host=(onController?location.host:$('ip').value.trim()).replace(/^https?:\/\//,'').replace(/\/.*$/,'');
@@ -2098,11 +2104,26 @@ function wheelSet(){const h=hsvHex(wH,wS,wV);if(wPend)return;wPend=requestAnimat
 function dragOn(el,fn){el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);fn(e);const mv=ev=>fn(ev),up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up)};el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up)})}
 dragOn($('wheel'),e=>{const b=$('wheel').getBoundingClientRect(),dx=e.clientX-b.left-b.width/2,dy=e.clientY-b.top-b.height/2,r=Math.min(1,Math.hypot(dx,dy)/(b.width/2));
  if(e.type==='pointerdown'){const st=pbOn?pbStops:(curStops(colourSrc())||[]);let k=-1,best=14;st.forEach((c,i)=>{const [px,py]=wheelPos(c),d=Math.hypot(px-(dx+88),py-(dy+88));if(d<best){best=d;k=i}});
-  if(k>=0){if(!pbOn)startEdit();pbSel=k;refreshColour();return}}
- wH=(360-(Math.atan2(dx,-dy)*180/Math.PI+360)%360)%360;wS=r;if(wV<0.05)wV=1;wheelSet()});
-const vsl=(id,set)=>{const el=$(id);dragOn(el,e=>{const b=el.getBoundingClientRect();set(Math.max(0,Math.min(1,1-(e.clientY-b.top)/b.height)));wheelSet()});
+  if(k>=0){if(!pbOn)startEdit();pbSel=k;harmSnap();refreshColour();return}harmSnap()}
+ const h=(360-(Math.atan2(dx,-dy)*180/Math.PI+360)%360)%360;
+ if(hSnap){harmApply(h,r,null);return}
+ wH=h;wS=r;if(wV<0.05)wV=1;wheelSet()});
+const vsl=(id,set)=>{const el=$(id);dragOn(el,e=>{const b=el.getBoundingClientRect(),v=Math.max(0,Math.min(1,1-(e.clientY-b.top)/b.height));
+  if(e.type==='pointerdown')harmSnap();if(hSnap){id==='satS'?harmApply(null,v,null):harmApply(null,null,v);return}set(v);wheelSet()});
  el.addEventListener('keydown',e=>{const d={ArrowUp:.05,ArrowRight:.05,ArrowDown:-.05,ArrowLeft:-.05}[e.key];if(d==null)return;e.preventDefault();set(Math.max(0,Math.min(1,(id==='satS'?wS:wV)+d)));wheelSet()})};
 vsl('satS',v=>wS=v);vsl('valS',v=>wV=v);
+// AI: below section was generated by an AI
+// HARMONY: dragging one color (or its sliders) moves the whole palette with it: hue turns by the same angle,
+// saturation and value scale by the same ratio, so the colors keep their relationship.
+let pbHarm=!!store.get('v2.harm',false),hSnap=null,hPend=null;
+function harmSnap(){hSnap=pbOn&&pbHarm&&pbSel>=0&&pbStops.length>1?{all:pbStops.map(hexHsv),a:hexHsv(pbStops[pbSel])}:null}
+function harmApply(h,sv,v){const S=hSnap,a=S.a,dh=h==null?0:h-a[0],rs=sv==null?1:(a[1]>0.02?sv/a[1]:1),rv=v==null?1:(a[2]>0.02?v/a[2]:1);
+ pbStops=S.all.map(([hh,ss,vv],i)=>i===pbSel?hsvHex(h==null?hh:h,sv==null?ss:sv,v==null?vv:v):hsvHex((hh+dh+360)%360,Math.min(1,ss*rs),Math.min(1,vv*rv)));
+ if(!hPend)hPend=requestAnimationFrame(()=>{hPend=null;refreshColour()})}
+$('harmBtn').onclick=()=>{pbHarm=!pbHarm;store.set('v2.harm',pbHarm);$('harmBtn').setAttribute('aria-pressed',pbHarm)};
+$('harmBtn').setAttribute('aria-pressed',pbHarm);
+document.addEventListener('pointerup',()=>{hSnap=null});
+// AI: end
 $('colHd').onclick=()=>$('colTab').click();
 $('colp').addEventListener('pointerdown',e=>e.stopPropagation());   // drags in the panel never orbit the cube
 // AI: end
@@ -2112,15 +2133,16 @@ function refreshColour0(){const x=colourSrc();
  const card=(attr,on,n,st,acc,extra='')=>{const sw=(st||rootSt()).filter((c,i,a)=>i===0||c!==a[i-1]);return`<div class="pcard" role="button" tabindex="0" ${attr} aria-pressed="${on}"><span class="pn">${esc(n)}</span>${extra}<span class="pg"><i class="pdot" style="--a:#${acc}"></i><span class="pgr" style="background:${cssBar(st)}"></span></span><span class="psw">${sw.map(c=>`<i${dkHex(c)?' class="dk"':''} style="background:#${c}"></i>`).join('')}</span></div>`};
  const row=(v,n,st,extra='',acc)=>card(`data-pal="${esc(String(v))}"`,x.pal===v,n,st,acc||x.col[2],extra);
  // AI: end
- let h=row(0,'roots (default)',null);
- // AI: only palettes made on this page get a delete ✕; library palettes stay
- h+=show.palettes.map(p=>row(p.id,p.name+(cpMap[p.id]!=null?'':' ·'),p.colors,/^lib-/.test(p.id)?'':`<button class="x cap" data-pdel="${esc(p.id)}" aria-label="Delete palette ${esc(p.name)}">✕</button>`,p.accent)).join('');
+ // AI: CUSTOM folder first: palettes made on this page, newest at the top, each with a delete ✕
+ const mine=show.palettes.filter(p=>!/^lib-/.test(p.id)).reverse(),fo=store.get('v2.libFold',{});let h='';
+ if(mine.length)h+=`<details class="libd" data-fold="CUSTOM"${fo.CUSTOM!==false||mine.some(p=>x.pal===p.id)?' open':''}><summary class="libf"><span>CUSTOM</span><span class="dim">${mine.length}</span></summary>${mine.map(p=>row(p.id,p.name+(cpMap[p.id]!=null?'':' ·'),p.colors,`<button class="x cap" data-pdel="${esc(p.id)}" aria-label="Delete palette ${esc(p.name)}">✕</button>`,p.accent)).join('')}</details>`;
  // AI: palette library, tap to add to this show
  // AI: below section was generated by an AI
  // palette library in collapsible folders (folder order = library order); open state remembered per folder
  if(LIB.length){const have=new Set(show.palettes.map(p=>p.id)),open=store.get('v2.libFold',{}),folds=[];LIB.forEach(l=>{const f=l.folder||'LIBRARY';if(!folds.includes(f))folds.push(f)});
-  h+=`<div class="cap dim libh">library (${LIB.length})</div>`+folds.map(f=>{const ls=LIB.map((l,i)=>[l,i]).filter(([l])=>(l.folder||'LIBRARY')===f),cur=ls.some(([l])=>x.pal===libId(l));
-   return`<details class="libd" data-fold="${esc(f)}"${open[f]||cur?' open':''}><summary class="libf"><span>${esc(f)}</span><span class="dim">${ls.length}</span></summary>${ls.map(([l,i])=>card(`data-lib="${i}"`,x.pal===libId(l),String(l.n).padStart(2,'0')+'  '+l.name+(have.has(libId(l))?' ✓':''),l.colors,l.accent)).join('')}</details>`}).join('')}
+  h+=folds.map(f=>{const ls=LIB.map((l,i)=>[l,i]).filter(([l])=>(l.folder||'LIBRARY')===f),cur=ls.some(([l])=>x.pal===libId(l));
+   const rt=f==='SIMPLE'?row(0,'roots (default)',null):'';   // AI: the default Roots palette lives in SIMPLE
+   return`<details class="libd" data-fold="${esc(f)}"${open[f]||cur||(rt&&x.pal===0)?' open':''}><summary class="libf"><span>${esc(f)}</span><span class="dim">${ls.length+(rt?1:0)}</span></summary>${rt}${ls.map(([l,i])=>card(`data-lib="${i}"`,x.pal===libId(l),String(l.n).padStart(2,'0')+'  '+l.name+(have.has(libId(l))?' ✓':''),l.colors,l.accent)).join('')}</details>`}).join('')}
  // AI: end
  if(wledPals.length)h+=`<details><summary class="cap dim" style="padding:12px 0;cursor:pointer">cube palettes (${wledPals.length}) · not previewed</summary>${wledPals.map(p=>row(p.id,p.n,['3A3A40'])).join('')}</details>`;
  $('pals').innerHTML=h;
@@ -2136,31 +2158,37 @@ function curStops(x){const p=x.pal;if(p===0)return rootStops();if(p===2)return[x
 function curName(x){const p=x.pal;if(p===0)return'roots';if(p===2)return'base color';if(p===3)return'base + second';
  if(typeof p==='string'){const q=show.palettes.find(z=>z.id===p);return q?q.name:'palette'}const w=wledPals.find(z=>z.id===p);return w?w.n:'palette'}
 function curColor(){const x=colourSrc();if(pbOn)return pbSel<0?pbAcc:pbStops[pbSel];const st=curStops(x);return st&&st.length?st[0]:x.col[0]}
-function startEdit(sel){const x=colourSrc(),own=typeof x.pal==='string'&&!/^lib-/.test(x.pal)&&show.palettes.some(z=>z.id===x.pal);
- pbStops=(curStops(x)||[x.col[0]]).slice();pbAcc=x.col[2];pbOrigAcc=x.col[2];pbInPlace=own?x.pal:null;pbSel=sel==null?0:sel;pbOn=true;
- $('pbName').value=own?curName(x):curName(x)+' edited';$('pbName').readOnly=false;$('pb').classList.add('on')}
+function startEdit(sel,fresh){const x=colourSrc(),own=!fresh&&typeof x.pal==='string'&&!/^lib-/.test(x.pal)&&show.palettes.some(z=>z.id===x.pal);
+ pbStops=fresh?[fresh]:(curStops(x)||[x.col[0]]).slice();pbAcc=x.col[2];pbOrigAcc=x.col[2];pbInPlace=own?x.pal:null;pbSel=sel==null?0:sel;pbOn=true;
+ $('pbName').value=fresh?'new palette':own?curName(x):curName(x)+' edited';$('pbName').readOnly=false;$('pb').classList.add('on')}
 function endEdit(){pbOn=false;pbInPlace=null;$('pbName').readOnly=true;$('pb').classList.remove('on')}
 function renderPb(){const x=colourSrc(),st=pbOn?pbStops:(curStops(x)||[]),acc=pbOn?pbAcc:x.col[2];
- $('pbStops').innerHTML=st.map((c,i)=>`<button data-st="${i}" aria-pressed="${pbOn&&i===pbSel}" aria-label="Palette color ${i+1}" style="background:#${c}"></button>`).join('')
+ $('pbStops').innerHTML=st.map((c,i)=>`<div class="sq" data-st="${i}"><button class="sqb" aria-pressed="${pbOn&&i===pbSel}" aria-label="Palette color ${i+1}" style="background:#${c}"></button>${st.length>1?`<button class="sqx" data-del="${i}" aria-label="Remove color ${i+1}">✕</button>`:''}</div>`).join('')
   +(st.length<6?`<button class="plus" data-add="1" aria-label="Add a color">+</button>`:'');
+ $('pbGr').style.background=st.length?cssBar(st):'none';
  $('pbAcc').style.setProperty('--a','#'+acc);$('pbAcc').setAttribute('aria-pressed',pbOn&&pbSel<0);
- if(!pbOn)$('pbName').value=curName(x);$('pbRem').disabled=!(pbOn&&pbSel>=0&&pbStops.length>1)}
+ if(!pbOn)$('pbName').value=curName(x)}
 function setColour(h){h=h.replace('#','').toUpperCase();if(!HEX.test(h))return;if(!pbOn)startEdit();
  if(pbSel<0){pbAcc=h;editCol(L=>{L.col[2]=h})}else pbStops[pbSel]=h;refreshColour()}
 function addColor(){if(!pbOn)startEdit();if(pbStops.length>=6){toast('a palette holds up to 6 colors');return}const c=curColor();pbStops.push(c);pbSel=pbStops.length-1;refreshColour()}
-$('addPal').onclick=addColor;
 $('pbEdit').onclick=()=>{startEdit();refreshColour()};
 $('pbAcc').onclick=()=>{if(!pbOn)startEdit();pbSel=-1;refreshColour()};
 $('pbName').addEventListener('focus',()=>{if(!pbOn){startEdit();refreshColour();$('pbName').select()}});
-$('pbRem').onclick=()=>{if(pbOn&&pbSel>=0&&pbStops.length>1){pbStops.splice(pbSel,1);pbSel=Math.min(pbSel,pbStops.length-1);refreshColour()}};
 $('pbCancel').onclick=()=>{if(pbOrigAcc!=null&&pbAcc!==pbOrigAcc)editCol(L=>{L.col[2]=pbOrigAcc});endEdit();refreshColour()};
-$('pbSave').onclick=()=>{const name=$('pbName').value.trim()||'palette '+(show.palettes.length+1);let id=pbInPlace;
+// save the palette being edited; use=true also makes it the current palette (SAVE, or switching effects while editing)
+function saveEdit(use){if(!pbOn)return;const name=$('pbName').value.trim()||'palette '+(show.palettes.length+1);let id=pbInPlace;
  if(id){const q=show.palettes.find(z=>z.id===id);Object.assign(q,{name,colors:pbStops.slice(),accent:pbAcc});delete cpMap[id]}
  else{id='p'+uid();show.palettes.push({id,name,colors:pbStops.slice(),accent:pbAcc})}
- const acc=pbAcc;endEdit();editCol(L=>{L.pal=id;L.col[2]=acc});saveSoon();refreshColour();if(connected)sendPalettes()};
+ const acc=pbAcc;endEdit();if(use)editCol(L=>{L.pal=id;L.col[2]=acc});saveSoon();refreshColour();if(connected)sendPalettes()}
+$('pbSave').onclick=()=>saveEdit(true);
+// picking another palette or an effect while editing saves the edit first (Jack, Nov 30)
+document.addEventListener('click',e=>{if(!pbOn)return;const t=e.target;
+ if(t.closest('#folders [data-fx],#folders [data-script],#fxRows [data-fx],#scRows [data-script]'))saveEdit(true);
+ else if(t.closest('#pals [data-pal],#pals [data-lib]')&&!t.closest('[data-pdel]'))saveEdit(false)},true);
 // squares: tap to select, drag sideways to reorder, + adds a color
 (()=>{const box=$('pbStops');let d=null;
- box.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.add){addColor();return}
+ box.addEventListener('pointerdown',e=>{const del=e.target.closest('[data-del]');if(del){if(pbOn&&pbStops.length>1){const i=+del.dataset.del;pbStops.splice(i,1);pbSel=Math.min(pbSel<0?0:pbSel,pbStops.length-1);refreshColour()}return}
+  const b=e.target.closest('[data-add],[data-st]');if(!b)return;if(b.dataset.add){addColor();return}
   d={i:+b.dataset.st,x:e.clientX,moved:false};box.setPointerCapture(e.pointerId)});
  box.addEventListener('pointermove',e=>{if(!d)return;if(!d.moved&&Math.abs(e.clientX-d.x)<6)return;if(!d.moved){if(!pbOn){startEdit(d.i)}d.moved=true}
   const bs=[...box.querySelectorAll('[data-st]')];let k=bs.findIndex(b=>{const r=b.getBoundingClientRect();return e.clientX<r.right});if(k<0)k=bs.length-1;
@@ -2176,7 +2204,7 @@ function editCol(fn){if(ed){snapCol(ed);fn(ed);if(inShow(ed))saveSoon();if(ed===
 let cueT=null;const buildCueSoon=()=>{clearTimeout(cueT);cueT=setTimeout(markCue,50)};
 function setPal(v){editCol(L=>{L.pal=v});refreshColour()}
 $('csw').innerHTML=SW.map((c,i)=>`<button data-c="${c}" aria-label="${SW_N[i]} #${c}" title="${SW_N[i]}" style="color:#${c}"><span></span></button>`).join('');
-$('csw').onclick=e=>{const b=e.target.closest('[data-c]');if(b)setColour(b.dataset.c)};
+$('csw').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;if(pbOn)setColour(b.dataset.c);else{startEdit(0,b.dataset.c);refreshColour()}};   // AI: not editing = a new palette with just this color
 $('hex').onchange=()=>setColour($('hex').value);
 $('pals').onclick=e=>{const d=e.target.closest('[data-pdel]');if(d){const id=d.dataset.pdel;show.palettes=show.palettes.filter(p=>p.id!==id);if(look().pal===id)look().pal=0;if(pvInst&&pvInst.pal===id)pvInst.pal=0;show.instances.forEach(x=>{if(x.pal===id)x.pal=0});saveSoon();liveCol();refreshColour();return}
  // AI: below section was generated by an AI
