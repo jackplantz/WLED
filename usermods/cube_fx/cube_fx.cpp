@@ -12,7 +12,7 @@
 #include "cube_core.h"
 #define CVM_SINF(x)         sin_approx(x)
 #define CVM_COSF(x)         cos_approx(x)
-#define CVM_HOT             IRAM_ATTR __attribute__((optimize("O2"), noinline))  // interpreter runs from IRAM, built for speed
+#define CVM_HOT             __attribute__((optimize("O2"), noinline))  // interpreter built for speed (IRAM placement fails for inline functions)
 #include "cube_vm.h"
 
 static cube::Config cubeCfg;
