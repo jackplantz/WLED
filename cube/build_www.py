@@ -3,7 +3,7 @@
 
 Run from the repo root:  python3 cube/build_www.py
 Output (cube/www/):
-  upload/  cube.htm.gz (v1), cube2.htm.gz (v2), cubefx.js.gz, three.js.gz, jura.woff, tmrw.woff, gmono.woff
+  upload/  cube2.htm.gz, cubefx.js.gz, three.js.gz, jura.woff, tmrw.woff, gmono.woff
            WLED serves <name>.gz when <name> is requested, so the pages open as /cube.htm and /cube2.htm.
            v1 and v2 share cubefx.js, three.js and the fonts.
   cube-demo.html, cube2-demo.html  everything inlined (fonts, cubefx.js, three.js), run with no controller.
@@ -14,8 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "www")
 UP = os.path.join(OUT, "upload")
 FONTS = ["jura.woff", "tmrw.woff", "gmono.woff"]
-PAGES = [("cube.htm", "cube-demo.html"), ("cube2.htm", "cube2-demo.html")]
-BUNDLE_SKIP = {"noisebench"}   # speed test only, not a show effect
+PAGES = [("cube2.htm", "cube2-demo.html")]   # v1 (cube.htm) left the upload set Nov 30: the v2 app replaces it
+BUNDLE_SKIP = {"noisebench", "midtide", "flame", "burst", "rubik"}   # speed test; Emma's four are built-in effects since firmware v3
 
 def rd(p, mode="r"):
     with open(os.path.join(HERE, p), mode) as f:

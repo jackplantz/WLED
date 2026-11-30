@@ -198,7 +198,8 @@ body.editing #actBtns{visibility:hidden}
 #goBtn .cap{color:var(--dim);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 /* ---------- v2: zoom edit view ---------- */
 #stage.editing>#cv{transform:scale(.55) translateY(-14%);filter:brightness(.35) blur(1.5px);pointer-events:none}
-#stage.editing #tempo,#stage.editing #ctl,#stage.editing #hint{opacity:0;pointer-events:none}
+#stage.editing #ctl,#stage.editing #hint{opacity:0;pointer-events:none}
+#stage.editing #tempo{z-index:30}   /* timing stays reachable in the cue item editor: it is saved per item */
 #tempo,#ctl,#hint{transition:opacity .3s}
 #edit{position:absolute;inset:0 0 var(--strip) 0;display:none;opacity:0;transition:opacity .35s}
 #stage.editing #edit{display:block}#stage.editing.shown #edit{opacity:1}
@@ -872,7 +873,7 @@ const ctiles=[];let cueIO=null;
 function buildCue(){preloadCue();const el=$('cueTiles');
  show.cue=show.cue.filter(id=>inst(id));    // drop dangling ids so numbering and GO order stay right
  el.innerHTML=show.cue.map((id,i)=>{const x=inst(id),c=catOf(x),st=palStops(x),acc=csrc(x).col[2]||'FFFFFF';
-  return`<button class="ctile ci" data-id="${x.id}" aria-label="${String(i+1).padStart(2,'0')} ${esc(x.name)}" title="${esc(x.name)}"><span class="ci-top"><span class="ti" style="color:#${x.tag}">${icon(c.i,14)}</span><span class="ci-x" role="button" tabindex="0" data-rm="${x.id}" aria-label="Remove ${esc(x.name)} from the cue">×</span></span><canvas aria-hidden="true"></canvas><span class="pg"><i class="pdot" style="--a:#${acc}"></i><span class="pgr" style="background:${cssBar(st)}"></span></span></button>`}).join('');
+  return`<button class="ctile ci" data-id="${x.id}" aria-label="${esc(x.name)}" title="${String(i+1).padStart(2,'0')} · ${esc(x.name)}"><span class="ci-top"><span class="ti" style="color:#${x.tag}">${icon(c.i,14)}</span><span class="ci-x" role="button" tabindex="0" data-rm="${x.id}" aria-label="Remove ${esc(x.name)} from the cue">×</span></span><canvas aria-hidden="true"></canvas><span class="pg"><i class="pdot" style="--a:#${acc}"></i><span class="pgr" style="background:${cssBar(st)}"></span></span></button>`}).join('');
  ctiles.length=0;if(cueIO)cueIO.disconnect();cueIO=new IntersectionObserver(es=>es.forEach(en=>{const t=ctiles.find(t=>t.el===en.target);if(t)t.vis=en.isIntersecting}),{root:el});
  el.querySelectorAll('.ctile').forEach(t=>{const cv=t.querySelector('canvas'),o={el:t,cv,ctx:cv.getContext('2d'),id:t.dataset.id,run:FX.createRunner(geo,cfg),buf:new Uint8Array(N*3),vis:true};ctiles.push(o);cueIO.observe(t)});markCue()}
 function markCue(){markLive();const nx=nextInst();ctiles.forEach(t=>{t.el.classList.toggle('play',t.id===playId);t.el.classList.toggle('next',!!nx&&t.id===nx.id&&t.id!==playId)});
@@ -1431,7 +1432,7 @@ function buildCustomFold(){const host=$('cuFold');if(!host)return;
  for(let i=tiles.length-1;i>=0;i--)if(tiles[i].cu){if(tileIO)tileIO.unobserve(tiles[i].el);tiles.splice(i,1)}
  const open=store.get('folders',{}),isOpen=open.custom!=null?open.custom:true,n=customs.length;
  host.innerHTML=n?`<button class="fold cap" aria-expanded="${isOpen}" data-cufold="1"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>custom</span><span class="n" style="color:#fff">${String(n).padStart(2,'0')}</span></button>
-  <div class="grid" id="foldCu"${isOpen?'':' hidden'}>${customs.map((x,k)=>{const c=catOf(x);return`<button class="tile cu${n%2&&k===n-1?' odd':''}" data-cu="${x.id}" aria-label="Custom effect ${esc(x.name)}" draggable="true"><span class="tt"><span class="tn" style="color:#${x.tag}" data-cuname="${x.id}" title="Double-click to rename">${esc(x.name.toUpperCase())}</span><span class="ti" style="color:#${x.tag}">${icon(c.i)}</span></span>${szHTML(isScript(x)?'':fxTitle(x))}<canvas aria-hidden="true"></canvas><span class="cux" role="button" tabindex="0" data-cudel="${x.id}" aria-label="Delete ${esc(x.name)}">×</span></button>`}).join('')}</div>`:'';
+  <div class="grid" id="foldCu"${isOpen?'':' hidden'}>${customs.map((x,k)=>{const c=catOf(x);return`<button class="tile cu${n%2&&k===n-1?' odd':''}" data-cu="${x.id}" aria-label="Custom effect ${esc(x.name)}"><span class="tt"><span class="tn" style="color:#${x.tag}" data-cuname="${x.id}" title="Double-click to rename">${esc(x.name.toUpperCase())}</span><span class="ti" style="color:#${x.tag}">${icon(c.i)}</span></span>${szHTML(isScript(x)?'':fxTitle(x))}<canvas aria-hidden="true"></canvas><span class="cux" role="button" tabindex="0" data-cudel="${x.id}" aria-label="Delete ${esc(x.name)}">×</span></button>`}).join('')}</div>`:'';
  host.querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');tiles.push({el,cv,ctx:cv.getContext('2d'),id:-1,cu:el.dataset.cu,run:FX.createRunner(geo,cfg),buf:new Uint8Array(N*3),vis:false});if(tileIO)tileIO.observe(el)})}
 document.addEventListener('click',e=>{const f=e.target.closest('[data-cufold]');if(!f)return;const g=$('foldCu'),o=g.hidden;g.hidden=!o;f.setAttribute('aria-expanded',o);const st=store.get('folders',{});st.custom=o;store.set('folders',st)});
 document.addEventListener('dblclick',e=>{const t=e.target.closest('[data-cuname]');if(!t)return;e.preventDefault();const c=customs.find(z=>z.id===t.dataset.cuname);if(!c)return;

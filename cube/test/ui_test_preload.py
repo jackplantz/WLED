@@ -18,7 +18,7 @@ with sync_playwright() as p:
   pg.click('[data-tab=perform]'); pg.wait_for_timeout(400)
   names=pg.eval_on_selector_all('#folders .tile[data-script]','e=>e.map(x=>x.dataset.script)')
   ok(len(names)==9,"9 scripts in the library: %s"%names)
-  for n in names: pg.click(f'#folders .tile[data-script="{n}"]'); pg.wait_for_timeout(500); pg.click('#addCue'); pg.wait_for_timeout(150)
+  for n in names: pg.click(f'#folders .tile[data-script="{n}"]'); pg.wait_for_timeout(500); pg.click('#aCue'); pg.wait_for_timeout(150)
   ok(pg.locator('#cueTiles .ctile').count()==9,"9 cue items")
   slot_of={}                                   # slot -> script name, from the uploads seen in posts.log
   def scan(lines):

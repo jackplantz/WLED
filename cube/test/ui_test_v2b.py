@@ -26,24 +26,23 @@ with sync_playwright() as p:
     ok(any('"id":1,"frz":false' in l for l in posts()[n0:]),"connect unfreezes a frozen segment")
     ok(pg.locator("#tStart").count()==0 and pg.locator("#tEnd").count()==0,"start/end test buttons are gone")
     # ---- task 1: scripts
-    NB=len([f for f in __import__("glob").glob("cube/scripts/*.cvm") if not f.endswith("noisebench.cvm") and not __import__("os").path.basename(f).startswith("touch")])
+    NB=len([f for f in __import__("glob").glob("cube/scripts/*.cvm") if __import__("os").path.basename(f)[:-4] not in ("noisebench","midtide","flame","burst","rubik") and not __import__("os").path.basename(f).startswith("touch")])
     ok(pg.locator("#foldScripts").count()==1 and pg.locator("#folders [data-script]").count()==NB,"scripts folder lists the %d built-in scripts before upload"%NB)
     pg.click('[data-tab="layout"]')
     names=[cvm_name("cube/scripts/rainbow.cvm"),cvm_name("cube/scripts/midtide.cvm")]
     pg.set_input_files("#scFile",["cube/scripts/rainbow.cvm","cube/scripts/midtide.cvm","cube/scripts/touch.cvm"]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
-    pg.click('[data-tab="effects"]'); pg.wait_for_timeout(500)
-    rows=pg.locator("#scRows [data-script]"); ok(rows.count()==NB,"EFFECTS tab lists %d scripts, uploads replace the built-in copies (touch layer not listed)"%NB)
-    got=[rows.nth(i).get_attribute("data-script") for i in range(rows.count())]; ok(set(names)<=set(got),"script names %s"%got)
-    ok(pg.locator("#folders .tile[data-script]").count()==NB,"sidebar scripts folder has %d tiles"%NB)
-    pg.click('[data-tab="perform"]')
+    pg.click('[data-tab="perform"]'); pg.wait_for_timeout(500)
+    rows=pg.locator("#folders .tile[data-script]"); got=[rows.nth(i).get_attribute("data-script") for i in range(rows.count())]
+    ok(rows.count()==NB+1,"scripts folder: %d bundled + midtide upload; rainbow upload replaces its bundled copy; touch layer not listed (%d)"%(NB,rows.count()))
+    ok(set(names)<=set(got),"script names %s"%got)
     n1=len(posts()); pg.click('#folders .tile[data-script="%s"]'%names[0]); pg.wait_for_timeout(500)
     pg.wait_for_timeout(700); last=[l for l in posts()[n1:] if l.startswith("{") and '"seg"' in l and '"fx"' in l][-1]; st=json.loads(last); s0=st["seg"][0]
     ok(len(posts())>n1 and s0["fx"] in (SC1,SC1+1),"live script pick sends a script fx id (%s)"%s0["fx"])
     ok(s0["frz"] is False and s0["start"]==0 and s0["stop"]==1032,"seg 0 spans the strip, not frozen")
     labs=[x.strip().lower() for x in pg.locator("#knobs .kl").all_inner_texts()]; ok(len(labs)==5 and labs[0]!="knob 1","knob labels come from the script %s"%labs)
     opts=[x.strip().lower() for x in pg.locator("#opts .opt").all_inner_texts()]; ok(len(opts)==3,"option labels %s"%opts)
-    ok(pg.is_visible("#scNote"),"plays-on-cube note visible")
-    pg.click("#addCue"); pg.wait_for_timeout(200)
+    ok(pg.locator("#scNote").count()==0,"no plays-on-cube note: scripts preview in the page")
+    pg.click("#aCue"); pg.wait_for_timeout(200)
     tile=pg.locator("#cueTiles .ctile").first; scname=tile.get_attribute("aria-label")
     ok(pg.locator("#cueTiles .ctile").count()==1,"script added to cue (%s)"%scname)
     pg.click('[data-tab="presets"]')
@@ -55,7 +54,7 @@ with sync_playwright() as p:
     ok(pg.locator("#cueTiles .ctile").count()==1,"script item round-trips through import")
     # script removed from the cube -> toast on GO
     [delfile(f) for f in ("/script1.cvm","/script2.cvm","/fx_rainbow_test.cvm","/fx_midpoint_tide.cvm")]
-    pg.click('[data-tab="effects"]'); pg.wait_for_timeout(500); ok(pg.locator("#scRows [data-script]").count()==NB,"list refreshes when EFFECTS opens; built-in copies stay listed")
+    pg.click('[data-tab="mod"]'); pg.click('[data-tab="perform"]'); pg.wait_for_timeout(800); ok(pg.locator("#folders .tile[data-script]").count()==NB,"list refreshes when PERFORM opens; built-in copies stay listed")
     n2=len(posts()); pg.click("#goBtn"); pg.wait_for_timeout(1200)
     ok(any(l.startswith("UPLOAD /script") and it["script"].lower() in l.lower() for l in posts()[n2:]),"script deleted from the cube is copied back from the page on GO")
     # re-upload and play from the cue by name (slot looked up at play time)
@@ -65,7 +64,7 @@ with sync_playwright() as p:
     # ---- task 2: PREVIEW
     pg.click('[data-tab="perform"]')
     pg.click("#previewTile"); pg.wait_for_timeout(300)
-    ok(pg.get_attribute("#previewTile","aria-pressed")=="true" and pg.is_visible("#pvBtns"),"PREVIEW selected, buttons visible")
+    ok(pg.get_attribute("#previewTile","aria-pressed")=="true" and pg.is_visible("#aLive"),"PREVIEW selected, buttons visible")
     n1=len(posts())
     pg.click('#folders [data-fx="9"]'); pg.wait_for_timeout(200)
     k=pg.locator("#knobs .knob").nth(0); bb=k.bounding_box(); pg.mouse.move(bb["x"]+30,bb["y"]+30); pg.mouse.down(); pg.mouse.move(bb["x"]+30,bb["y"]-30,steps=5); pg.mouse.up()
@@ -76,10 +75,10 @@ with sync_playwright() as p:
     for dx in range(-120,121,40):
         for dy in range(-120,121,40): pg.mouse.click(cb["x"]+cb["width"]/2+dx,cb["y"]+cb["height"]/2+dy)
     pg.wait_for_timeout(200); ok(len(posts())==n1,"taps in PREVIEW send nothing")
-    c0=pg.locator("#cueTiles .ctile").count(); pg.click("#pvCue"); pg.wait_for_timeout(200)
+    c0=pg.locator("#cueTiles .ctile").count(); pg.click("#aCue"); pg.wait_for_timeout(200)
     ok(pg.locator("#cueTiles .ctile").count()==c0+1 and pg.get_attribute("#previewTile","aria-pressed")=="true","add to cue keeps PREVIEW selected")
-    pg.click("#pvSend"); pg.wait_for_timeout(500)
-    sent=json.loads(posts()[-1])["seg"][0]
+    n3=len(posts()); pg.click("#aLive"); pg.wait_for_timeout(500)
+    sent=[json.loads(l) for l in posts()[n3:] if l.startswith("{") and '"seg"' in l][-1]["seg"][0]
     ok(pg.get_attribute("#liveTile","aria-pressed")=="true" and sent["col"][2]==[255,0,0] and str(sent["sx"])==kv,"send live: LIVE selected and cube got the previewed colour and knob (sx=%s)"%sent["sx"])
     # ---- task 5: taps on every tab while LIVE
     def taps(tab,touch=False):
@@ -89,22 +88,21 @@ with sync_playwright() as p:
                 x,y=cb["x"]+cb["width"]/2+dx,cb["y"]+cb["height"]/2+dy
                 pg.mouse.click(x,y)
         pg.wait_for_timeout(200); return sum('"touch"' in l for l in posts()[a:])
-    for tab in ["perform","effects","presets"]: ok(taps(tab)>0,"tap-to-light works with %s tab open"%tab)
+    for tab in ["perform","mod","presets"]: ok(taps(tab)>0,"tap-to-light works with %s tab open"%tab)
     tctx=b.new_context(viewport={"width":1440,"height":900},has_touch=True); tp=tctx.new_page(); tp.goto(URL); tp.wait_for_timeout(2500)
-    tp.click('[data-tab="effects"]'); tb=tp.locator("#cv").bounding_box(); a=len(posts())
+    tp.click('[data-tab="mod"]'); tb=tp.locator("#cv").bounding_box(); a=len(posts())
     for dx in range(-120,121,40):
         for dy in range(-120,121,40): tp.touchscreen.tap(tb["x"]+tb["width"]/2+dx,tb["y"]+tb["height"]/2+dy)
-    tp.wait_for_timeout(300); ok(sum('"touch"' in l for l in posts()[a:])>0,"touch-screen taps work with EFFECTS open"); tctx.close()
+    tp.wait_for_timeout(300); ok(sum('"touch"' in l for l in posts()[a:])>0,"touch-screen taps work with MOD open"); tctx.close()
     # ---- task 3: cue add / delete / GO order
     pg.click('[data-tab="presets"]'); pg.click("#shNew"); pg.click("#shNew"); pg.wait_for_timeout(200); pg.click('[data-tab="perform"]')
-    for fid in (9,11,13): pg.click('#folders [data-fx="%d"]'%fid); pg.click("#addCue"); pg.wait_for_timeout(150)
+    for fid in (9,11,13): pg.click('#folders [data-fx="%d"]'%fid); pg.click("#aCue"); pg.wait_for_timeout(150)
     nm=lambda: [t.get_attribute("aria-label") for t in pg.locator("#cueTiles .ctile").all()]
     names3=nm(); ok(len(names3)==3,"3 cue items %s"%names3)
-    ok([x.strip() for x in pg.locator("#cueTiles .ctile .num").all_inner_texts()]==["01","02","03"],"numbered 01-03")
+    ok(pg.locator("#cueTiles .ctile .ci-top .ti").count()==3 and pg.locator("#cueTiles .ctile .pg .pdot").count()==3,"cue squares: icon top left, palette dot and gradient")
     pg.click("#cueTiles .ctile >> nth=1"); pg.wait_for_timeout(600); pg.click("#eDel"); pg.wait_for_timeout(300)
     left=nm(); ok(left==[names3[0],names3[2]],"delete in edit view removes the middle item (single click) %s"%left)
     ok(not pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.get_attribute("#liveTile","aria-pressed")=="true","back to LIVE after delete")
-    ok([x.strip() for x in pg.locator("#cueTiles .ctile .num").all_inner_texts()]==["01","02"],"renumbered 01-02")
     seq=[]
     for _ in range(3):
         pg.click("#goBtn"); pg.wait_for_timeout(300); seq.append(pg.inner_text("#actName").strip().lower())
@@ -115,13 +113,13 @@ with sync_playwright() as p:
     k=pg.locator("#eknobs .knob").nth(0); bb=k.bounding_box(); pg.mouse.move(bb["x"]+30,bb["y"]+30); pg.mouse.down(); pg.mouse.move(bb["x"]+30,bb["y"]-25,steps=4); pg.mouse.up()
     pg.click("#eClose"); pg.wait_for_timeout(300); ok(pg.get_attribute("#liveTile","aria-pressed")=="true","edit then close returns to LIVE")
     # x button: remove the playing item; GO continues with the one after it
-    pg.hover("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(500); op=pg.evaluate("getComputedStyle(document.querySelector('#cueTiles .ctile .rm')).opacity"); ok(float(op)>0.9,"x visible on hover")
-    pg.click("#cueTiles .ctile >> nth=0 >> .rm"); pg.wait_for_timeout(300)
+    ok(pg.is_visible("#cueTiles .ctile >> nth=0 >> .ci-x"),"x visible in the top right")
+    pg.click("#cueTiles .ctile >> nth=0 >> .ci-x"); pg.wait_for_timeout(300)
     ok(nm()==[left[1]],"x removes the tile %s"%nm()); 
     pg.click("#goBtn"); pg.wait_for_timeout(300); ok(pg.inner_text("#actName").strip().lower()==left[1],"GO plays the remaining item")
-    pg.click("#cueTiles .ctile >> nth=0 >> .rm"); pg.wait_for_timeout(300); ok(nm()==[] and "empty" in pg.inner_text("#goNext").lower(),"empty cue after removing the last item")
+    pg.click("#cueTiles .ctile >> nth=0 >> .ci-x"); pg.wait_for_timeout(300); ok(nm()==[] and "empty" in pg.inner_text("#goNext").lower(),"empty cue after removing the last item")
     # duplicate keeps order / add to cue of an item already in the cue is disabled
-    pg.click('#folders [data-fx="9"]'); pg.click("#addCue"); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(500)
+    pg.click('#folders [data-fx="9"]'); pg.click("#aCue"); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(500)
     ok(pg.is_disabled("#eCue"),"add to cue disabled for an item already in the cue"); pg.click("#eDup"); pg.wait_for_timeout(300); pg.click("#eClose"); pg.wait_for_timeout(200)
     ok(len(nm())==2,"duplicate adds one tile")
     # ---- task 4: TEST tab session
