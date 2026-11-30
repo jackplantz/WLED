@@ -680,6 +680,21 @@
  },
  {
   "n": 44,
+  "name": "SCREENPRINT",
+  "colors": [
+   "00C060",
+   "1030FF",
+   "FF1068",
+   "FF80B0"
+  ],
+  "accent": "FFFFFF",
+  "group": "image",
+  "source": "Jack's reference image 25: cobalt, hot pink, green screenprint",
+  "file": "dec82c3a-image.jpg",
+  "folder": "NEON"
+ },
+ {
+  "n": 45,
   "name": "ROOTMAN",
   "colors": [
    "000000",
@@ -693,21 +708,134 @@
   "group": "image",
   "source": "Jack's reference image 35: Jack's own 7-stop gradient bar",
   "file": "da96c72a-image.png",
-  "folder": "NEON"
+  "folder": "ROOTMAN"
  },
  {
-  "n": 45,
-  "name": "SCREENPRINT",
+  "name": "ICEFIRE",
   "colors": [
-   "00C060",
-   "1030FF",
-   "FF1068",
-   "FF80B0"
+   "000000",
+   "00E0FF",
+   "FFFFFF",
+   "000010",
+   "FF3A00",
+   "FFC000"
   ],
   "accent": "FFFFFF",
-  "group": "image",
-  "source": "Jack's reference image 25: cobalt, hot pink, green screenprint",
-  "file": "dec82c3a-image.jpg",
-  "folder": "NEON"
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, ice on one side, fire on the other",
+  "folder": "ROOTMAN",
+  "n": 46
+ },
+ {
+  "name": "TOXIC BLOOM",
+  "colors": [
+   "000000",
+   "A0FF00",
+   "FF00C0",
+   "100008",
+   "00C8FF",
+   "FFF0A0"
+  ],
+  "accent": "FFFFFF",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, acid lime and magenta, then cyan into cream",
+  "folder": "ROOTMAN",
+  "n": 47
+ },
+ {
+  "name": "EVENT HORIZON",
+  "colors": [
+   "FFFFFF",
+   "FF8A00",
+   "FF0040",
+   "050008",
+   "7A20FF",
+   "00E0FF"
+  ],
+  "accent": "FFFFFF",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, hot light falling into a black hole, cold light on the far side",
+  "folder": "ROOTMAN",
+  "n": 48
+ },
+ {
+  "name": "CHERRY SODA",
+  "colors": [
+   "000000",
+   "FF1040",
+   "FFC0D0",
+   "080004",
+   "40FFB0",
+   "FFFFFF"
+  ],
+  "accent": "FFE800",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, cherry red and pink, then mint fizz",
+  "folder": "ROOTMAN",
+  "n": 49
+ },
+ {
+  "name": "KOI",
+  "colors": [
+   "000000",
+   "FF5A00",
+   "FFFFFF",
+   "000810",
+   "0070FF",
+   "80F0FF"
+  ],
+  "accent": "FF2A60",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, orange and white fish over deep water",
+  "folder": "ROOTMAN",
+  "n": 50
+ },
+ {
+  "name": "MOTH",
+  "colors": [
+   "000000",
+   "C000FF",
+   "FFB070",
+   "0A0400",
+   "FFE800",
+   "E8FFFF"
+  ],
+  "accent": "FF40D0",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, violet wing, warm lamp glow, then bulb yellow and white",
+  "folder": "ROOTMAN",
+  "n": 51
+ },
+ {
+  "name": "AFTERIMAGE",
+  "colors": [
+   "000000",
+   "FF00A0",
+   "00FFC0",
+   "000000",
+   "FFB000",
+   "2040FF"
+  ],
+  "accent": "FFFFFF",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, complementary pairs either side of the gap, like a retina burn",
+  "folder": "ROOTMAN",
+  "n": 52
+ },
+ {
+  "name": "NOCTURNE",
+  "colors": [
+   "000000",
+   "2040FF",
+   "FF60C0",
+   "08000A",
+   "FFD000",
+   "FF3000"
+  ],
+  "accent": "FFFFFF",
+  "group": "rootman",
+  "source": "Claude, Nov 30: Rootman-style, blue and pink night, then gold and red dawn",
+  "folder": "ROOTMAN",
+  "n": 53
  }
 ]
