@@ -29,14 +29,20 @@
   "name": "ULTRARED",
   "colors": [
    "000000",
-   "FF1010",
+   "000000",
+   "FF0000",
+   "FF0000",
+   "FF2010",
    "FFFFFF",
-   "FF1010",
+   "FF2010",
+   "FF0000",
+   "FF0000",
+   "000000",
    "000000"
   ],
   "accent": "FFFFFF",
   "group": "jack-theme",
-  "source": "Jack, Nov 30: red lightsaber, black to red to a white core and back",
+  "source": "Jack, Nov 30: red lightsaber, black with sharp edges into red, white core (11 stops; the cube takes up to 18)",
   "n": 3
  },
  {
@@ -538,11 +544,15 @@
   "n": 37,
   "name": "ONE HOT",
   "colors": [
+   "FF5080",
    "FFFFFF",
+   "E8E8E8",
+   "A0A0A0",
+   "303030",
    "000000"
   ],
   "accent": "FF0F4F",
   "group": "jack-theme",
-  "source": "Jack's black and white with one hot accent"
+  "source": "Jack's black and white with one hot accent; Nov 30: lighter accent first, then white to black with a steeper drop"
  }
 ]
