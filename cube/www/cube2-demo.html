@@ -266,6 +266,8 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 .currow{display:flex;gap:8px;align-items:center;margin-top:12px}
 .cursq{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);flex:none}
 .currow #hex{width:84px;height:40px;box-sizing:border-box;flex:none;padding:0 6px}
+.currow #pbDel{width:40px;height:40px;min-height:0;flex:none;padding:0;box-sizing:border-box;font-size:14px;display:flex;align-items:center;justify-content:center}
+.currow #pbDel:disabled{opacity:.3}
 .currow #harmBtn{flex:1;min-width:0;height:40px;min-height:0;box-sizing:border-box;white-space:nowrap;padding:0 8px}
 .wheelrow{border-top:1px solid var(--line);padding-top:12px}
 #harmBtn{color:#777;border-color:#555}
@@ -273,7 +275,6 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 /* AI: touch effects */
 .tknobs{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:10px 0 4px}
 .tknobs .tkk{display:flex;gap:14px;flex-wrap:wrap}
-.tknobs .tmore{align-self:center;font-size:11px}
 #touchFold .grid{margin-bottom:4px}
 #pb .pcard .pn{color:#fff}
 #wMarks{position:absolute;inset:0;width:176px;height:176px;pointer-events:none;overflow:visible}
@@ -383,7 +384,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
     <div class="wheelrow"><div class="vcol"><div class="wheel" id="wheel"><canvas id="wheelCv" width="352" height="352" aria-hidden="true"></canvas><svg id="wMarks" viewBox="0 0 176 176" aria-hidden="true"></svg><span class="wmark" id="wMark"></span></div><span class="cap">hue</span></div>
      <div class="vcol"><div class="vsl" id="satS" role="slider" tabindex="0" aria-label="Saturation" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="cap">sat</span></div>
      <div class="vcol"><div class="vsl" id="valS" role="slider" tabindex="0" aria-label="Value (brightness of this color)" aria-valuemin="0" aria-valuemax="100"><i></i></div><span class="cap">val</span></div></div>
-    <div class="currow"><span class="cursq" id="curSw"></span><input id="hex" class="cap" maxlength="7" aria-label="Hex color" spellcheck="false"><button class="btn cap" id="harmBtn" aria-pressed="false" title="Dragging one color moves the whole palette, keeping its harmony">harmony</button></div></div>
+    <div class="currow"><span class="cursq" id="curSw"></span><input id="hex" class="cap" maxlength="7" aria-label="Hex color" spellcheck="false"><button class="btn" id="pbDel" aria-label="Remove the selected color" title="Remove the selected color">✕</button><button class="btn cap" id="harmBtn" aria-pressed="false" title="Dragging one color moves the whole palette, keeping its harmony">harmony</button></div></div>
    <div class="sec"><h2 class="cap dim">palette</h2>
     <div id="pb">
      <div id="pbStops"></div>
@@ -2328,12 +2329,12 @@ function wheelDraw(){if(wDrawn)return;const cv=$('wheelCv'),c=cv.getContext('2d'
 function wheelPos(hex){const [h,sv]=hexHsv(hex),a=(360-h)%360*Math.PI/180;return[88+Math.sin(a)*sv*88,88-Math.cos(a)*sv*88]}
 const accOf=x=>pbOn?pbAcc:((x&&x.col&&x.col[2])||'FFFFFF');
 function wheelShow(own){wheelDraw();const x=colourSrc(),cur=curColor(),st=pbOn?pbStops:(curStops(x)||[]);
- // AI: palette colors as circles; the accent as a same-size circle with crosshair marks, no connecting line
+ // AI: palette colors as circles; the accent as a crosshair (ring with 4 ticks through it, open centre), no connecting line
  const ac=accOf(x),[ax,ay]=wheelPos(ac),aon=pbOn&&pbSel<0;
  $('wMarks').innerHTML=st.map((c,i)=>{const [px,py]=wheelPos(c),on=pbOn&&i===pbSel;return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${on?7:5}" fill="#${c}" stroke="${on?'#fff':'#000'}" stroke-width="${on?2:1}"/>`}).join('')
-  +(()=>{const r=aon?7:5,i=r+2,o=r+6,X=ax.toFixed(1),Y=ay.toFixed(1),t=`M${ax} ${ay-i}V${ay-o}M${ax} ${ay+i}V${ay+o}M${ax-i} ${ay}H${ax-o}M${ax+i} ${ay}H${ax+o}`;   // AI: accent = crosshair
-   return`<g class="wacc"><path d="${t}" stroke="#000" stroke-width="3.5" stroke-linecap="round"/><path d="${t}" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="${X}" cy="${Y}" r="${r}" fill="#${ac}" stroke="${aon?'#fff':'#000'}" stroke-width="${aon?2:1}"/></g>`})();
- $('wMark').style.display='none';
+  +(()=>{const r=aon?6:5,i=r-3,o=r+4,X=ax.toFixed(1),Y=ay.toFixed(1),t=`M${ax} ${ay-i}V${ay-o}M${ax} ${ay+i}V${ay+o}M${ax-i} ${ay}H${ax-o}M${ax+i} ${ay}H${ax+o}`;   // AI: accent = crosshair
+   const w=aon?2:1.5;return`<g class="wacc" fill="none"><circle cx="${X}" cy="${Y}" r="${r}" stroke="#000" stroke-width="${w+2}"/><path d="${t}" stroke="#000" stroke-width="${w+2}"/><circle cx="${X}" cy="${Y}" r="${r}" stroke="#fff" stroke-width="${w}"/><path d="${t}" stroke="#fff" stroke-width="${w}"/></g>`})();
+ $('wMark').style.display='none';$('pbDel').disabled=(pbOn?pbSel>=0:true)&&st.length<2;
  $('curSw').style.background='#'+cur;if(document.activeElement!==$('hex'))$('hex').value='#'+cur;
  $('csw').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cur));
  if(!own){const [h,sv,v]=hexHsv(cur);if(sv>0.001&&v>0.001)wH=h;if(v>0.001)wS=sv;wV=v}
@@ -2358,13 +2359,14 @@ vsl('satS',v=>wS=v);vsl('valS',v=>wV=v);
 // HARMONY: dragging one color (or its sliders) moves the whole palette with it: hue turns by the same angle,
 // saturation and value scale by the same ratio, so the colors keep their relationship.
 let pbHarm=!!store.get('v2.harm2',true),hSnap=null,hPend=null;
-// The accent moves with the palette (hue and saturation; it stays at full brightness). Dragging the accent moves the palette too.
-function harmSnap(){hSnap=pbOn&&pbHarm&&pbStops.length>=1?{all:pbStops.map(hexHsv),acc:hexHsv(pbAcc),a:pbSel<0?hexHsv(pbAcc):hexHsv(pbStops[pbSel])}:null}
-function harmApply(h,sv,v){const S=hSnap,a=S.a,dh=h==null?0:h-a[0],rs=sv==null?1:(a[1]>0.02?sv/a[1]:1),rv=v==null||pbSel<0?1:(a[2]>0.02?v/a[2]:1);
+// The accent is not part of harmony: it never moves with the palette, and dragging it moves only the accent.
+function harmSnap(){hSnap=pbOn&&pbHarm&&pbSel>=0&&pbStops.length>1?{all:pbStops.map(hexHsv),a:hexHsv(pbStops[pbSel])}:null}
+function harmApply(h,sv,v){const S=hSnap,a=S.a,dh=h==null?0:h-a[0],rs=sv==null?1:(a[1]>0.02?sv/a[1]:1),rv=v==null?1:(a[2]>0.02?v/a[2]:1);
  pbStops=S.all.map(([hh,ss,vv],i)=>i===pbSel?hsvHex(h==null?hh:h,sv==null?ss:sv,v==null?vv:v):hsvHex((hh+dh+360)%360,Math.min(1,ss*rs),Math.min(1,vv*rv)));
- const [ah,as]=S.acc,acc=pbSel<0?hsvHex(h==null?ah:h,sv==null?as:sv,1):hsvHex((ah+dh+360)%360,Math.min(1,as*rs),1);
- if(acc!==pbAcc){pbAcc=acc;editCol(L=>{L.col[2]=acc})}
  if(!hPend)hPend=requestAnimationFrame(()=>{hPend=null;refreshColour()})}
+// AI: ✕ removes the selected palette color; removing the accent sets it to white
+$('pbDel').onclick=()=>{if(!pbOn)startEdit(pbSel);if(pbSel<0){pbAcc='FFFFFF';editCol(L=>{L.col[2]='FFFFFF'});refreshColour();return}
+ if(pbStops.length>1){pbStops.splice(pbSel,1);pbSel=Math.min(pbSel,pbStops.length-1);refreshColour()}};
 $('harmBtn').onclick=()=>{pbHarm=!pbHarm;store.set('v2.harm2',pbHarm);$('harmBtn').setAttribute('aria-pressed',pbHarm)};
 $('harmBtn').setAttribute('aria-pressed',pbHarm);
 document.addEventListener('pointerup',()=>{hSnap=null});
@@ -2408,7 +2410,7 @@ function startEdit(sel,fresh){const x=colourSrc(),own=!fresh&&typeof x.pal==='st
  $('pbName').value=fresh?'new palette':own?curName(x):curName(x)+' edited';$('pbName').readOnly=false;$('pb').classList.add('on')}
 function endEdit(){pbOn=false;pbInPlace=null;$('pbName').readOnly=true;$('pb').classList.remove('on')}
 function renderPb(){const x=colourSrc(),st=pbOn?pbStops:(curStops(x)||[]),acc=pbOn?pbAcc:x.col[2];
- $('pbStops').innerHTML=st.map((c,i)=>`<div class="sq" data-st="${i}"><button class="sqb" aria-pressed="${pbOn&&i===pbSel}" aria-label="Palette color ${i+1}" style="background:#${c}"></button>${st.length>1?`<button class="sqx" data-del="${i}" aria-label="Remove color ${i+1}">✕</button>`:''}</div>`).join('')
+ $('pbStops').innerHTML=st.map((c,i)=>`<div class="sq" data-st="${i}"><button class="sqb" aria-pressed="${pbOn&&i===pbSel}" aria-label="Palette color ${i+1}" style="background:#${c}"></button></div>`).join('')
   +(st.length<6?`<button class="plus" data-add="1" aria-label="Add a color">+</button>`:'');
  $('pbGr').style.background=st.length?cssBar(st):'none';
  $('pbAcc').style.setProperty('--a','#'+acc);$('pbAcc').setAttribute('aria-pressed',pbOn&&pbSel<0);
@@ -2432,7 +2434,7 @@ document.addEventListener('click',e=>{if(!pbOn)return;const t=e.target;
  else if(t.closest('#pals [data-pal],#pals [data-lib]')&&!t.closest('[data-pdel]'))saveEdit(false)},true);
 // squares: tap to select, drag sideways to reorder, + adds a color
 (()=>{const box=$('pbStops');let d=null;
- box.addEventListener('pointerdown',e=>{const del=e.target.closest('[data-del]');if(del){if(pbOn&&pbStops.length>1){const i=+del.dataset.del;pbStops.splice(i,1);pbSel=Math.min(pbSel<0?0:pbSel,pbStops.length-1);refreshColour()}return}
+ box.addEventListener('pointerdown',e=>{
   const b=e.target.closest('[data-add],[data-st]');if(!b)return;if(b.dataset.add){addColor();return}
   d={i:+b.dataset.st,x:e.clientX,moved:false};box.setPointerCapture(e.pointerId)});
  box.addEventListener('pointermove',e=>{if(!d)return;if(!d.moved&&Math.abs(e.clientX-d.x)<6)return;if(!d.moved){if(!pbOn){startEdit(d.i)}d.moved=true}
@@ -2937,7 +2939,7 @@ const TOUCH_FX=[
  {id:'sparkle',name:'Sparkle',file:'touch_sparkle',c:'#EC008C',knobs:['spread','density','twinkle','fade'],dur:[2000,2000,2000]},
  {id:'wave',name:'Wave',file:'touch_wave',c:'#2FD36B',knobs:['laps','speed','width','decay'],dur:[3000,3000,3000]}];
 const FACE_N=['left','right','front','back','bottom','top'];
-let cubeVm=0,cubeTouchFx=null,cubeTk='128,128,128,128',touchMore=store.get('v2.touchMore',false);
+let cubeVm=0,cubeTouchFx=null,cubeTk='128,128,128,128';
 const touchDef=id=>TOUCH_FX.find(t=>t.id===id)||TOUCH_FX[0];
 (()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs)&&m.knobs.some(Boolean))d.knobs=m.knobs.slice(0,4).concat(['—','—','—','—']).slice(0,4).map(k=>k||'—')})})();
 // a new instance starts with the last touch effect picked, so changing effects on LIVE keeps the touch effect
@@ -2972,10 +2974,12 @@ function buildTouchFold(){const open=store.get('folders',{}),isOpen=open.touch!=
  $('touchFold').innerHTML=`<button class="fold cap" aria-expanded="${isOpen}" data-tfold="1"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>touch</span><span class="n">${String(TOUCH_FX.length).padStart(2,'0')}</span></button><div class="grid" id="foldT"${isOpen?'':' hidden'}>${touchRowsHTML('tile')}</div><div class="tknobs" id="touchK"${isOpen?'':' hidden'}></div>`;
  $('touchFold').querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');const t={el,cv,ctx:cv.getContext('2d'),touch:el.dataset.touch,buf:new Uint8Array(N*3),vis:false};tiles.push(t);if(tileIO)tileIO.observe(el)});
  makeTouchKnobs()}
+// touch knobs: 4 always shown, in theme colors not used by the effect knobs (cyan, magenta, yellow, green, purple)
+const TKCOL=['#FF7A1A','#FF3B30','#E8F1FF','#3D6BFF'];
 let touchKnobs=[];
 function makeTouchKnobs(){touchKnobs=['touchK','touchK2'].filter(id=>$(id)).map(id=>{const el0=$(id);el0.innerHTML='<div class="tkk"></div>';const el=el0.firstChild;
-  const k=Knobs(el,()=>{const t=tOf(touchTarget()),d=touchDef(t.fx),n=touchMore?4:2;return t.k.slice(0,n).map((v,i)=>({key:'t'+i,label:d.knobs[i]==='—'?'—':d.knobs[i],v,col:d.c}))},(key,v)=>setTouchK(+key.slice(1),v));k.draw();
-  if(!el0.querySelector('.tmore')){const b=document.createElement('button');b.className='btn cap tmore';b.textContent=touchMore?'less':'more';b.onclick=()=>{touchMore=!touchMore;store.set('v2.touchMore',touchMore);touchKnobs.forEach(z=>z.draw());document.querySelectorAll('.tmore').forEach(z=>z.textContent=touchMore?'less':'more')};el0.appendChild(b)}
+  const k=Knobs(el,()=>{const t=tOf(touchTarget()),d=touchDef(t.fx);return t.k.slice(0,4).map((v,i)=>({key:'t'+i,label:d.knobs[i],v,col:TKCOL[i]}))},(key,v)=>setTouchK(+key.slice(1),v));k.draw();
+
   return k})}
 function markTouch(){const cur=tOf(touchTarget()).fx;document.querySelectorAll('[data-touch]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.touch===cur));touchKnobs.forEach(k=>k.draw())}
 $('touchRows').innerHTML=touchRowsHTML('li');makeTouchKnobs();

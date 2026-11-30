@@ -29,17 +29,22 @@ with sync_playwright() as p:
   c0=pg.get_attribute('#pbStops [data-st="0"] .sqb','style')
   pg.mouse.move(a['x']+10,a['y']+10);pg.mouse.down();pg.mouse.move(z['x']+z['width']-4,z['y']+10,steps=10);pg.mouse.up();pg.wait_for_timeout(300)
   ok(pg.get_attribute('#pbStops [data-st="5"] .sqb','style')==c0,"drag moves a square to the end")
-  pg.click('#pbStops [data-del="1"]');pg.wait_for_timeout(200);ok(pg.locator('#pbStops [data-st]').count()==5,"the x on a square removes it")
+  ok(pg.locator('#pbStops .sqx').count()==0,"no corner x on the squares")
+  pg.click('#pbStops [data-st="1"] .sqb');pg.click('#pbDel');pg.wait_for_timeout(200);ok(pg.locator('#pbStops [data-st]').count()==5,"the x square removes the selected color")
   pg.click('#pbStops .plus');pg.wait_for_timeout(200);ok(pg.locator('#pbStops [data-st]').count()==6,"+ adds a color")
   # harmony: drag the selected circle, every other color turns with it
   pg.click('#pbStops [data-st="3"] .sqb');pg.wait_for_timeout(200)
+  acc_before=pg.evaluate("document.querySelector('#pbAcc').getAttribute('style')")
   before=[pg.get_attribute(f'#pbStops [data-st="{i}"] .sqb','style') for i in range(6)]
   w=pg.locator('#wheel').bounding_box();cx,cy=w['x']+88,w['y']+88
   pos=pg.evaluate("(()=>{const c=document.querySelectorAll('#wMarks > circle')[3];return [+c.getAttribute('cx'),+c.getAttribute('cy')]})()")
   pg.mouse.move(w['x']+pos[0],w['y']+pos[1]);pg.mouse.down();pg.mouse.move(w['x']+176-pos[0],w['y']+176-pos[1],steps=8);pg.mouse.up();pg.wait_for_timeout(300)
   after=[pg.get_attribute(f'#pbStops [data-st="{i}"] .sqb','style') for i in range(6)]
   ok(sum(a!=b for a,b in zip(before,after))>=3,"harmony drag moves the other colors too (%d changed)"%sum(a!=b for a,b in zip(before,after)))
+  ok(acc_before==pg.evaluate("document.querySelector('#pbAcc').getAttribute('style')"),"harmony leaves the accent alone")
   pg.click('#harmBtn');ok(pg.get_attribute('#harmBtn','aria-pressed')=='false',"harmony toggles off")
+  pg.click('#pbAcc');pg.click('#csw [data-c="FF0080"]');pg.wait_for_timeout(200);pg.click('#pbDel');pg.wait_for_timeout(200)
+  ok('FFFFFF' in (pg.get_attribute('#pbAcc','style') or '').upper() or '255, 255, 255' in (pg.get_attribute('#pbAcc','style') or ''),"removing the accent sets it to white")
   pg.click('#pbAcc');pg.wait_for_timeout(200);pg.click('#csw [data-c="FFE000"]');pg.wait_for_timeout(300)
   ok(pg.get_attribute('#pbAcc','aria-pressed')=='true',"accent dot selected")
   pg.fill('#pbName','my pink');pg.click('#pbSave');pg.wait_for_timeout(1500)

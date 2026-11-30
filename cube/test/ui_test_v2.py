@@ -19,7 +19,7 @@ with sync_playwright() as p:
     # colour panel while editing: accent red, new palette
     pg.click('#colTab');pg.wait_for_timeout(400)
     pg.click('#pbAcc');pg.click('#csw [data-c="FF0000"]')
-    pg.click('#pbStops [data-st="1"]');pg.click('#csw [data-c="FFE000"]');pg.click('#pbStops [data-del="5"]');pg.click('#pbStops .plus');pg.click('#csw [data-c="C000FF"]')
+    pg.click('#pbStops [data-st="1"]');pg.click('#csw [data-c="FFE000"]');pg.click('#pbStops [data-st="5"] .sqb');pg.click('#pbDel');pg.click('#pbStops .plus');pg.click('#csw [data-c="C000FF"]')
     pg.fill('#pbName','sunset');pg.click('#pbSave');pg.wait_for_timeout(200)
     print("palettes:",pg.locator('#pals .pcard').count(),"| msg:",pg.inner_text('#palMsg'))
     pg.screenshot(path="/tmp/v2_edit_colour.png")
