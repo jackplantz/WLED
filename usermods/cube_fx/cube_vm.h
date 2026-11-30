@@ -74,6 +74,11 @@ namespace cvm {
 //   43 edge 0..11   44 u 0..1 along the edge from cornerA to cornerB   45 cornerA 46 cornerB (0..7, A < B)
 //   47 wire 0..5   48 index along the wire in data order   49 strip index   50 edge axis (0 X, 1 Y, 2 Z)
 //   51 edge group bits (1 vertical, 2 top, 4 bottom, 8 front, 16 back, 32 left, 64 right)
+//   Added in firmware vm level 2 (same file format; older firmware rejects these ids at load):
+//   32 bar phase 0..1 (4 beats)   33 bars since the downbeat (float)   34 16th step in the bar 0..15   35 beat in the bar 0..3
+//      With a tapped BPM these follow the cube's beat clock (locked to the tap and downbeat); otherwise the effect's own clock.
+//   52 r 53 g 54 b  this LED's colour in the previous frame, 0..1 (pixel only; for trails)
+//   56..63 modulator 0..7 current value 0..1 (0 when off)
 //   Unknown ids fail the load.
 //
 // TOUCH FIELDS (TCH f, slot popped). Slots 0..11, newest touch first is NOT guaranteed; scan all.
@@ -113,12 +118,15 @@ struct TouchIn { float active, kind, id, age, life, r, g, b, dur; };
 
 struct FrameIn {
   float t, dt, beat, beats, bpm, k[5], opt[3], count, frame, hasAudio;
+  float bar, bars, step, beatInBar;
+  float mod[8];
   float audio[16];
   TouchIn touch[NTOUCH];
 };
 
 struct PixIn {
   float x, y, z, u;
+  float pr, pg, pb;   // previous frame colour 0..1
   uint8_t edge, ca, cb, wire, axis, group;
   uint16_t dataIdx, idx;
 };
@@ -128,6 +136,7 @@ struct Host {
   float (*rand01)();                             // 0..1
   void  (*pal)(float idx, float rgb[3]);         // idx 0..1 (already wrapped), rgb 0..1
   void  (*slot)(int k, float rgb[3]);            // k 0..2, rgb 0..1
+  const float* palLut;                           // optional 256 x rgb (0..1) palette table; used instead of pal() when set
 };
 
 struct Program {
@@ -189,7 +198,7 @@ inline int opOperandSize(uint8_t op) {
   return -1;
 }
 
-inline bool validInput(uint8_t id) { return id <= 31 || (id >= 40 && id <= 51); }
+inline bool validInput(uint8_t id) { return id <= 35 || (id >= 40 && id <= 54) || (id >= 56 && id <= 63); }
 
 inline int16_t rdI16(const uint8_t* q) { int16_t v; memcpy(&v, q, 2); return v; }
 
@@ -272,7 +281,12 @@ inline int toInt(float v) {  // NaN and out-of-range safe float -> int
   return (int)v;
 }
 inline float satf(float x) { return x > 0.f ? (x < 1.f ? x : 1.f) : 0.f; }  // NaN -> 0
-inline float fractf(float x) { return x - floorf(x); }
+inline float ffloor(float x) {  // fast floor for |x| < 2^31; NaN stays NaN
+  if (!(x > -2147483000.f && x < 2147483000.f)) return floorf(x);
+  const float i = (float)(int32_t)x;
+  return i > x ? i - 1.f : i;
+}
+inline float fractf(float x) { return x - ffloor(x); }
 inline int popc3(int x) { return (x & 1) + ((x >> 1) & 1) + ((x >> 2) & 1); }
 inline float finite01(float v) { return (v - v == 0.f) ? satf(v) : 0.f; }  // NaN/inf -> 0, else clamp
 
@@ -287,6 +301,8 @@ inline float readIn(uint8_t id, const FrameIn& f, const PixIn* px) {
     }
   }
   if (id < 32) return f.audio[id - 16];
+  if (id < 36) return id == 32 ? f.bar : id == 33 ? f.bars : id == 34 ? f.step : f.beatInBar;
+  if (id >= 56) return f.mod[id - 56];
   if (!px) return 0.f;
   switch (id) {
     case 40: return px->x;  case 41: return px->y;  case 42: return px->z;
@@ -294,6 +310,7 @@ inline float readIn(uint8_t id, const FrameIn& f, const PixIn* px) {
     case 47: return px->wire; case 48: return px->dataIdx;
     case 49: return px->idx;
     case 50: return px->axis; case 51: return px->group;
+    case 52: return px->pr; case 53: return px->pg; case 54: return px->pb;
     default: return 0.f;
   }
 }
@@ -331,7 +348,10 @@ inline void hsv2rgb(float h, float s, float v, float* o) {
 #define CVM_TWO_PI 6.2831853f
 
 // Shared interpreter. px is null for the frame section; out is null for the frame section.
-inline uint8_t run(Program& p, State& s, const FrameIn& f, const PixIn* px, const Host& h, float* out, bool isPixel) {
+#ifndef CVM_HOT
+#define CVM_HOT
+#endif
+CVM_HOT inline uint8_t run(Program& p, State& s, const FrameIn& f, const PixIn* px, const Host& h, float* out, bool isPixel) {
   const uint8_t* const c = p.code + (isPixel ? p.pOff : p.fOff);
   const uint32_t len = isPixel ? p.pLen : p.fLen;
   const uint32_t budget = isPixel ? MAX_PIXEL_OPS : MAX_FRAME_OPS;
@@ -373,13 +393,13 @@ inline uint8_t run(Program& p, State& s, const FrameIn& f, const PixIn* px, cons
       case SUB: CVM_BIN(a - b); break;
       case MUL: CVM_BIN(a * b); break;
       case DIV: CVM_BIN(b == 0.f ? 0.f : a / b); break;
-      case MOD: CVM_BIN(b == 0.f ? 0.f : a - b * floorf(a / b)); break;
+      case MOD: CVM_BIN(b == 0.f ? 0.f : a - b * ffloor(a / b)); break;
       case NEG: CVM_UN(-a); break;
       case ABS: CVM_UN(fabsf(a)); break;
       case MIN: CVM_BIN(a < b ? a : b); break;
       case MAX: CVM_BIN(a > b ? a : b); break;
-      case FLOOR: CVM_UN(floorf(a)); break;
-      case FRACT: CVM_UN(a - floorf(a)); break;
+      case FLOOR: CVM_UN(ffloor(a)); break;
+      case FRACT: CVM_UN(a - ffloor(a)); break;
       case SAT: CVM_UN(satf(a)); break;
       case POW: CVM_BIN(powf(fabsf(a), b)); break;
       case SQRT: CVM_UN(sqrtf(fabsf(a))); break;
@@ -394,7 +414,7 @@ inline uint8_t run(Program& p, State& s, const FrameIn& f, const PixIn* px, cons
       case NOT: CVM_UN(a == 0.f ? 1.f : 0.f); break;
       case SIN: CVM_UN(CVM_SINF(CVM_TWO_PI * a)); break;
       case COS: CVM_UN(CVM_COSF(CVM_TWO_PI * a)); break;
-      case TRI: CVM_UN((a - floorf(a)) < 0.5f ? 2.f * (a - floorf(a)) : 2.f - 2.f * (a - floorf(a))); break;
+      case TRI: CVM_UN((d = a - ffloor(a)) < 0.5f ? 2.f * d : 2.f - 2.f * d); break;
       case WAVE: CVM_UN(0.5f - 0.5f * CVM_COSF(CVM_TWO_PI * a)); break;
       case NOISE3: {
         CVM_NEED(3);
@@ -471,9 +491,10 @@ inline uint8_t run(Program& p, State& s, const FrameIn& f, const PixIn* px, cons
         if (!isPixel) { err = E_OUT_IN_FRAME; goto fail; }
         CVM_NEED(2);
         b = satf(st[--sp]); a = st[--sp];
-        if (!h.pal) { rgb[0] = rgb[1] = rgb[2] = 0.f; break; }
         if (a != 1.f) a = fractf(a);
-        h.pal(a, rgb);
+        if (h.palLut) { const float* e = h.palLut + 3 * (int)(a * 255.f + 0.5f); rgb[0] = e[0]; rgb[1] = e[1]; rgb[2] = e[2]; }
+        else if (h.pal) h.pal(a, rgb);
+        else { rgb[0] = rgb[1] = rgb[2] = 0.f; break; }
         rgb[0] *= b; rgb[1] *= b; rgb[2] *= b;
         break;
       case OUT_COL: {

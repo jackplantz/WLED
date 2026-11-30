@@ -67,14 +67,15 @@ static float stubNoise(float x, float y, float z) { return x + 10.f * y + 100.f 
 static float stubRand() { return 0.75f; }
 static void stubPal(float idx, float rgb[3]) { rgb[0] = idx; rgb[1] = 1.f - idx; rgb[2] = 0.5f; }
 static void stubSlot(int k, float rgb[3]) { rgb[0] = 0.25f * (float)k; rgb[1] = 1.f; rgb[2] = 0.5f; }
-static const Host H = {stubNoise, stubRand, stubPal, stubSlot};
-static const Host HNULL = {nullptr, nullptr, nullptr, nullptr};
+static const Host H = {stubNoise, stubRand, stubPal, stubSlot, nullptr};
+static const Host HNULL = {nullptr, nullptr, nullptr, nullptr, nullptr};
 
 static FrameIn zeroFrame() { FrameIn f; memset(&f, 0, sizeof(f)); return f; }
 static PixIn testPix() {
   PixIn p; memset(&p, 0, sizeof(p));
   p.x = 0.1f; p.y = 0.2f; p.z = 0.3f; p.u = 0.25f;
   p.edge = 7; p.ca = 1; p.cb = 5; p.wire = 3; p.axis = 2; p.group = 33; p.dataIdx = 77; p.idx = 500;
+  p.pr = 0.4f; p.pg = 0.5f; p.pb = 0.6f;
   return p;
 }
 
@@ -193,6 +194,18 @@ static void testInputs() {
     snprintf(n, sizeof n, "IN %d in frame", 40 + i);
     eq(n, evalSec(B().in((uint8_t)(40 + i)), false, f, testPix(), H), 0);
   }
+  // vm level 2 inputs: bar clock, previous colour, modulators
+  f.bar = 0.5f; f.bars = 3.5f; f.step = 9; f.beatInBar = 2;
+  for (int i = 0; i < 8; i++) f.mod[i] = 0.01f * (i + 1);
+  eq("IN 32", evalSec(B().in(32), false, f, testPix(), H), 0.5f);
+  eq("IN 33", evalSec(B().in(33), true, f, testPix(), H), 3.5f);
+  eq("IN 34", evalSec(B().in(34), false, f, testPix(), H), 9);
+  eq("IN 35", evalSec(B().in(35), true, f, testPix(), H), 2);
+  eq("IN 52 pixel", evalSec(B().in(52), true, f, testPix(), H), 0.4f);
+  eq("IN 54 pixel", evalSec(B().in(54), true, f, testPix(), H), 0.6f);
+  eq("IN 53 in frame", evalSec(B().in(53), false, f, testPix(), H), 0);
+  eq("IN 56", evalSec(B().in(56), false, f, testPix(), H), 0.01f);
+  eq("IN 63", evalSec(B().in(63), true, f, testPix(), H), 0.08f);
   // touch
   f.touch[3] = {1, 2, 9, 0.5f, 0.75f, 0.1f, 0.2f, 0.3f, 4};
   static const float tw[9] = {1, 2, 9, 0.5f, 0.75f, 0.1f, 0.2f, 0.3f, 4};
@@ -332,9 +345,9 @@ static void testLoadErrors() {
   eqi("LDL 16", loadErr(makeImg(B().op(LDL).u8(16).v, {})), E_OPERAND);
   eqi("STL 16", loadErr(makeImg(B().push(0).op(STL).u8(16).v, {})), E_OPERAND);
   eqi("LDL 15 ok", loadErr(makeImg(B().op(LDL).u8(15).op(DROP).v, {})), E_OK);
-  eqi("IN 32", loadErr(makeImg(B().in(32).v, {})), E_INPUT);
+  eqi("IN 36", loadErr(makeImg(B().in(36).v, {})), E_INPUT);
   eqi("IN 39", loadErr(makeImg(B().in(39).v, {})), E_INPUT);
-  eqi("IN 52", loadErr(makeImg(B().in(52).v, {})), E_INPUT);
+  eqi("IN 55", loadErr(makeImg(B().in(55).v, {})), E_INPUT);
   eqi("IN 31 ok", loadErr(makeImg(B().in(31).op(DROP).v, {})), E_OK);
   eqi("IN 51 ok", loadErr(makeImg(B().in(51).op(DROP).v, {})), E_OK);
   eqi("TCH 9", loadErr(makeImg(B().push(0).op(TCH).u8(9).v, {})), E_OPERAND);
@@ -563,7 +576,7 @@ static int runBench() {
     p.x = (float)i / N * 2 - 1; p.y = fractf(i * 0.37f) * 2 - 1; p.z = fractf(i * 0.13f) * 2 - 1;
     p.u = fractf(i * 0.07f); p.idx = (uint16_t)i;
   }
-  Host h = {benchNoise, stubRand, stubPal, stubSlot};
+  Host h = {benchNoise, stubRand, stubPal, stubSlot, nullptr};
   State s; reset(s);
   FrameIn f = zeroFrame(); f.k[0] = 0.5f; f.beat = 0.25f;
   float sink = 0, o[3];

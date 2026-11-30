@@ -12,12 +12,160 @@
 #include "cube_core.h"
 #define CVM_SINF(x)         sin_approx(x)
 #define CVM_COSF(x)         cos_approx(x)
+#define CVM_HOT             IRAM_ATTR __attribute__((optimize("O2"), noinline))  // interpreter runs from IRAM, built for speed
 #include "cube_vm.h"
 
 static cube::Config cubeCfg;
 static cube::Geo*   cubeGeo = nullptr;     // allocated once in setup()
 static cube::TouchState cubeTouch;
 static uint16_t     cubeBpm = 0;           // tapped BPM from the UI, 0 = use the speed slider
+
+// ---------- beat clock ----------
+// One clock for scripts and modulators, locked to the tapped BPM and the downbeat. Beat 0 = downbeat at beatAnchor.
+static float    beatBpm = 120.f;           // clock BPM (the tapped BPM, 120 until the first tap)
+static float    beatRate = 1.f;            // 0.5 halftime, 1 normal, 2 double time
+static uint32_t beatAnchor = 0;            // strip.now of a downbeat
+static float beatsAt(uint32_t now) { return float(int32_t(now - beatAnchor)) * (beatBpm * beatRate / 60000.f); }
+// Changes BPM or rate without a jump in the beat position.
+static void beatRetime(float bpm, float rate) {
+  uint32_t now = strip.now;
+  float b = beatsAt(now);
+  beatBpm = bpm; beatRate = rate;
+  beatAnchor = now - uint32_t(int32_t(b * 60000.f / (bpm * rate)));
+}
+
+// ---------- modulators ----------
+// Each plays a waveform (up to 64 points sent by the control page) against the beat clock and drives one target.
+// out = lo + value * (hi - lo); "rel" adds out to the user's knob value, otherwise out replaces it.
+static constexpr uint8_t NUM_MODS = 8, MOD_PTS = 64;
+enum : uint8_t { MT_NONE = 0, MT_SX, MT_IX, MT_C1, MT_C2, MT_C3, MT_BRI, MT_COUNT };
+struct Mod {
+  bool on = false, smooth = true, rel = false;
+  uint8_t n = 0, tgt = MT_NONE;
+  uint8_t w[MOD_PTS] = {0};
+  float len = 4.f, ph = 0.f;               // waveform length in beats, phase offset 0..1
+  int16_t lo = 0, hi = 255;
+  float val = 0.f;                         // current value 0..1, readable by scripts
+};
+static Mod cubeMods[NUM_MODS];
+static uint8_t modBase[MT_COUNT], modWritten[MT_COUNT];
+static bool modActive[MT_COUNT];
+static bool modsDirty = false;             // config needs saving
+
+static float modValue(const Mod& m, float beats) {
+  float pos = beats / m.len + m.ph;
+  pos -= floorf(pos);
+  float x = pos * m.n;
+  int i = int(x);
+  if (i >= m.n) i = m.n - 1;
+  if (!m.smooth) return m.w[i] * (1.f / 255.f);
+  int j = (i + 1) % m.n;
+  float fr = x - i;
+  return (m.w[i] + (m.w[j] - m.w[i]) * fr) * (1.f / 255.f);
+}
+static uint8_t segParam(const Segment& sg, uint8_t t) {
+  switch (t) { case MT_SX: return sg.speed; case MT_IX: return sg.intensity; case MT_C1: return sg.custom1; case MT_C2: return sg.custom2; default: return sg.custom3; }
+}
+static void setSegParam(Segment& sg, uint8_t t, uint8_t v) {
+  switch (t) { case MT_SX: sg.speed = v; break; case MT_IX: sg.intensity = v; break; case MT_C1: sg.custom1 = v; break; case MT_C2: sg.custom2 = v; break; default: sg.custom3 = v > 31 ? 31 : v; }
+}
+// Runs every loop: updates modulator values and writes them into the main segment's knobs and the strip brightness.
+static void runMods() {
+  float beats = beatsAt(strip.now);
+  bool any[MT_COUNT] = {false}, hasAbs[MT_COUNT] = {false};
+  float rel[MT_COUNT] = {0.f}, absV[MT_COUNT] = {0.f};
+  for (auto& m : cubeMods) {
+    if (!m.on || !m.n) { m.val = 0.f; continue; }
+    m.val = modValue(m, beats);
+    if (m.tgt == MT_NONE || m.tgt >= MT_COUNT) continue;
+    float out = m.lo + m.val * (m.hi - m.lo);
+    any[m.tgt] = true;
+    if (m.rel) rel[m.tgt] += out; else { absV[m.tgt] = out; hasAbs[m.tgt] = true; }
+  }
+  Segment& sg = strip.getMainSegment();
+  for (uint8_t t = MT_SX; t <= MT_C3; t++) {
+    uint8_t cur = segParam(sg, t);
+    if (!any[t]) {
+      if (modActive[t]) { if (cur == modWritten[t]) setSegParam(sg, t, modBase[t]); modActive[t] = false; }
+      continue;
+    }
+    if (!modActive[t] || cur != modWritten[t]) modBase[t] = cur;  // the user moved the knob: that's the new base
+    float scale = t == MT_C3 ? 31.f / 255.f : 1.f;
+    float v = (hasAbs[t] ? absV[t] : modBase[t] / scale) + rel[t];
+    v *= scale;
+    float hiV = t == MT_C3 ? 31.f : 255.f;
+    uint8_t out = uint8_t(v < 0.f ? 0.f : (v > hiV ? hiV : v) + 0.5f);
+    setSegParam(sg, t, out);
+    modWritten[t] = segParam(sg, t); modActive[t] = true;
+  }
+  if (any[MT_BRI] && bri) {
+    float f = (hasAbs[MT_BRI] ? absV[MT_BRI] : 255.f) + rel[MT_BRI];
+    f = f < 1.f ? 1.f : (f > 255.f ? 255.f : f);
+    uint8_t b = scale8(bri, uint8_t(f));
+    strip.setBrightness(b ? b : 1, true);                     // never 0: WLED unfreezes segments at 0
+    modActive[MT_BRI] = true;
+  } else if (modActive[MT_BRI]) { strip.setBrightness(bri, true); modActive[MT_BRI] = false; }
+}
+
+static bool jBool(JsonVariant v, bool d) { if (v.isNull()) return d; if (v.is<bool>()) return v.as<bool>(); return v.as<int>() != 0; }
+static uint8_t hexNib(char c) { return c >= 'a' ? c - 'a' + 10 : (c >= 'A' ? c - 'A' + 10 : c - '0'); }
+// Applies one modulator from JSON: {"i":0,"on":1,"w":[0,255,...] or "00FF..","s":1,"len":4,"ph":0,"t":1,"lo":-60,"hi":60,"rel":1}
+static void applyMod(JsonObject j, int idx) {
+  int i = j["i"] | idx;
+  if (i < 0 || i >= NUM_MODS) return;
+  Mod& m = cubeMods[i];
+  JsonVariant w = j["w"];
+  if (w.is<JsonArray>()) {
+    JsonArray a = w.as<JsonArray>(); uint8_t n = 0;
+    for (JsonVariant e : a) { if (n >= MOD_PTS) break; int v = e | 0; m.w[n++] = v < 0 ? 0 : (v > 255 ? 255 : v); }
+    m.n = n;
+  } else if (w.is<const char*>()) {
+    const char* h = w.as<const char*>(); size_t L = h ? strlen(h) / 2 : 0; uint8_t n = 0;
+    for (size_t k = 0; k < L && n < MOD_PTS; k++) m.w[n++] = (hexNib(h[2 * k]) << 4) | hexNib(h[2 * k + 1]);
+    m.n = n;
+  }
+  m.on = jBool(j["on"], m.on);
+  m.smooth = jBool(j["s"], m.smooth);
+  m.rel = jBool(j["rel"], m.rel);
+  if (!j["len"].isNull()) { float L = j["len"]; if (L >= 0.0625f && L <= 256.f) m.len = L; }
+  if (!j["ph"].isNull()) { float ph = j["ph"]; m.ph = ph - floorf(ph); }
+  if (!j["t"].isNull()) { int t = j["t"]; m.tgt = (t >= 0 && t < MT_COUNT) ? t : MT_NONE; }
+  if (!j["lo"].isNull()) { int v = j["lo"]; m.lo = constrain(v, -255, 255); }
+  if (!j["hi"].isNull()) { int v = j["hi"]; m.hi = constrain(v, -255, 255); }
+  if (!m.n) m.on = false;
+}
+// Modulators persist in /cubemods.txt, one line each: on smooth rel len ph tgt lo hi hexwave ("-" = empty)
+static bool modsSaveReq = false;
+static void saveMods() {
+  File f = WLED_FS.open("/cubemods.txt", "w");
+  if (!f) return;
+  char hex[MOD_PTS * 2 + 2];
+  for (const auto& m : cubeMods) {
+    for (uint8_t k = 0; k < m.n; k++) sprintf(hex + 2 * k, "%02X", m.w[k]);
+    if (!m.n) strcpy(hex, "-"); else hex[2 * m.n] = 0;
+    f.printf("%d %d %d %.4f %.4f %d %d %d %s\n", m.on, m.smooth, m.rel, m.len, m.ph, m.tgt, m.lo, m.hi, hex);
+  }
+  f.close();
+}
+static void loadMods() {
+  File f = WLED_FS.open("/cubemods.txt", "r");
+  if (!f) return;
+  char line[MOD_PTS * 2 + 64];
+  for (auto& m : cubeMods) {
+    size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
+    if (!n) break;
+    line[n] = 0;
+    int on, sm, rel, tgt, lo, hi; float len, ph; char hex[MOD_PTS * 2 + 2];
+    if (sscanf(line, "%d %d %d %f %f %d %d %d %128s", &on, &sm, &rel, &len, &ph, &tgt, &lo, &hi, hex) != 9) continue;
+    m.n = 0;
+    if (hex[0] != '-') for (size_t k = 0; k + 1 < strlen(hex) && m.n < MOD_PTS; k += 2) m.w[m.n++] = (hexNib(hex[k]) << 4) | hexNib(hex[k + 1]);
+    m.on = on && m.n; m.smooth = sm; m.rel = rel;
+    m.len = (len >= 0.0625f && len <= 256.f) ? len : 4.f; m.ph = ph - floorf(ph);
+    m.tgt = (tgt >= 0 && tgt < MT_COUNT) ? tgt : MT_NONE;
+    m.lo = constrain(lo, -255, 255); m.hi = constrain(hi, -255, 255);
+  }
+  f.close();
+}
 static bool         cubeDirty = true;      // rebuild the position table on the next loop
 
 // Effect context for WLED: exposes the current segment through the interface cube_core.h expects.
@@ -108,6 +256,7 @@ struct ScriptSlot {
   bool     found = false;         // file exists
   uint32_t t0 = 0, lastNow = 0, frames = 0;
   uint32_t usAvg = 0;             // smoothed render time per frame, microseconds
+  bool usesPrev = false;          // reads last frame's colours (trails)
 };
 static ScriptSlot cubeScripts[NUM_SCRIPTS + 1];
 static bool       cubeReload = false;
@@ -133,6 +282,16 @@ static void loadScript(uint8_t k) {
   size_t got = f.read(buf, len); f.close();
   cvm::load(*s.prog, buf, got);
   d_free(buf);
+  s.usesPrev = false;                                            // scan the pixel section for IN 52..54
+  if (s.prog->ok) {
+    const uint8_t* c = s.prog->code + s.prog->pOff;
+    for (uint16_t pc = 0; pc < s.prog->pLen;) {
+      uint8_t op = c[pc]; int sz = cvm::opOperandSize(op);
+      if (sz < 0) break;
+      if (op == cvm::IN && c[pc + 1] >= 52 && c[pc + 1] <= 54) s.usesPrev = true;
+      pc += 1 + sz;
+    }
+  }
   cvm::reset(s.st); s.t0 = strip.now; s.lastNow = strip.now; s.frames = 0; s.usAvg = 0;
 }
 
@@ -153,7 +312,12 @@ static void hostSlot(int k, float rgb[3]) {
   if (k == 2 && !(c & 0xFFFFFF)) c = 0xFFFFFF;        // accent: black = white, as in the built-in effects
   rgb[0] = R(c) * (1.f / 255.f); rgb[1] = G(c) * (1.f / 255.f); rgb[2] = B(c) * (1.f / 255.f);
 }
-static const cvm::Host cubeHost = { hostNoise, hostRand, hostPal, hostSlot };
+static float cubePalLut[256 * 3];                     // palette as floats, rebuilt once per frame
+static cvm::Host cubeHost = { hostNoise, hostRand, hostPal, hostSlot, nullptr };
+static void buildPalLut() {
+  for (int i = 0; i < 256; i++) hostPal(i * (1.f / 255.f), cubePalLut + 3 * i);
+  cubeHost.palLut = cubePalLut;
+}
 
 static inline uint32_t packRgb(const float o[3]) {
   return cube::rgb(uint8_t(o[0] * 255.f + 0.5f), uint8_t(o[1] * 255.f + 0.5f), uint8_t(o[2] * 255.f + 0.5f));
@@ -163,8 +327,15 @@ static inline uint32_t packRgb(const float o[3]) {
 static void fillFrame(cvm::FrameIn& f, ScriptSlot& s, const Segment& sg, uint16_t count) {
   uint32_t now = strip.now;
   f.t = (now - s.t0) * 0.001f; f.dt = (now - s.lastNow) * 0.001f; s.lastNow = now;
-  f.bpm = cubeBpm ? cubeBpm : 60.f + sg.speed * (120.f / 255.f);
-  f.beats = f.t * f.bpm * (1.f / 60.f); f.beat = f.beats - floorf(f.beats);
+  if (cubeBpm) {                                                 // tapped: follow the cube's beat clock
+    f.bpm = beatBpm * beatRate; f.beats = beatsAt(now);
+  } else {                                                       // no tap: the effect's own clock from its speed knob
+    f.bpm = 60.f + sg.speed * (120.f / 255.f); f.beats = f.t * f.bpm * (1.f / 60.f);
+  }
+  f.beat = f.beats - floorf(f.beats);
+  f.bars = f.beats * 0.25f; f.bar = f.bars - floorf(f.bars);
+  f.step = floorf(f.bar * 16.f); f.beatInBar = floorf(f.bar * 4.f);
+  for (int i = 0; i < NUM_MODS; i++) f.mod[i] = cubeMods[i].on ? cubeMods[i].val : 0.f;
   f.k[0] = sg.speed * (1.f / 255.f); f.k[1] = sg.intensity * (1.f / 255.f);
   f.k[2] = sg.custom1 * (1.f / 255.f); f.k[3] = sg.custom2 * (1.f / 255.f); f.k[4] = sg.custom3 * (1.f / 31.f);
   f.opt[0] = sg.check1; f.opt[1] = sg.check2; f.opt[2] = sg.check3;
@@ -202,6 +373,7 @@ static void runScriptSlot(uint8_t k) {
   if (!s.prog || !s.prog->ok) { SEGMENT.fill(cube::rgb(24, 0, 0)); return; }
   uint32_t t0us = micros();
   hostSeg = &SEGMENT;
+  buildPalLut();
   static cvm::FrameIn f;                                         // ~600 bytes; keep it off the stack
   fillFrame(f, s, SEGMENT, cubeGeo->count);
   cvm::runFrame(*s.prog, s.st, f, cubeHost);
@@ -212,6 +384,8 @@ static void runScriptSlot(uint8_t k) {
     const cube::Led* L = gi < cubeGeo->count ? &cubeGeo->led[gi] : nullptr;
     if (!L || L->edge >= cube::NUM_EDGES) { SEGMENT.setPixelColor(int(i), 0); continue; }
     fillPixel(px, *L, uint16_t(gi));
+    if (s.usesPrev) { uint32_t pc = SEGMENT.getPixelColor(int(i)); px.pr = R(pc) * (1.f / 255.f); px.pg = G(pc) * (1.f / 255.f); px.pb = B(pc) * (1.f / 255.f); }
+    else px.pr = px.pg = px.pb = 0.f;
     cvm::runPixel(*s.prog, s.st, f, px, cubeHost, out);
     SEGMENT.setPixelColor(int(i), packRgb(out));
   }
@@ -313,6 +487,7 @@ class CubeFxUsermod : public Usermod {
     strip.addEffect(255, &mode_cube_script7, _data_CUBE_SCRIPT7);
     strip.addEffect(255, &mode_cube_script8, _data_CUBE_SCRIPT8);
     cubeDirty = true;
+    loadMods();
   }
 
   void loop() override {
@@ -328,6 +503,8 @@ class CubeFxUsermod : public Usermod {
       loadScript(TOUCH_SLOT);
     }
     if (!cubeScripts[TOUCH_SLOT].tried) loadScript(TOUCH_SLOT);
+    if (modsSaveReq) { modsSaveReq = false; saveMods(); }       // file writes happen here, not in the JSON handler
+    runMods();
     for (auto& t : cubeTouch.t)                                    // retire finished touches
       if (t.kind && t.dur && strip.now - t.t0 > t.dur) t.kind = 0;
   }
@@ -342,6 +519,7 @@ class CubeFxUsermod : public Usermod {
     if (ts.prog && ts.prog->ok) {                                  // touch-layer script replaces the built-in glow
       static cvm::FrameIn f;
       hostSeg = nullptr;
+      buildPalLut();
       fillFrame(f, ts, strip.getMainSegment(), cubeGeo->count);
       cvm::runFrame(*ts.prog, ts.st, f, cubeHost);
       cvm::PixIn px; float out[3];
@@ -349,6 +527,7 @@ class CubeFxUsermod : public Usermod {
         const cube::Led& L = cubeGeo->led[i];
         if (L.edge >= cube::NUM_EDGES) continue;
         fillPixel(px, L, i);
+        uint32_t pc = strip.getPixelColor(i); px.pr = R(pc) * (1.f / 255.f); px.pg = G(pc) * (1.f / 255.f); px.pb = B(pc) * (1.f / 255.f);
         cvm::runPixel(*ts.prog, ts.st, f, px, cubeHost, out);
         uint32_t c = packRgb(out);
         if (c) strip.setPixelColor(i, color_add(strip.getPixelColor(i), c));
@@ -368,7 +547,18 @@ class CubeFxUsermod : public Usermod {
   void readFromJsonState(JsonObject& root) override {
     JsonObject o = root[F("cube")];
     if (o.isNull()) return;
-    if (!o[F("bpm")].isNull()) { int b = o[F("bpm")] | 0; cubeBpm = (b >= 30 && b <= 300) ? b : 0; }
+    if (!o[F("bpm")].isNull()) {
+      float b = o[F("bpm")] | 0.f;
+      if (b >= 30.f && b <= 300.f) { cubeBpm = uint16_t(b + 0.5f); beatRetime(b, beatRate); } else cubeBpm = 0;
+    }
+    if (!o[F("rate")].isNull()) { float r = o[F("rate")] | 1.f; if (r >= 0.25f && r <= 4.f) beatRetime(beatBpm, r); }
+    if (o[F("down")] | false) beatAnchor = strip.now;          // beat 1 is now
+    if (!o[F("nudge")].isNull()) beatAnchor += int32_t(o[F("nudge")] | 0);  // ms, positive = beats later
+    if (o[F("modoff")] | false) for (auto& m : cubeMods) m.on = false;
+    JsonVariant mv = o[F("mod")];
+    if (mv.is<JsonObject>()) { applyMod(mv.as<JsonObject>(), -1); modsDirty = true; }
+    else if (mv.is<JsonArray>()) { for (JsonObject j : mv.as<JsonArray>()) applyMod(j, -1); modsDirty = true; }
+    if (o[F("reset")] | false) for (size_t i = 0; i < strip.getSegmentsNum(); i++) strip.getSegment(i).freeze = false;
     if (o[F("clear")] | false) for (auto& t : cubeTouch.t) t.kind = 0;
     if (o[F("reload")] | false) cubeReload = true;
     auto touchOne = [&](JsonObject t) {
@@ -380,7 +570,11 @@ class CubeFxUsermod : public Usermod {
     JsonVariant tv = o[F("touch")];
     if (tv.is<JsonObject>()) touchOne(tv.as<JsonObject>());
     else if (tv.is<JsonArray>()) for (JsonObject t : tv.as<JsonArray>()) touchOne(t);
-    if (applyLayout(o[F("layout")]) && (o[F("save")] | false)) configNeedsWrite = true;
+    bool layoutChanged = applyLayout(o[F("layout")]);
+    if (o[F("save")] | false) {
+      if (layoutChanged) configNeedsWrite = true;
+      if (modsDirty) { modsSaveReq = true; modsDirty = false; }
+    }
   }
 
   // Exposes the layout so the control page can draw a matching 3D model.
@@ -397,7 +591,9 @@ class CubeFxUsermod : public Usermod {
     flagString(buf);  o[F("reversed")] = buf;
     o[F("bpm")] = cubeBpm;
     o[F("ok")]  = cubeGeo && cubeGeo->orientationOk;
-    o[F("vm")]  = cvm::VM_VERSION;
+    o[F("vm")]  = 2;                                              // script inputs level: 2 = beat clock, trails, modulators
+    o[F("beat")] = beatsAt(strip.now);
+    o[F("rate")] = beatRate;
   }
 
   // Script slot status for the control page: name, ok, error, render time.
@@ -415,6 +611,8 @@ class CubeFxUsermod : public Usermod {
       j[F("pc")] = s.prog ? s.prog->errPc : 0;
       j[F("us")] = s.usAvg;
     }
+    JsonArray ma = o.createNestedArray(F("mods"));
+    for (const auto& m : cubeMods) { JsonObject j = ma.createNestedObject(); j[F("on")] = m.on; j[F("t")] = m.tgt; j[F("v")] = m.val; }
   }
 
   void addToConfig(JsonObject& root) override {

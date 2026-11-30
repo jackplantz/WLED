@@ -1,6 +1,41 @@
 ; Midpoint Tide (Emma): bands travel along every edge between its middle and its corners.
 ; Knob 1 speed, 2 band width, 3 trail, 4 bands per edge. Option 1 = inward instead of outward.
+; v2: per-frame values computed once in the frame section, no pow or divide per LED (about 2x faster).
 name Midpoint Tide
+frame:
+  in k1         ; g0 = travel = t * (0.2 + 2*k1), negated when inward
+  2
+  mul
+  0.2
+  add
+  in t
+  mul
+  stg 0
+  in o1
+  jz go
+  ldg 0
+  neg
+  stg 0
+go:
+  in k4         ; g1 = bands per edge = 1 + floor(4*k4)
+  4
+  mul
+  floor
+  1
+  add
+  stg 1
+  1             ; g2 = 1 / band width
+  in k2
+  0.5
+  mul
+  0.08
+  add
+  div
+  stg 2
+  1             ; g3 = trail blend = 1 - k3
+  in k3
+  sub
+  stg 3
 pixel:
   in u          ; d = distance from the edge's middle, 0 middle .. 1 corner
   0.5
@@ -9,55 +44,27 @@ pixel:
   2
   mul
   stl 0
-  in k1         ; travel = t * (0.2 + 2*k1)
-  2
+  1             ; v = sat(1 - fract(d*bands - travel) / width)
+  ldl 0
+  ldg 1
   mul
-  0.2
-  add
-  in t
-  mul
-  stl 1
-  in o1
-  jz go
-  ldl 1
-  neg
-  stl 1
-go:
-  ldl 0         ; phase = fract(d * bands - travel)
-  in k4
-  4
-  mul
-  floor
-  1
-  add
-  mul
-  ldl 1
+  ldg 0
   sub
   fract
-  stl 2
-  1             ; v = sat(1 - phase / width)
-  ldl 2
-  in k2
-  0.5
+  ldg 2
   mul
-  0.08
-  add
-  div
   sub
   sat
-  1             ; sharpen by (1 + 4*(1-k3))
-  in k3
-  sub
-  4
+  dup           ; v = mix(v, v*v, 1-k3): sharper front when the trail is short
+  dup
   mul
-  1
-  add
-  pow
-  stl 3
+  ldg 3
+  mix
+  stl 1
   ldl 0         ; palette by distance from the middle
   0.6
   mul
   0.2
   add
-  ldl 3
+  ldl 1
   out_pal

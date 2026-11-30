@@ -1,0 +1,34 @@
+; Trails test: a bright dot runs along every edge once per beat and leaves a fading tail (uses last frame's colour).
+; Knob 1 = tail length.
+name Comet Trails
+frame:
+  0.75             ; g0 = fade per frame = 0.75 + 0.23 * k1
+  in k1
+  0.23
+  mul
+  add
+  stg 0
+pixel:
+  in u             ; head = 1 when this LED is at the dot position (beat phase along the edge)
+  in beat
+  sub
+  abs
+  0.04
+  lt
+  jz tail
+  1
+  1
+  1
+  out_rgb
+  end
+tail:
+  in r
+  ldg 0
+  mul
+  in g
+  ldg 0
+  mul
+  in b
+  ldg 0
+  mul
+  out_rgb
