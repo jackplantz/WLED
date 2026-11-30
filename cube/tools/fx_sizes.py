@@ -33,8 +33,9 @@ def touch_map():
     out = {}
     p = os.path.join(UM, "cube_touchfx.h")
     if os.path.exists(p):
-        for fn in re.findall(r"static\s+\w[\w\s<>:]*?\b(touch[A-Z]\w*)\s*\(", open(p).read()):
-            out.setdefault(fn.replace("touch", "", 1), [fn])
+        for nm in re.findall(r"struct\s+(Tfx[A-Z]\w*)", open(p).read()):    # one struct per touch effect (TfxGlow ...)
+            if nm not in ("TfxIndex", "TfxState", "TfxT"):
+                out[nm[3:]] = [nm]
     return out
 
 

@@ -60,6 +60,9 @@ def main():
         if "/*PALETTE_LIBRARY*/[]" in page:
             lib = json.load(open(os.path.join(HERE, "palettes", "library.json")))
             page = page.replace("/*PALETTE_LIBRARY*/[]", json.dumps(lib, separators=(",", ":")))
+        if "/*FX_SIZES*/{}" in page:                       # per-effect firmware sizes from the CI size report
+            fs = os.path.join(HERE, "fx_sizes.json")
+            page = page.replace("/*FX_SIZES*/{}", json.dumps(json.load(open(fs))["effects"]) if os.path.exists(fs) else "{}")
         if "/*TOUCH_SCRIPTS*/{}" in page:
             page = page.replace("/*TOUCH_SCRIPTS*/{}", json.dumps(touchs))
             print(f"touch scripts: {', '.join(touchs)}")

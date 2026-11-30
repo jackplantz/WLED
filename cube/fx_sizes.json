@@ -1,0 +1,32 @@
+{
+ "build": "cube-v3 CI run 46480911211 (cube_esp32_16M_eth)",
+ "bin": 1223008,
+ "cube_total": 64628,
+ "effects": {
+  "Wire ID": 153,
+  "Wire ID Pulse": 348,
+  "Edge Walker": 251,
+  "Axis Sweep": 301,
+  "Plane Sweep": 1205,
+  "Root Lightning": 1073,
+  "Corner Pulse": 961,
+  "Interference": 889,
+  "Noise Field": 506,
+  "BPM Strobe": 557,
+  "Waveguide": 1141,
+  "Synchrony": 1034,
+  "Edge Modes": 1186,
+  "Face Walk": 946,
+  "Root EQ": 2064,
+  "Neurons": 1557,
+  "Face Strobe": 1046,
+  "Subtractive": 763,
+  "Sync Roll": 1039,
+  "Pendulum Wave": 802,
+  "Walsh": 1285,
+  "Midpoint Tide": 469,
+  "Flame Posts": 891,
+  "Corner Burst": 681,
+  "Rubik": 1179
+ }
+}

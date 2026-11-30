@@ -145,7 +145,26 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 .ctile .tn{font-size:11px;line-height:13px}
 /* AI: cue squares (Jack, Nov 30): icon top left, remove top right, palette dot and gradient along the bottom */
 .ctile.ci{padding:7px 8px 8px}
-.tile.cu{position:relative}.tile .cux{position:absolute;right:6px;bottom:4px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--jura);font-size:16px;opacity:0;transition:opacity .2s;cursor:pointer}
+.tile.cu{position:relative}
+#viewBar{display:flex;justify-content:space-between;align-items:center;padding:8px 0 2px}
+#viewBar .vb{display:flex;gap:4px}#viewBar button{width:28px;height:24px;border:1px solid transparent;border-radius:6px;color:var(--dim);display:flex;align-items:center;justify-content:center}
+#viewBar button:hover{color:#fff}#viewBar button[aria-pressed=true]{color:#fff;border-color:var(--line)}
+.tile .sz{display:none}
+#folders.listv .grid{grid-template-columns:minmax(0,1fr);gap:4px}
+#folders.listv .tile{aspect-ratio:auto;flex-direction:row;align-items:center;gap:10px;padding:8px 10px;border-radius:9px}
+#folders.listv .tile canvas{display:none}
+#folders.listv .tile.odd{grid-column:auto}
+#folders.listv .tile .tt{flex:1;min-width:0;border:0;padding:0;margin:0;display:flex;flex-direction:row;justify-content:flex-start;gap:10px;align-items:center}
+#folders.listv .tile .tt .ti{order:-1;margin:0}
+#folders.listv .tile .tt .tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#folders.listv .tile .sz{display:flex;align-items:center;gap:8px;flex:none;width:34%}
+#folders.listv .tile .sz i{display:block;height:3px;border-radius:2px;background:var(--dim);flex:none}
+#folders.listv .tile .sz b{font-weight:300;font-family:var(--jura);font-size:11px;color:var(--dim);white-space:nowrap}
+#folders.listv .tile .cux{position:static;opacity:1}
+#dragGhost{position:fixed;left:0;top:0;width:60px;height:60px;border:1px solid #fff;border-radius:10px;background:#000;pointer-events:none;z-index:50;overflow:hidden;font-size:8px;padding:4px;opacity:.85}
+#dropMark{position:fixed;display:none;width:3px;border-radius:2px;background:var(--c);z-index:49;pointer-events:none}
+#strip.drop{border-top-color:var(--c)}
+body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}.tile .cux{position:absolute;right:6px;bottom:4px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:var(--dim);font-family:var(--jura);font-size:16px;opacity:0;transition:opacity .2s;cursor:pointer}
 .tile.cu:hover .cux,.tile .cux:focus-visible{opacity:1}.tile .cux:hover{color:var(--r)}
 .tile [contenteditable=true]{outline:1px solid var(--dim);text-transform:none}
 .ctile.ci .ci-top{display:flex;justify-content:space-between;align-items:center;height:16px;flex:none}
@@ -356,7 +375,6 @@ body.editing #actBtns{visibility:hidden}
   <span id="info" class="cap up"><span id="infoTxt">demo</span><button id="connBtn">connect</button><button id="liveBtn" aria-pressed="false" hidden>sim</button></span>
   <nav class="up" role="tablist" aria-label="Sections">
    <button class="tab cap" role="tab" data-tab="perform" aria-selected="true">perform</button>
-   <button class="tab cap" role="tab" data-tab="effects" aria-selected="false">effects</button>
    <button class="tab cap" role="tab" data-tab="mod" aria-selected="false">mod</button>
    <button class="tab cap" role="tab" data-tab="test" aria-selected="false">test</button>
    <button class="tab cap" role="tab" data-tab="layout" aria-selected="false">settings</button>
@@ -389,6 +407,7 @@ body.editing #actBtns{visibility:hidden}
    <div id="ebtns"><button class="btn pri cap" id="eGo">go</button><button class="btn cap" id="eCue">cue</button><button class="btn cap" id="eAdd" title="Save this item's effect and settings to CUSTOM">add</button><button class="btn cap" id="eNext">play next</button><button class="btn cap" id="eDup">duplicate</button><button class="btn cap" id="eDel">delete</button></div>
    <div id="ectl"><div id="eopts"></div><div id="eknobs"></div></div>
   </div>
+  <div id="dropMark" aria-hidden="true"></div>
   <div id="strip"><span class="slbl cap dim">cue</span>
    <button class="ctile live" id="liveTile" aria-pressed="true" aria-label="Live cube: effects and colors go straight to the cube"><span class="tt"><span class="tn">live</span><span class="ti cap" id="liveFx"></span></span><canvas aria-hidden="true"></canvas></button>
    <button class="ctile live pv" id="previewTile" aria-pressed="false" aria-label="Effects edit: set things up here without sending to the cube"><span class="tt"><span class="tn">effects edit</span><span class="ti cap" id="pvFx" style="font-size:9px;color:var(--dim);max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span></span><canvas aria-hidden="true"></canvas></button>
@@ -420,15 +439,8 @@ body.editing #actBtns{visibility:hidden}
   <div class="act"><span id="actName">—</span><span id="actIcon"></span></div>
   <div id="actBtns"><button class="btn pri cap" id="aLive" title="Send what you're editing to the cube">live</button><button class="btn cap" id="aAdd" title="Save this effect with its settings to CUSTOM">add</button><button class="btn cap" id="aCue" title="Add this effect to the end of the cue">cue</button></div>
 
-  <section class="pane noscroll on" id="pane-perform" aria-label="Effects"><div id="folders"></div></section>
+  <section class="pane noscroll on" id="pane-perform" aria-label="Effects"><div id="viewBar"><span class="cap dim">effects</span><span class="vb"><button data-view="grid" aria-label="Grid view" aria-pressed="true"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1H6V6H1ZM8 1H13V6H8ZM1 8H6V13H1ZM8 8H13V13H8Z" fill="none" stroke="currentColor" stroke-width="1"/></svg></button><button data-view="list" aria-label="List view with firmware sizes" aria-pressed="false"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2.5H13M1 7H13M1 11.5H13" fill="none" stroke="currentColor" stroke-width="1"/></svg></button></span></div><div id="folders"></div></section>
 
-  <section class="pane noscroll" id="pane-effects" aria-label="Effect settings">
-   <div class="sec"><h2 class="cap dim">all effects</h2><div class="list" id="fxRows"></div></div>
-   <div class="sec"><h2 class="cap dim">scripts</h2><div class="list" id="scRows"></div><p class="note" id="scRowsMsg">Connect to the cube to see its scripts.</p></div>
-   <div class="sec"><h2 class="cap dim">touch</h2>
-    <div class="list" id="touchRows"></div><div class="tknobs" id="touchK2"></div>
-    <p class="note">Taps on the 3D cube play the selected touch effect in the palette's accent color. Tap an edge, a corner, or the middle of a face.</p></div>
-  </section>
 
   <section class="pane noscroll" id="pane-mod" aria-label="Beat, audio and modulators"><div id="modHost"></div></section>
   <section class="pane noscroll" id="pane-test" aria-label="Wiring test">
@@ -682,7 +694,7 @@ function deliver(x,retried){
   toast('script not on the cube: '+x.script,3500);
   if(gone.length)sendNow({seg:segsWith({})});   // still un-stick a finished test
   return}
- if(canSend(x)){pending=null;if(typeof look().pal==='string'&&cpMap[look().pal]==null)toast('palette not on the cube yet · send it from the color panel',3500);sendNow(stateOf(x));syncTouch(x)}
+ if(canSend(x)){pending=null;if(typeof look().pal==='string'&&cpMap[look().pal]==null)toast('palette not on the cube yet · send it from the color panel',3500);sendNow(stateOf(x));sendNow({cube:{rate:rateOf(x)}});syncTouch(x)}
  else toast('preview only · the cube needs the cube fx firmware for this',3500)}
 // AI: end
 function nextInst(){const c=show.cue;if(!c.length)return null;let i=c.indexOf(playId);if(i<0)i=Math.min(cueCur,c.length-1);return inst(c[(i+1)%c.length])}
@@ -720,7 +732,7 @@ async function connect(){
  base='http://'+host;store.set('ip',host);toast('connecting…');
  try{
   const j=await api('/json');info=j.info;hasCube=!!(j.state&&j.state.cube);
-  if(hasCube){const c=j.state.cube;cubeVm=+c.vm||0;L={lpw:c.ledsPerWire,lpe:c.ledsPerEdge,gap:c.cornerGap,order:c.order,rev:c.reversed,up:c.up,front:c.front};store.set('layout',L);fillLayout();rebuild()}
+  if(hasCube){const c=j.state.cube;cubeVm=+c.vm||0;cubeTfxOn=typeof c.tfx==='number';L={lpw:c.ledsPerWire,lpe:c.ledsPerEdge,gap:c.cornerGap,order:c.order,rev:c.reversed,up:c.up,front:c.front};store.set('layout',L);fillLayout();rebuild()}
   scriptIds={};(j.effects||[]).forEach((n,id)=>{const m=/^Cube Script (\d)$/.exec(n);if(m)scriptIds[+m[1]]=id});
   wledIds={};(j.effects||[]).forEach((n,id)=>{const m=/^Cube(?: Test)?: (.*)$/.exec(n);if(m){const k=CAT.findIndex(c=>c.n===m[1]);if(k>=0)wledIds[k]=id}});
   connected=true;liveN=Math.floor((info.leds.count-1)/1024)+1;$('conn').classList.remove('on');
@@ -874,6 +886,38 @@ $('cueTiles').onclick=e=>{const r=e.target.closest('[data-rm]');if(r){e.stopProp
  const t=e.target.closest('.ctile');if(t)openEdit(inst(t.dataset.id))};
 $('cueTiles').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-rm]')){e.preventDefault();e.stopPropagation();removeInst(inst(e.target.dataset.rm))}};
 $('goBtn').onclick=goNext;
+// AI: below section was generated by an AI
+// Drag (Jack, Nov 30): drag an effect tile from the sidebar into the cue, dropped where you let go; drag cue squares to reorder.
+// Mouse: starts after 6 px of movement. Touch: hold 300 ms, then drag (so the sidebar still scrolls).
+(function(){let D=null;
+ const srcOf=el=>{const cu=el.closest('[data-cu]');if(cu)return{kind:'cu',id:cu.dataset.cu};const sc=el.closest('#folders [data-script],#fxList [data-script]');if(sc)return{kind:'sc',id:sc.dataset.script};
+  const fx=el.closest('#folders [data-fx],#fxList [data-fx]');if(fx)return{kind:'fx',id:+fx.dataset.fx};const ct=el.closest('#cueTiles .ctile');if(ct&&!el.closest('[data-rm]'))return{kind:'cue',id:ct.dataset.id};return null};
+ const slotAt=x=>{const ts=[...$('cueTiles').querySelectorAll('.ctile')];let i=0;for(const t of ts){const b=t.getBoundingClientRect();if(x>b.left+b.width/2)i++}return i};
+ const overCue=(x,y)=>{const b=$('strip').getBoundingClientRect();return y>=b.top-10&&y<=b.bottom&&x>=b.left&&x<=b.right};
+ function begin(e){const g=document.createElement('div');g.id='dragGhost';const src=D.el.closest('.tile,.ctile,.li');g.innerHTML=src?src.innerHTML:'';
+  g.querySelectorAll('canvas').forEach(c=>c.remove());document.body.appendChild(g);D.g=g;D.on=true;document.body.classList.add('dragging');move(e)}
+ function move(e){if(!D)return;const x=e.clientX,y=e.clientY;
+  if(!D.on){if(D.touch)return;if(Math.hypot(x-D.x,y-D.y)<6)return;begin(e)}
+  e.preventDefault();D.g.style.transform=`translate(${x-30}px,${y-30}px)`;const over=overCue(x,y);$('strip').classList.toggle('drop',over);
+  const mk=$('dropMark');if(over){const i=slotAt(x),ts=$('cueTiles').querySelectorAll('.ctile');const r=(ts[i]||ts[ts.length-1]||$('cueTiles')).getBoundingClientRect();
+   mk.style.display='block';mk.style.left=(ts[i]?r.left-6:r.right+2)+'px';mk.style.top=r.top+'px';mk.style.height=r.height+'px'}else mk.style.display='none'}
+ function end(e){if(!D)return;clearTimeout(D.hold);const d=D;D=null;document.removeEventListener('pointermove',move);
+  if(!d.on)return;setTimeout(()=>delete document.body.dataset.justDragged,0);d.g.remove();document.body.classList.remove('dragging');$('strip').classList.remove('drop');$('dropMark').style.display='none';d.dragged=true;
+  if(!overCue(e.clientX,e.clientY))return;const at=slotAt(e.clientX),s=d.src;
+  if(s.kind==='cue'){const from=show.cue.indexOf(s.id);if(from<0)return;cueDel(s.id);cueIns(s.id,at>from?at-1:at);saveSoon();buildCue();return}
+  let x;if(s.kind==='cu'){const c=customs.find(z=>z.id===s.id);if(!c)return;x=clone(c);x.name=baseName(x)}else if(s.kind==='sc')x=newScriptInst(s.id);else x=newInst(s.id);
+  x=Object.assign(x,{id:uid(),col:look().col.slice(),pal:look().pal,ownCol:true},s.kind==='cu'?{col:x.col,pal:x.pal}:{});
+  const base=baseName(x);let n=1,name=base;while(show.instances.some(z=>z.name===name))name=base+' '+(++n);x.name=name;
+  show.instances.push(x);cueIns(x.id,at);saveSoon();buildCue();toast('added to the cue: '+x.name)}
+ document.addEventListener('pointerdown',e=>{if(e.button>0)return;const src=srcOf(e.target);if(!src)return;
+  D={src,el:e.target,x:e.clientX,y:e.clientY,on:false,touch:e.pointerType==='touch'};
+  if(D.touch)D.hold=setTimeout(()=>{if(D&&!D.on){D.touch=false;begin({clientX:D.x,clientY:D.y,preventDefault(){}})}},300);
+  document.addEventListener('pointermove',move,{passive:false});document.addEventListener('pointerup',end,{once:true});document.addEventListener('pointercancel',end,{once:true})},true);
+ // a drag must not also count as a click on the tile it started from
+ document.addEventListener('click',e=>{if(document.body.dataset.justDragged){e.stopPropagation();e.preventDefault();delete document.body.dataset.justDragged}},true);
+ document.addEventListener('pointerup',()=>{if(document.body.classList.contains('dragging'))document.body.dataset.justDragged='1'},true);
+})();
+// AI: end
 // AI: end
 
 // ---------- v2: zoom edit view ----------
@@ -1064,7 +1108,7 @@ function saveEdit(use){if(!pbOn)return;const name=$('pbName').value.trim()||'pal
 $('pbSave').onclick=()=>saveEdit(true);
 // picking another palette or an effect while editing saves the edit first (Jack, Nov 30)
 document.addEventListener('click',e=>{if(!pbOn)return;const t=e.target;
- if(t.closest('#folders [data-fx],#folders [data-script],#fxRows [data-fx],#scRows [data-script]'))saveEdit(true);
+ if(t.closest('#folders [data-fx],#folders [data-script]'))saveEdit(true);
  else if(t.closest('#pals [data-pal],#pals [data-lib]')&&!t.closest('[data-pdel]'))saveEdit(false)},true);
 // squares: tap to select, drag sideways to reorder, + adds a color
 (()=>{const box=$('pbStops');let d=null;
@@ -1350,12 +1394,22 @@ function buildFolders(){
  $('folders').innerHTML='<div id="cuFold"></div>'+FOLDERS.map((f,fi)=>{const isOpen=open[f.n]!=null?open[f.n]:f.open;
   return`<button class="fold cap" aria-expanded="${isOpen}" data-fold="${fi}"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>${f.n}</span><span class="n" style="color:${f.c}">${String(f.ids.length).padStart(2,'0')}</span></button>
   <div class="grid" id="fold${fi}"${isOpen?'':' hidden'}>${f.ids.map((id,k)=>{const c=CAT[id];
-   return`<button class="tile${f.ids.length%2&&k===f.ids.length-1?' odd':''}" data-fx="${id}" aria-pressed="${id===curFx}" aria-label="${esc(c.n)}"><span class="tt"><span class="tn" style="color:${c.c}">${esc(c.n)}</span><span class="ti" style="color:${c.c}">${icon(c.i)}</span></span><canvas aria-hidden="true"></canvas></button>`}).join('')}</div>`}).join('')+'<div id="scFold"></div><div id="touchFold"></div>';
+   return`<button class="tile${f.ids.length%2&&k===f.ids.length-1?' odd':''}" data-fx="${id}" aria-pressed="${id===curFx}" aria-label="${esc(c.n)}"><span class="tt"><span class="tn" style="color:${c.c}">${esc(c.n)}</span><span class="ti" style="color:${c.c}">${icon(c.i)}</span></span>${szHTML(c.n)}<canvas aria-hidden="true"></canvas></button>`}).join('')}</div>`}).join('')+'<div id="scFold"></div><div id="touchFold"></div>';
  tiles.length=0;
  if(tileIO)tileIO.disconnect();tileIO=new IntersectionObserver(es=>es.forEach(en=>{const t=tiles.find(t=>t.el===en.target);if(t)t.vis=en.isIntersecting}));
  $('folders').querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');const t={el,cv,ctx:cv.getContext('2d'),id:+el.dataset.fx,run:FX.createRunner(geo,cfg),buf:new Uint8Array(N*3),vis:false};tiles.push(t);tileIO.observe(el)});
  buildCustomFold();buildScriptFolder();buildTouchFold();
 }
+// AI: below section was generated by an AI
+// Effects list view (Jack, Nov 30): grid of live tiles or a list with each effect's firmware size and a bar relative to the largest.
+const FX_SIZES=/*FX_SIZES*/{};
+const SZ_MAX=Math.max(1,...Object.values(FX_SIZES));
+function szHTML(name){const b=FX_SIZES[name];if(!b)return'<span class="sz"></span>';
+ return`<span class="sz" title="${b} bytes of firmware"><i style="width:${Math.max(3,Math.round(b/SZ_MAX*100))}%"></i><b>${(b/1024).toFixed(1)} KB</b></span>`}
+let fxView=store.get('v2.fxView','grid');
+function setView(v){fxView=v;store.set('v2.fxView',v);$('folders').classList.toggle('listv',v==='list');$('viewBar').querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===v))}
+$('viewBar').onclick=e=>{const b=e.target.closest('[data-view]');if(b)setView(b.dataset.view)};setView(fxView);
+// AI: end
 // AI: below section was generated by an AI
 // CUSTOM effects (Jack, Nov 30): ADD saves what's shown (effect, knobs, options, colors/palette, touch effect) as a new copy,
 // named "<effect> Edit", "<effect> Edit 2", ... newest first, in the first sidebar folder. Tap = use it; ✕ deletes; double-click the name to rename.
@@ -1375,7 +1429,7 @@ function buildCustomFold(){const host=$('cuFold');if(!host)return;
  for(let i=tiles.length-1;i>=0;i--)if(tiles[i].cu){if(tileIO)tileIO.unobserve(tiles[i].el);tiles.splice(i,1)}
  const open=store.get('folders',{}),isOpen=open.custom!=null?open.custom:true,n=customs.length;
  host.innerHTML=n?`<button class="fold cap" aria-expanded="${isOpen}" data-cufold="1"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>custom</span><span class="n" style="color:#fff">${String(n).padStart(2,'0')}</span></button>
-  <div class="grid" id="foldCu"${isOpen?'':' hidden'}>${customs.map((x,k)=>{const c=catOf(x);return`<button class="tile cu${n%2&&k===n-1?' odd':''}" data-cu="${x.id}" aria-label="Custom effect ${esc(x.name)}" draggable="true"><span class="tt"><span class="tn" style="color:#${x.tag}" data-cuname="${x.id}" title="Double-click to rename">${esc(x.name.toUpperCase())}</span><span class="ti" style="color:#${x.tag}">${icon(c.i)}</span></span><canvas aria-hidden="true"></canvas><span class="cux" role="button" tabindex="0" data-cudel="${x.id}" aria-label="Delete ${esc(x.name)}">×</span></button>`}).join('')}</div>`:'';
+  <div class="grid" id="foldCu"${isOpen?'':' hidden'}>${customs.map((x,k)=>{const c=catOf(x);return`<button class="tile cu${n%2&&k===n-1?' odd':''}" data-cu="${x.id}" aria-label="Custom effect ${esc(x.name)}" draggable="true"><span class="tt"><span class="tn" style="color:#${x.tag}" data-cuname="${x.id}" title="Double-click to rename">${esc(x.name.toUpperCase())}</span><span class="ti" style="color:#${x.tag}">${icon(c.i)}</span></span>${szHTML(isScript(x)?'':fxTitle(x))}<canvas aria-hidden="true"></canvas><span class="cux" role="button" tabindex="0" data-cudel="${x.id}" aria-label="Delete ${esc(x.name)}">×</span></button>`}).join('')}</div>`:'';
  host.querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');tiles.push({el,cv,ctx:cv.getContext('2d'),id:-1,cu:el.dataset.cu,run:FX.createRunner(geo,cfg),buf:new Uint8Array(N*3),vis:false});if(tileIO)tileIO.observe(el)})}
 document.addEventListener('click',e=>{const f=e.target.closest('[data-cufold]');if(!f)return;const g=$('foldCu'),o=g.hidden;g.hidden=!o;f.setAttribute('aria-expanded',o);const st=store.get('folders',{});st.custom=o;store.set('folders',st)});
 document.addEventListener('dblclick',e=>{const t=e.target.closest('[data-cuname]');if(!t)return;e.preventDefault();const c=customs.find(z=>z.id===t.dataset.cuname);if(!c)return;
@@ -1393,8 +1447,6 @@ function buildScriptFolder(){const host=$('scFold');if(!host)return;
   <div class="grid" id="fold${fi}"${isOpen?'':' hidden'}>${scripts.map((sc,k)=>`<button class="tile${n%2&&k===n-1?' odd':''}" data-script="${esc(sc.name)}" aria-pressed="false" aria-label="Script ${esc(sc.name)}"><span class="tt"><span class="tn" style="color:${scCat(sc.name).c}">${esc(sc.name)}</span><span class="ti" style="color:${scCat(sc.name).c}">${icon('sc:'+sc.name)}</span></span><canvas aria-hidden="true"></canvas></button>`).join('')}</div>`+(n?'':'<p class="note" style="margin:0 0 12px">'+(connected?'No scripts on the cube yet.':'Connect to the cube to see its scripts.')+'</p>');
  host.querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');tiles.push({el,cv,ctx:cv.getContext('2d'),id:-1,script:el.dataset.script,buf:new Uint8Array(N*3),vis:false});tileIO.observe(el)});
  showPlaying();applySearch()}
-function buildScriptRows(){$('scRows').innerHTML=scripts.map(sc=>`<button class="li" data-script="${esc(sc.name)}" aria-pressed="false"><span class="ti" style="color:${scCat(sc.name).c};margin:0">${icon('sc:'+sc.name)}</span><span class="tn" style="color:${scCat(sc.name).c}">${esc(sc.name)}</span><span class="k cap">${esc((sc.meta&&sc.meta.desc)||(sc.slot?'on the cube':'in the library'))}</span></button>`).join('');
- $('scRowsMsg').textContent=scripts.length?'':(connected?'No scripts on the cube yet. Upload .cvm files in settings.':'Connect to the cube to see its scripts.');showPlaying()}
 // read the script list from the cube: slots 0-7 with a file that loaded ok, listed by the name inside the file
 async function refreshScripts(){
  if(connected){try{
@@ -1410,7 +1462,7 @@ async function refreshScripts(){
   for(const b of BUNDLED)if(!out.some(z=>z.name===b.name))out.push({name:b.name,file:null,size:b.buf.length,meta:b.meta,buf:b.buf,slot:null});
   out.sort((a,b)=>a.name.localeCompare(b.name));scripts=out}catch(e){}}
  else scripts=bundledList();
- buildScriptFolder();buildScriptRows()}
+ buildScriptFolder()}
 // AI: end
 $('folders').onclick=e=>{const f=e.target.closest('[data-fold]');if(f){const g=$('fold'+f.dataset.fold),o=f.getAttribute('aria-expanded')!=='true';f.setAttribute('aria-expanded',o);g.hidden=!o;
   const st=store.get('folders',{});st[(FOLDERS[f.dataset.fold]||{n:'scripts'}).n]=o;store.set('folders',st);return}
@@ -1418,9 +1470,6 @@ $('folders').onclick=e=>{const f=e.target.closest('[data-fold]');if(f){const g=$
  const cu=e.target.closest('[data-cu]');if(cu){pickCustom(cu.dataset.cu);return}
  const sc=e.target.closest('[data-script]');if(sc){pickScript(sc.dataset.script);return}
  const t=e.target.closest('[data-fx]');if(t)pickFx(+t.dataset.fx)};
-function buildRows(){$('fxRows').innerHTML=CAT.slice(0,BUILTIN).map(c=>`<button class="li" data-fx="${c.id}" aria-pressed="${c.id===curFx}"><span class="ti" style="color:${c.c};margin:0">${icon(c.i)}</span><span class="tn" style="color:${c.c}">${esc(c.n)}</span><span class="k cap">${esc(c.p.sliders.filter(Boolean).join(' · '))}</span></button>`).join('')}
-$('fxRows').onclick=e=>{const t=e.target.closest('[data-fx]');if(t)pickFx(+t.dataset.fx)};
-$('scRows').onclick=e=>{const t=e.target.closest('[data-script]');if(t)pickScript(t.dataset.script)};
 // AI: below section was generated by an AI
 function applySearch(){const q=$('srch').value.trim().toLowerCase();
  for(let fi=0;fi<=FOLDERS.length;fi++){const g=$('fold'+fi),fb=document.querySelector(`[data-fold="${fi}"]`);if(!g||!fb)continue;let any=0;
@@ -1436,7 +1485,7 @@ function setTab(t){const prev=curTab;curTab=t;
  if(t==='test'){if(!testWanted||!saved)startTest()}
  else if(t==='layout'){if(prev==='test')endTest()}
  else if(testWanted||saved||testMode)endTest();
- if(t==='effects')refreshScripts();
+ if(t==='perform')refreshScripts();
  paintTab(t)}
 // AI: end
 function paintTab(t){document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x.dataset.tab===t));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='pane-'+t));
@@ -1616,7 +1665,7 @@ const TOUCH_FX=[
  {id:'sparkle',name:'Sparkle',file:'touch_sparkle',c:'#EC008C',knobs:['spread','density','twinkle','fade'],dur:[2000,2000,2000]},
  {id:'wave',name:'Wave',file:'touch_wave',c:'#2FD36B',knobs:['laps','speed','width','decay'],dur:[3000,3000,3000]}];
 const FACE_N=['left','right','front','back','bottom','top'];
-let cubeVm=0,cubeTouchFx=null,cubeTk='128,128,128,128';
+let cubeVm=0,cubeTfxOn=false,cubeTouchFx=null,cubeTk='128,128,128,128';
 const touchDef=id=>TOUCH_FX.find(t=>t.id===id)||TOUCH_FX[0];
 (()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs)&&m.knobs.some(Boolean))d.knobs=m.knobs.slice(0,4).concat(['—','—','—','—']).slice(0,4).map(k=>k||'—')})})();
 // a new instance starts with the last touch effect picked, so changing effects on LIVE keeps the touch effect
@@ -1638,28 +1687,29 @@ function setTouchK(i,v){const x=touchTarget(),t=tOf(x);t.k[i]=v;store.set('v2.to
  if((!ed&&mode==='live')||(ed&&ed===playInst())){cubeTk=t.k.join();sendSoon({cube:{tk:t.k.slice()}})}touchKnobs.forEach(k=>k.draw())}
 // put an instance's touch effect on the cube: swap /touch.cvm only when it changes (a reload restarts playing scripts)
 async function syncTouch(x){if(!connected||!hasCube)return;const t=tOf(x),d=touchDef(t.fx);
+ // firmware v3: the touch effects are built in; pick one by number, no file upload
+ if(cubeTfxOn){const ids={glow:0,rings:1,lightning:2,sparkle:3,wave:4};if(cubeTouchFx!==t.fx){cubeTouchFx=t.fx;sendNow({cube:{tfx:ids[t.fx]||0}})}
+  if(cubeTk!==t.k.join()){cubeTk=t.k.join();sendNow({cube:{tk:t.k.slice()}})}return}
  if(cubeTouchFx!==t.fx){try{
    if(!d.file)await fetch(base+'/edit?func=delete&path='+encodeURIComponent('/touch.cvm')).catch(()=>{});
    else{const b64=TOUCH_SCRIPTS[d.file];if(!b64){toast('touch effect not in this page build: '+d.name);return}
     const s=atob(b64),buf=new Uint8Array(s.length);for(let i=0;i<s.length;i++)buf[i]=s.charCodeAt(i);await scPut('/touch.cvm',buf)}
    cubeTouchFx=t.fx;sendNow({cube:{reload:true}})}catch(e){toast('could not change the touch effect');return}}
  if(cubeTk!==t.k.join()){cubeTk=t.k.join();sendNow({cube:{tk:t.k.slice()}})}}
-function touchRowsHTML(cls){const cur=tOf(touchTarget()).fx;return TOUCH_FX.map(d=>cls==='li'
- ?`<button class="li" data-touch="${d.id}" aria-pressed="${d.id===cur}"><span class="tn" style="color:${d.c}">${esc(d.name)}</span><span class="k cap">${esc(d.knobs.filter(k=>k!=='—').join(' · '))}</span></button>`
- :`<button class="tile" data-touch="${d.id}" aria-pressed="${d.id===cur}" aria-label="Touch effect ${esc(d.name)}"><span class="tt"><span class="tn" style="color:${d.c}">${esc(d.name.toUpperCase())}</span></span><canvas aria-hidden="true"></canvas></button>`).join('')}
+function touchRowsHTML(){const cur=tOf(touchTarget()).fx;return TOUCH_FX.map(d=>`<button class="tile" data-touch="${d.id}" aria-pressed="${d.id===cur}" aria-label="Touch effect ${esc(d.name)}"><span class="tt"><span class="tn" style="color:${d.c}">${esc(d.name.toUpperCase())}</span></span>${szHTML(d.name)}<canvas aria-hidden="true"></canvas></button>`).join('')}
 function buildTouchFold(){const open=store.get('folders',{}),isOpen=open.touch!=null?open.touch:true;
- $('touchFold').innerHTML=`<button class="fold cap" aria-expanded="${isOpen}" data-tfold="1"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>touch</span><span class="n">${String(TOUCH_FX.length).padStart(2,'0')}</span></button><div class="grid" id="foldT"${isOpen?'':' hidden'}>${touchRowsHTML('tile')}</div><div class="tknobs" id="touchK"${isOpen?'':' hidden'}></div>`;
+ $('touchFold').innerHTML=`<button class="fold cap" aria-expanded="${isOpen}" data-tfold="1"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>touch</span><span class="n">${String(TOUCH_FX.length).padStart(2,'0')}</span></button><div class="grid" id="foldT"${isOpen?'':' hidden'}>${touchRowsHTML()}</div><div class="tknobs" id="touchK"${isOpen?'':' hidden'}></div>`;
  $('touchFold').querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');const t={el,cv,ctx:cv.getContext('2d'),touch:el.dataset.touch,buf:new Uint8Array(N*3),vis:false};tiles.push(t);if(tileIO)tileIO.observe(el)});
  makeTouchKnobs()}
 // touch knobs: 4 always shown, in theme colors not used by the effect knobs (cyan, magenta, yellow, green, purple)
 const TKCOL=['#FF7A1A','#FF3B30','#E8F1FF','#3D6BFF'];
 let touchKnobs=[];
-function makeTouchKnobs(){touchKnobs=['touchK','touchK2'].filter(id=>$(id)).map(id=>{const el0=$(id);el0.innerHTML='<div class="tkk"></div>';const el=el0.firstChild;
+function makeTouchKnobs(){touchKnobs=['touchK'].filter(id=>$(id)).map(id=>{const el0=$(id);el0.innerHTML='<div class="tkk"></div>';const el=el0.firstChild;
   const k=Knobs(el,()=>{const t=tOf(touchTarget()),d=touchDef(t.fx);return t.k.slice(0,4).map((v,i)=>({key:'t'+i,label:d.knobs[i],v,col:TKCOL[i]}))},(key,v)=>setTouchK(+key.slice(1),v));k.draw();
 
   return k})}
 function markTouch(){const cur=tOf(touchTarget()).fx;document.querySelectorAll('[data-touch]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.touch===cur));touchKnobs.forEach(k=>k.draw())}
-$('touchRows').innerHTML=touchRowsHTML('li');makeTouchKnobs();
+makeTouchKnobs();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-touch]');if(b){pickTouch(b.dataset.touch);return}
  const f=e.target.closest('[data-tfold]');if(f){const g=$('foldT'),k=$('touchK'),o=g.hidden;g.hidden=!o;k.hidden=!o;f.setAttribute('aria-expanded',o);const st=store.get('folders',{});st.touch=o;store.set('folders',st)}});
 // AI: end
@@ -1735,7 +1785,7 @@ function frame(t){
 
 // ---------- start ----------
 function start(){
- rebuild();fillLayout();buildFolders();buildRows();buildScriptRows();showBpm();setInfo();buildCue();showPlaying();buildShows();drawCorners();
+ rebuild();fillLayout();buildFolders();showBpm();setInfo();buildCue();showPlaying();buildShows();drawCorners();
  useRenderer(make2D(cv));
  const go3D=()=>{const r=make3D(cv3);if(r){cv.replaceWith(cv3);cv3.id='cv';useRenderer(r)}};
  // a fresh canvas for WebGL (a canvas can't switch from 2D to WebGL)
