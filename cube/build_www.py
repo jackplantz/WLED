@@ -50,6 +50,9 @@ def main():
         bundled[f[:-4]] = base64.b64encode(b).decode()
     for src, demo_name in PAGES:
         page = rd(src)
+        if "/*PALETTE_LIBRARY*/[]" in page:
+            lib = json.load(open(os.path.join(HERE, "palettes", "library.json")))
+            page = page.replace("/*PALETTE_LIBRARY*/[]", json.dumps(lib, separators=(",", ":")))
         if "/*BUNDLED_SCRIPTS*/{}" in page:
             page = page.replace("/*BUNDLED_SCRIPTS*/{}", json.dumps(bundled))
             print(f"bundled scripts: {', '.join(bundled)}")
