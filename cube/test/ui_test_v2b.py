@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ok(pg.locator("#folders .tile[data-script]").count()==NB,"sidebar scripts folder has %d tiles"%NB)
     pg.click('[data-tab="perform"]')
     n1=len(posts()); pg.click('#folders .tile[data-script="%s"]'%names[0]); pg.wait_for_timeout(500)
-    last=posts()[-1]; st=json.loads(last); s0=st["seg"][0]
+    pg.wait_for_timeout(700); last=[l for l in posts()[n1:] if l.startswith("{") and '"seg"' in l and '"fx"' in l][-1]; st=json.loads(last); s0=st["seg"][0]
     ok(len(posts())>n1 and s0["fx"] in (SC1,SC1+1),"live script pick sends a script fx id (%s)"%s0["fx"])
     ok(s0["frz"] is False and s0["start"]==0 and s0["stop"]==1032,"seg 0 spans the strip, not frozen")
     labs=[x.strip().lower() for x in pg.locator("#knobs .kl").all_inner_texts()]; ok(len(labs)==5 and labs[0]!="knob 1","knob labels come from the script %s"%labs)
