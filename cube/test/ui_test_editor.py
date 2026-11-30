@@ -11,7 +11,8 @@ with sync_playwright() as p:
   ok(pg.locator('#slots').count()==0,"no base/second/accent squares")
   ok(pg.locator('#pals [data-pal="2"],#pals [data-pal="3"]').count()==0,"base color options gone")
   ok(pg.locator('#pbStops [data-st]').count()==6 and pg.input_value('#pbName')=='roots',"roots shown with its colors")
-  ok(pg.locator('#wMarks circle').count()==6,"6 circles on the wheel")
+  ok(pg.locator('#wMarks > circle').count()==6,"6 circles on the wheel");ok(pg.locator('#wMarks .wacc').count()==1 and pg.locator('#wMarks polyline').count()==0,"accent glow dot on the wheel, no dotted line")
+  ok(pg.get_attribute('#harmBtn','aria-pressed')=='true',"harmony is on by default")
   pg.locator('#colp').screenshot(path='/tmp/ed0.png')
   pg.click('#csw [data-c="FF0080"]');pg.wait_for_timeout(300)
   ok(pg.get_attribute('#pb','class')=='on' and pg.input_value('#pbName')=='new palette' and pg.locator('#pbStops [data-st]').count()==1,"quick color starts a new palette with just that color")
@@ -31,14 +32,14 @@ with sync_playwright() as p:
   pg.click('#pbStops [data-del="1"]');pg.wait_for_timeout(200);ok(pg.locator('#pbStops [data-st]').count()==5,"the x on a square removes it")
   pg.click('#pbStops .plus');pg.wait_for_timeout(200);ok(pg.locator('#pbStops [data-st]').count()==6,"+ adds a color")
   # harmony: drag the selected circle, every other color turns with it
-  pg.click('#harmBtn');pg.click('#pbStops [data-st="3"] .sqb');pg.wait_for_timeout(200)
+  pg.click('#pbStops [data-st="3"] .sqb');pg.wait_for_timeout(200)
   before=[pg.get_attribute(f'#pbStops [data-st="{i}"] .sqb','style') for i in range(6)]
   w=pg.locator('#wheel').bounding_box();cx,cy=w['x']+88,w['y']+88
-  pos=pg.evaluate("(()=>{const c=document.querySelectorAll('#wMarks circle')[3];return [+c.getAttribute('cx'),+c.getAttribute('cy')]})()")
+  pos=pg.evaluate("(()=>{const c=document.querySelectorAll('#wMarks > circle')[3];return [+c.getAttribute('cx'),+c.getAttribute('cy')]})()")
   pg.mouse.move(w['x']+pos[0],w['y']+pos[1]);pg.mouse.down();pg.mouse.move(w['x']+176-pos[0],w['y']+176-pos[1],steps=8);pg.mouse.up();pg.wait_for_timeout(300)
   after=[pg.get_attribute(f'#pbStops [data-st="{i}"] .sqb','style') for i in range(6)]
   ok(sum(a!=b for a,b in zip(before,after))>=3,"harmony drag moves the other colors too (%d changed)"%sum(a!=b for a,b in zip(before,after)))
-  pg.click('#harmBtn')
+  pg.click('#harmBtn');ok(pg.get_attribute('#harmBtn','aria-pressed')=='false',"harmony toggles off")
   pg.click('#pbAcc');pg.wait_for_timeout(200);pg.click('#csw [data-c="FFE000"]');pg.wait_for_timeout(300)
   ok(pg.get_attribute('#pbAcc','aria-pressed')=='true',"accent dot selected")
   pg.fill('#pbName','my pink');pg.click('#pbSave');pg.wait_for_timeout(1500)
