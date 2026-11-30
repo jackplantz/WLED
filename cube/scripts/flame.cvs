@@ -1,0 +1,150 @@
+; Flame Posts (Emma): red base, flames flicker up the vertical posts and slowly creep higher.
+; Knob 1 = flicker speed, knob 2 = flame height, knob 3 = how far the flames creep up over time, knob 4 = base glow.
+; Option 1 = palette colours instead of fire colours, option 2 = embers on the top edges too.
+name Flame Posts
+frame:
+  in t             ; g0 = flicker time
+  0.6
+  in k1
+  3
+  mul
+  add
+  mul
+  stg 0
+  in t             ; g1 = flame height: base height breathing up by the creep amount over ~20 s
+  0.05
+  mul
+  wave
+  in k3
+  0.5
+  mul
+  mul
+  1
+  add
+  0.15
+  in k2
+  0.75
+  mul
+  add
+  mul
+  stg 1
+  in k4            ; g2 = base glow
+  0.6
+  mul
+  0.1
+  add
+  stg 2
+pixel:
+  in z             ; l0 = height 0 bottom .. 1 top
+  1
+  add
+  0.5
+  mul
+  stl 0
+  in group         ; vertical post?
+  2
+  mod
+  jz flat
+  in edge          ; l1 = flicker noise per post
+  1.7
+  mul
+  ldl 0
+  4
+  mul
+  ldg 0
+  sub
+  ldg 0
+  0.3
+  mul
+  noise3
+  stl 1
+  ldg 1            ; l2 = heat = sat((height*(0.45 + n) - h) * 5)
+  0.45
+  ldl 1
+  add
+  mul
+  ldl 0
+  sub
+  5
+  mul
+  sat
+  stl 2
+  jmp colour
+flat:
+  in group         ; bottom edges: red embers; top edges: dark unless option 2
+  8
+  mod
+  4
+  ge
+  jz top
+  in x
+  3
+  mul
+  in y
+  3
+  mul
+  ldg 0
+  0.4
+  mul
+  noise3
+  ldg 2
+  mul
+  stl 2
+  jmp colour
+top:
+  in o2
+  jz dark
+  in x
+  5
+  mul
+  in y
+  5
+  mul
+  ldg 0
+  0.8
+  mul
+  noise3
+  0.6
+  sub
+  2
+  mul
+  sat
+  0.35
+  mul
+  stl 2
+  jmp colour
+dark:
+  0
+  0
+  0
+  out_rgb
+  end
+colour:
+  in o1
+  jz fire
+  ldl 2
+  0.5
+  mul
+  ldl 2
+  out_pal
+  end
+fire:
+  ldl 2            ; fire ramp: red, then orange, then yellow at the hottest
+  1.6
+  mul
+  sat
+  ldl 2
+  ldl 2
+  mul
+  0.75
+  mul
+  ldl 2
+  ldl 2
+  mul
+  ldl 2
+  mul
+  ldl 2
+  mul
+  0.25
+  mul
+  out_rgb

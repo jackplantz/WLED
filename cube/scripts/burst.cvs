@@ -1,0 +1,112 @@
+; Corner Burst (Emma): on each beat all 8 corners burst, and the light runs along every edge to meet in the middle.
+; Knob 1 = travel time (part of the beat), knob 2 = front width, knob 3 = tail, knob 4 = bursts per beat (1 or 2 at top).
+; Option 1 = flash where the fronts meet. Accent colour = meeting flash, palette = fronts.
+name Corner Burst
+frame:
+  in beats         ; l0 = burst phase 0..1 (double rate when knob 4 is high)
+  in k4
+  0.5
+  gt
+  1
+  add
+  mul
+  fract
+  stl 0
+  ldl 0            ; g0 = front position from the corner, 0 .. 0.5 (meets in the middle)
+  in k1
+  0.75
+  mul
+  0.2
+  add
+  div
+  sat
+  dup
+  2
+  swap
+  sub
+  mul
+  0.5
+  mul
+  stg 0
+  in k2            ; g1 = front width
+  0.12
+  mul
+  0.02
+  add
+  stg 1
+  1                ; g2 = overall fade over the burst
+  ldl 0
+  in k3
+  0.9
+  mul
+  0.1
+  add
+  mul
+  sub
+  sat
+  stg 2
+  ldg 0            ; g3 = meeting flash: 1 when the fronts arrive, fading over the rest of the burst
+  0.495
+  gt
+  in o1
+  mul
+  1
+  ldl 0
+  sub
+  mul
+  stg 3
+pixel:
+  in u             ; l0 = distance from the nearest corner, 0 .. 0.5
+  0.5
+  sub
+  abs
+  0.5
+  swap
+  sub
+  stl 0
+  ldg 3            ; meeting flash near the middle of the edge
+  0.05
+  gt
+  jz front
+  ldl 0
+  0.42
+  gt
+  jz front
+  2
+  ldg 3
+  out_col
+  end
+front:
+  ldl 0            ; bright front plus a tail behind it (toward the corner)
+  ldg 0
+  sub
+  abs
+  ldg 1
+  div
+  1
+  swap
+  sub
+  sat
+  ldl 0
+  ldg 0
+  lt
+  ldg 0
+  0.001
+  add
+  ldl 0
+  swap
+  div
+  0.5
+  mul
+  mul
+  max
+  ldg 2
+  mul
+  stl 1
+  ldl 0
+  1.4
+  mul
+  0.1
+  add
+  ldl 1
+  out_pal

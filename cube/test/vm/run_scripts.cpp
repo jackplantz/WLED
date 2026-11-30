@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <vector>
 #include <chrono>
+#include <cstdlib>
 static int16_t simSin16(uint16_t x) { return int16_t(32767.0 * std::sin(x * (2.0 * M_PI / 65536.0))); }
 static uint8_t simNoise8(uint16_t x, uint16_t y, uint16_t z) { return uint8_t((x ^ (y * 3) ^ (z * 7)) >> 8); }
 static uint8_t simRand8() { static uint32_t r = 1; r ^= r << 13; r ^= r >> 17; r ^= r << 5; return uint8_t(r >> 8); }
@@ -58,6 +59,7 @@ int main(int argc, char** argv) {
         px.edge = L.edge; px.ca = geo.edgeA[L.edge]; px.cb = geo.edgeB[L.edge]; px.wire = L.wire;
         px.axis = cube::edgeAxis(geo, L.edge); px.group = geo.edgeGroup[L.edge]; px.dataIdx = L.dataIdx; px.idx = i;
         float o[3]; cvm::runPixel(p, st, f, px, host, o);
+        if (getenv("DUMP") && fr == atoi(getenv("DUMP"))) fprintf(stderr, "%f %f %f %f %f %f\n", px.x, px.y, px.z, o[0], o[1], o[2]);
         if (o[0] + o[1] + o[2] > 0.02f) lit++;
         sr += o[0]; sg += o[1]; sb += o[2];
       }
