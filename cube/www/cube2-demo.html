@@ -2328,11 +2328,11 @@ function wheelDraw(){if(wDrawn)return;const cv=$('wheelCv'),c=cv.getContext('2d'
 function wheelPos(hex){const [h,sv]=hexHsv(hex),a=(360-h)%360*Math.PI/180;return[88+Math.sin(a)*sv*88,88-Math.cos(a)*sv*88]}
 const accOf=x=>pbOn?pbAcc:((x&&x.col&&x.col[2])||'FFFFFF');
 function wheelShow(own){wheelDraw();const x=colourSrc(),cur=curColor(),st=pbOn?pbStops:(curStops(x)||[]);
- // AI: palette colors as circles; the accent as the same glowing dot as the palette cards, same size, no connecting line
+ // AI: palette colors as circles; the accent as a same-size circle with crosshair marks, no connecting line
  const ac=accOf(x),[ax,ay]=wheelPos(ac),aon=pbOn&&pbSel<0;
- $('wMarks').innerHTML='<defs><filter id="wGlow" x="-2" y="-2" width="5" height="5"><feGaussianBlur stdDeviation="3"/></filter></defs>'
-  +st.map((c,i)=>{const [px,py]=wheelPos(c),on=pbOn&&i===pbSel;return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${on?7:5}" fill="#${c}" stroke="${on?'#fff':'#000'}" stroke-width="${on?2:1}"/>`}).join('')
-  +`<g class="wacc"><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="9" fill="#${ac}" filter="url(#wGlow)"/><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="${aon?7:5}" fill="#${ac}"${aon?' stroke="#fff" stroke-width="2"':''}/></g>`;
+ $('wMarks').innerHTML=st.map((c,i)=>{const [px,py]=wheelPos(c),on=pbOn&&i===pbSel;return`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${on?7:5}" fill="#${c}" stroke="${on?'#fff':'#000'}" stroke-width="${on?2:1}"/>`}).join('')
+  +(()=>{const r=aon?7:5,i=r+2,o=r+6,X=ax.toFixed(1),Y=ay.toFixed(1),t=`M${ax} ${ay-i}V${ay-o}M${ax} ${ay+i}V${ay+o}M${ax-i} ${ay}H${ax-o}M${ax+i} ${ay}H${ax+o}`;   // AI: accent = crosshair
+   return`<g class="wacc"><path d="${t}" stroke="#000" stroke-width="3.5" stroke-linecap="round"/><path d="${t}" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="${X}" cy="${Y}" r="${r}" fill="#${ac}" stroke="${aon?'#fff':'#000'}" stroke-width="${aon?2:1}"/></g>`})();
  $('wMark').style.display='none';
  $('curSw').style.background='#'+cur;if(document.activeElement!==$('hex'))$('hex').value='#'+cur;
  $('csw').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===cur));
