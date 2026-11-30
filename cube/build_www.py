@@ -71,6 +71,8 @@ def main():
             print(f"bundled scripts: {', '.join(bundled)}")
         # cube_mod.js (MOD tab) is inlined into the page itself, so the cube needs no extra file
         page = page.replace('<script src="cubemod.js"></script>', "<script>\n" + mod + "\n</script>")
+        # cube_vm.js (page script player for script previews) is inlined into the v2 page too
+        page = page.replace('<script src="cubevm.js"></script>', "<script>\n" + rd("js/cube_vm.js") + "\n</script>")
         gz(page.encode(), os.path.join(UP, src + ".gz"))
         demo = page
         for f in FONTS:
