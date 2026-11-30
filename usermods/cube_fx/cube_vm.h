@@ -83,8 +83,10 @@ namespace cvm {
 //   Unknown ids fail the load.
 //
 // TOUCH FIELDS (TCH f, slot popped). Slots 0..11, newest touch first is NOT guaranteed; scan all.
-//   0 active (0/1)  1 kind (1 edge, 2 corner)  2 id (edge or corner)  3 age seconds  4 life 1..0 (1 when held)
-//   5 r 6 g 7 b (0..1)  8 duration seconds (0 = held)
+//   0 active (0/1)  1 kind (1 edge, 2 corner, 3 face)  2 id (edge 0..11, corner 0..7, face 0..5 = axis*2+side)
+//   3 age seconds  4 life 1..0 (1 when held)  5 r 6 g 7 b (0..1)  8 duration seconds (0 = held)
+//   9 pos: edge touches, where on the edge, 0 at corner edgeA .. 1 at corner edgeB (0.5 if the sender gave none); else 0
+//   10 seed: 0..1 random per touch, for per-touch variety (branching, sparkle patterns)   [spec v1.1, firmware v3]
 //   Unknown fields fail the load.
 // ============================================================================
 
@@ -115,7 +117,7 @@ enum Err : uint8_t {
 };
 const char* errName(uint8_t e);
 
-struct TouchIn { float active, kind, id, age, life, r, g, b, dur; };
+struct TouchIn { float active, kind, id, age, life, r, g, b, dur, pos, seed; };
 
 struct FrameIn {
   float t, dt, beat, beats, bpm, k[5], opt[3], count, frame, hasAudio;
@@ -219,7 +221,7 @@ inline uint8_t validateSection(const uint8_t* c, uint16_t len, bool isPixel, uin
     if ((op == LDG || op == STG) && a >= NGLOB) return E_OPERAND;
     if ((op == LDL || op == STL) && a >= NLOC) return E_OPERAND;
     if (op == IN && !validInput(a)) return E_INPUT;
-    if (op == TCH && a > 8) return E_OPERAND;
+    if (op == TCH && a > 10) return E_OPERAND;
     if (!isPixel && op >= OUT_RGB && op <= OUT_COL) return E_OUT_IN_FRAME;
     starts[pc >> 3] |= 1 << (pc & 7);
     pc += 1 + sz;
@@ -322,7 +324,7 @@ inline float touchField(const TouchIn& t, uint8_t field) {
   switch (field) {
     case 0: return t.active; case 1: return t.kind; case 2: return t.id; case 3: return t.age;
     case 4: return t.life;   case 5: return t.r;    case 6: return t.g;  case 7: return t.b;
-    default: return t.dur;
+    case 8: return t.dur;    case 9: return t.pos;  default: return t.seed;
   }
 }
 

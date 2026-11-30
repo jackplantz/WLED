@@ -39,7 +39,7 @@ INPUTS = {'t': 0, 'dt': 1, 'beat': 2, 'beats': 3, 'bpm': 4, 'k1': 5, 'k2': 6, 'k
           'kick': 36, 'snare': 37, 'hat': 38, 'level': 39, 'bar': 32, 'bars': 33, 'step': 34, 'beatinbar': 35, 'r': 52, 'g': 53, 'b': 54}
 INPUTS.update({'band%d' % i: 16 + i for i in range(16)})
 INPUTS.update({'m%d' % i: 56 + i for i in range(8)})
-TFIELDS = {'active': 0, 'kind': 1, 'id': 2, 'age': 3, 'life': 4, 'r': 5, 'g': 6, 'b': 7, 'dur': 8}
+TFIELDS = {'active': 0, 'kind': 1, 'id': 2, 'age': 3, 'life': 4, 'r': 5, 'g': 6, 'b': 7, 'dur': 8, 'pos': 9, 'seed': 10}
 
 def num(s):
   try: return float(s)
