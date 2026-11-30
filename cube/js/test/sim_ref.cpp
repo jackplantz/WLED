@@ -35,7 +35,8 @@ static uint8_t simNoise8(uint16_t x, uint16_t y, uint16_t z) {
 
 struct SimCtx {
   uint32_t now = 0, call = 0; uint8_t speed = 128, intensity = 128, c1 = 0, c2 = 0, c3 = 0;
-  bool o1 = false, o2 = false, o3 = false, usePal = false; uint16_t len = 0, start = 0, bpm = 0;
+  bool o1 = false, o2 = false, o3 = false, usePal = false; uint16_t len = 0, start = 0;
+  float bpm = 120.f; double beats = 0; bool accOn = true;      // show pulse (BPM x rate), beat clock position in pulses, accent on
   uint32_t stepV = 0; uint16_t a0 = 0, a1 = 0; std::vector<uint8_t> buf; std::vector<uint32_t>* px = nullptr;
   uint32_t& step() { return stepV; }
   uint16_t& aux0() { return a0; }
@@ -61,23 +62,23 @@ int main(int argc, char** argv) {
     FXS("Wire ID Pulse", fxWireId, 128, 128, 0, 0, false, false, false),
     FXS("Edge Walker", fxEdgeWalker, 128, 0, 0, 0, false, false, false),
     FXS("Axis Sweep", fxAxisTest, 128, 128, 0, 0, false, false, false),
-    FXS("Plane Sweep", fxPlaneSweep, 96, 110, 0, 120, false, false, false),
-    FXS("Root Lightning", fxRootLightning, 160, 150, 0, 128, true, false, false),
-    FXS("Corner Pulse", fxCornerPulse, 145, 90, 93, 0, false, false, false),
-    FXS("Interference", fxInterference, 90, 96, 100, 128, false, false, false),
+    FXS("Plane Sweep", fxPlaneSweep, 60, 110, 0, 120, false, false, false),
+    FXS("Root Lightning", fxRootLightning, 160, 190, 0, 128, true, false, false),
+    FXS("Corner Pulse", fxCornerPulse, 100, 90, 93, 0, false, false, false),
+    FXS("Interference", fxInterference, 128, 96, 100, 128, false, false, false),
     FXS("Noise Field", fxNoiseField, 64, 96, 96, 0, true, false, false),
-    FXS("BPM Strobe", fxBpmStrobe, 145, 96, 0, 0, false, false, false),
+    FXS("BPM Strobe", fxBpmStrobe, 0, 96, 0, 0, false, false, false),
     FXS("Waveguide", fxWaveguide, 140, 40, 110, 0, false, true, false),
     FXS("Synchrony", fxSynchrony, 128, 100, 200, 100, false, false, false),
     FXS("Edge Modes", fxEdgeModes, 96, 70, 30, 40, false, true, false),
-    FXS("Face Walk", fxFaceWalk, 100, 100, 0, 40, true, true, false),
-    FXS("Root EQ", fxRootEq, 140, 100, 0, 60, false, false, true),
-    FXS("Neurons", fxNeurons, 128, 128, 100, 80, true, false, false),
-    FXS("Face Strobe", fxFaceStrobe, 145, 100, 0, 0, false, false, false),
+    FXS("Face Walk", fxFaceWalk, 100, 100, 40, 40, false, true, false),
+    FXS("Root EQ", fxRootEq, 128, 100, 0, 60, false, false, true),
+    FXS("Neurons", fxNeurons, 64, 128, 100, 80, true, false, false),
+    FXS("Face Strobe", fxFaceStrobe, 100, 100, 0, 0, false, false, false),
     FXS("Subtractive", fxSubtractive, 90, 140, 90, 60, false, false, false),
     FXS("Sync Roll", fxSyncRoll, 100, 120, 100, 140, false, false, false),
-    FXS("Pendulum Wave", fxPendulumWave, 128, 110, 60, 0, false, false, false),
-    FXS("Walsh", fxWalsh, 110, 96, 0, 0, false, false, false),
+    FXS("Pendulum Wave", fxPendulumWave, 51, 110, 60, 0, false, false, false),
+    FXS("Walsh", fxWalsh, 200, 96, 0, 0, false, false, false),
 //@@NEW
   };
   FILE* f = fopen(out, "wb");
@@ -89,6 +90,7 @@ int main(int argc, char** argv) {
     // 60 fps internal stepping for 3 s, record every 3rd step (50 ms): 60 frames
     for (int fr = 0; fr < 180; fr++) {
       c.now = 1000u + uint32_t(fr) * 1000u / 60u;
+      c.beats = double(c.now) * 120.0 / 60000.0;
       sp.fn(c, geo, cfg);
       c.call++;
       if (fr % 3 == 0)

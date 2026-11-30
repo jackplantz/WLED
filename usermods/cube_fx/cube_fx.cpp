@@ -20,20 +20,23 @@ static cube::Config cubeCfg;
 static cube::Geo*   cubeGeo = nullptr;     // allocated once in setup()
 static cube::TouchState cubeTouch;
 static uint8_t cubeTouchK[4] = {128, 128, 128, 128};   // global touch knobs 0..255, feed the touch-layer script's k[0..3]
-static uint16_t     cubeBpm = 0;           // tapped BPM from the UI, 0 = use the speed slider
+static bool         cubeAcc = true;        // accent colour on (false: accentCol returns black everywhere)
+static bool         cubeAutoBpm = false;   // follow the tempo estimated from kick onsets
 
 // ---------- beat clock ----------
-// One clock for scripts and modulators, locked to the tapped BPM and the downbeat. Beat 0 = downbeat at beatAnchor.
-static float    beatBpm = 120.f;           // clock BPM (the tapped BPM, 120 until the first tap)
-static float    beatRate = 1.f;            // 0.5 halftime, 1 normal, 2 double time
+// ONE clock drives the whole show: the effects, scripts and modulators all run on the show pulse = BPM x rate.
+// Locked to the BPM and the downbeat. Beat 0 = downbeat at beatAnchor. Rates 1/8 ... 16 (see kRates).
+static float    beatBpm = 120.f;           // clock BPM (120 until one is set or tapped)
+static float    beatRate = 1.f;            // pulses per beat: 1/8 1/4 1/2 1 2 4 8 16
 static uint32_t beatAnchor = 0;            // strip.now of a downbeat
-static float beatsAt(uint32_t now) { return float(int32_t(now - beatAnchor)) * (beatBpm * beatRate / 60000.f); }
-// Changes BPM or rate without a jump in the beat position.
+static const float kRates[8] = {0.125f, 0.25f, 0.5f, 1.f, 2.f, 4.f, 8.f, 16.f};
+static double beatsAt(uint32_t now) { return double(int32_t(now - beatAnchor)) * (double(beatBpm) * double(beatRate) / 60000.0); }   // position in pulses
+// Changes BPM or rate without a jump in the beat position (phase continuous).
 static void beatRetime(float bpm, float rate) {
   uint32_t now = strip.now;
-  float b = beatsAt(now);
+  double b = beatsAt(now);
   beatBpm = bpm; beatRate = rate;
-  beatAnchor = now - uint32_t(int32_t(b * 60000.f / (bpm * rate)));
+  beatAnchor = now - uint32_t(int32_t(b * 60000.0 / (double(bpm) * double(rate))));
 }
 
 // ---------- modulators ----------
@@ -55,13 +58,14 @@ struct Mod {
 static bool  audioHit[3] = {false, false, false};
 static float audioEnv[3] = {0.f, 0.f, 0.f}, audioLevel = 0.f;
 static cubeaudio::Detector cubeDet;
+static cubeaudio::Tempo cubeTempo;            // tempo estimated from kick onsets (cube.abpm / cube.aconf)
 static uint32_t audioLast = 0;
 // Reads WLED's AudioReactive bands each loop and runs kick / snare / hat detection.
 static void runAudio() {
   audioHit[0] = audioHit[1] = audioHit[2] = false;
   um_data_t* um = nullptr;
   if (!UsermodManager::getUMData(&um, USERMOD_ID_AUDIOREACTIVE) || !um || !um->u_data[2] || !um->u_data[0]) {
-    audioEnv[0] = audioEnv[1] = audioEnv[2] = audioLevel = 0.f; return;
+    audioEnv[0] = audioEnv[1] = audioEnv[2] = audioLevel = 0.f; cubeTempo.conf = 0.f; return;
   }
   uint32_t now = strip.now;
   float dt = audioLast ? (now - audioLast) * 0.001f : 0.02f;
@@ -71,6 +75,11 @@ static void runAudio() {
   audioHit[0] = cubeDet.kick.hit; audioHit[1] = cubeDet.snare.hit; audioHit[2] = cubeDet.hat.hit;
   audioEnv[0] = cubeDet.kick.env; audioEnv[1] = cubeDet.snare.env; audioEnv[2] = cubeDet.hat.env;
   audioLevel = cubeDet.level;
+  if (cubeaudio::tempoUpdate(cubeTempo, cubeDet.kick.hit, now) && cubeAutoBpm && cubeTempo.conf >= 0.6f) {
+    // gentle correction toward the estimate (phase continuous): a fifth of the gap every 0.5 s, ignoring differences under 0.2 BPM
+    float diff = cubeTempo.bpm - beatBpm;
+    if (diff > 0.2f || diff < -0.2f) { float nb = beatBpm + diff * 0.2f; if (nb >= 30.f && nb <= 300.f) beatRetime(nb, beatRate); }
+  }
 }
 static Mod cubeMods[NUM_MODS];
 static uint8_t modBase[MT_COUNT], modWritten[MT_COUNT];
@@ -212,10 +221,14 @@ static bool         cubeDirty = true;      // rebuild the position table on the 
 
 // Effect context for WLED: exposes the current segment through the interface cube_core.h expects.
 struct WledCtx {
-  uint32_t now, call; uint8_t speed, intensity, c1, c2, c3; bool o1, o2, o3, usePal; uint16_t len, start, bpm;
+  uint32_t now, call; uint8_t speed, intensity, c1, c2, c3; bool o1, o2, o3, usePal; uint16_t len, start;
+  float bpm;                    // show pulse in BPM = clock BPM x rate
+  double beats;                 // beat clock position in pulses at now
+  bool accOn;                   // accent colour enabled
   WledCtx() : now(strip.now), call(SEGENV.call), speed(SEGMENT.speed), intensity(SEGMENT.intensity),
     c1(SEGMENT.custom1), c2(SEGMENT.custom2), c3(SEGMENT.custom3), o1(SEGMENT.check1), o2(SEGMENT.check2),
-    o3(SEGMENT.check3), usePal(SEGMENT.palette != 0), len(SEGLEN), start(SEGMENT.start), bpm(cubeBpm) {}
+    o3(SEGMENT.check3), usePal(SEGMENT.palette != 0), len(SEGLEN), start(SEGMENT.start),
+    bpm(beatBpm * beatRate), beats(beatsAt(strip.now)), accOn(cubeAcc) {}
   uint32_t& step() { return SEGENV.step; }
   uint16_t& aux0() { return SEGENV.aux0; }
   uint16_t& aux1() { return SEGENV.aux1; }
@@ -267,24 +280,24 @@ static const char _data_CUBE_WIRESOLID[] PROGMEM = "Cube Test: Wire ID@,Brightne
 static const char _data_CUBE_WIREID[]  PROGMEM = "Cube Test: Wire ID Pulse@Pulse speed;;;1;sx=128";
 static const char _data_CUBE_EDGE[]    PROGMEM = "Cube Test: Edge Walker@Auto speed,Edge (max = auto);;;1;sx=128,ix=0";
 static const char _data_CUBE_AXIS[]    PROGMEM = "Cube Test: Axis Sweep@Speed;;;1;sx=128";
-static const char _data_CUBE_PLANE[]   PROGMEM = "Cube: Plane Sweep@Speed,Thickness,Direction,Trail,,Bounce,Two planes;!,!,Accent;!;1;sx=96,ix=110,c1=0,c2=120,pal=0";
-static const char _data_CUBE_ROOT[]    PROGMEM = "Cube: Root Lightning@Growth,Strike rate,Corner,Root glow,,Random corner;!,!,Accent;!;1;sx=160,ix=150,c1=0,c2=128,o1=1,pal=0";
-static const char _data_CUBE_PULSE[]   PROGMEM = "Cube: Corner Pulse@BPM,Thickness,Expansion,Wake,,Random corner;!,!,Accent;!;1;sx=145,ix=90,c1=93,c2=0,pal=0";
-static const char _data_CUBE_WAVES[]   PROGMEM = "Cube: Interference@Wave speed,Contrast,Wavelength,Drift,,Three sources;!,!,Accent;!;1;sx=90,ix=96,c1=100,c2=128,pal=0";
-static const char _data_CUBE_NOISE[]   PROGMEM = "Cube: Noise Field@Flow,Contrast,Scale,Sparse,,Rise;!,!,Accent;!;1;sx=64,ix=96,c1=96,c2=0,o1=1,pal=0";
-static const char _data_CUBE_STROBE[]  PROGMEM = "Cube: BPM Strobe@BPM,Decay,Chase,Flicker,,Double time,Random order;!,!,Accent;!;1;sx=145,ix=96,c1=0,c2=0,pal=0";
+static const char _data_CUBE_PLANE[]   PROGMEM = "Cube: Plane Sweep@Tilt,Thickness,Direction,Trail,,Bounce,Two planes;!,!,Accent;!;1;sx=60,ix=110,c1=0,c2=120,pal=0";
+static const char _data_CUBE_ROOT[]    PROGMEM = "Cube: Root Lightning@Growth,Branching,Corner,Root glow,,Random corner;!,!,Accent;!;1;sx=160,ix=190,c1=0,c2=128,o1=1,pal=0";
+static const char _data_CUBE_PULSE[]   PROGMEM = "Cube: Corner Pulse@Echoes,Thickness,Expansion,Wake,,Random corner;!,!,Accent;!;1;sx=100,ix=90,c1=93,c2=0,pal=0";
+static const char _data_CUBE_WAVES[]   PROGMEM = "Cube: Interference@Spacing,Contrast,Wavelength,Drift,,Three sources;!,!,Accent;!;1;sx=128,ix=96,c1=100,c2=128,pal=0";
+static const char _data_CUBE_NOISE[]   PROGMEM = "Cube: Noise Field@Drift,Contrast,Scale,Sparse,,Rise;!,!,Accent;!;1;sx=64,ix=96,c1=96,c2=0,o1=1,pal=0";
+static const char _data_CUBE_STROBE[]  PROGMEM = "Cube: BPM Strobe@Burst,Decay,Chase,Flicker,,Accent only,Random order;!,!,Accent;!;1;sx=0,ix=96,c1=0,c2=0,pal=0";
 
-static const char _data_CUBE_WAVEGUIDE[] PROGMEM = "Cube: Waveguide@Wave speed,Damping,Pulse width,Pluck every,,Random edge,Signed colours;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=0,o2=1,pal=0";
-static const char _data_CUBE_SYNC[]    PROGMEM = "Cube: Synchrony@BPM,Coupling,Spread,Pulse width,,Scramble 8 beats,Antiphase,Colour by phase;!,!,Accent;!;1;sx=128,ix=100,c1=200,c2=100,pal=0";
-static const char _data_CUBE_MODES[]   PROGMEM = "Cube: Edge Modes@Speed,Spread,Harmonics,Beating,,Pluck on beat,Signed colours,Depth modes;!,!,Accent;!;1;sx=96,ix=70,c1=30,c2=40,o2=1,pal=0";
-static const char _data_CUBE_FACEWALK[] PROGMEM = "Cube: Face Walk@BPM,Fade,Beats/step,Hot spot,,Arrival flash,No backtrack;!,!,Accent;!;1;sx=100,ix=100,c1=0,c2=40,o1=1,o2=1,pal=0";
-static const char _data_CUBE_ROOTEQ[]  PROGMEM = "Cube: Root EQ@Sim BPM,Gain,Mode,Decay,,Peak hold,Sparkle,Idle glow;!,!,Accent;!;1f;sx=140,ix=100,c1=0,c2=60,o3=1,pal=0";
-static const char _data_CUBE_NEURONS[] PROGMEM = "Cube: Neurons@BPM,Excitability,Leak,Spike speed,,Beat fires root,Feed-forward,Inhibitory edges;!,!,Accent;!;1;sx=128,ix=128,c1=100,c2=80,o1=1,pal=0";
-static const char _data_CUBE_FACESTROBE[] PROGMEM = "Cube: Face Strobe@BPM,Flash length,Faces/hit,Hits/beat,,Flicker,Opposite pair;!,!,Accent;!;1;sx=145,ix=100,c1=0,c2=0,pal=0";
+static const char _data_CUBE_WAVEGUIDE[] PROGMEM = "Cube: Waveguide@Travel speed,Damping,Pulse width,Pluck every,,Random edge,Signed colours;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=0,o2=1,pal=0";
+static const char _data_CUBE_SYNC[]    PROGMEM = "Cube: Synchrony@Beat pull,Coupling,Spread,Pulse width,,Scramble 8 beats,Antiphase,Colour by phase;!,!,Accent;!;1;sx=128,ix=100,c1=200,c2=100,pal=0";
+static const char _data_CUBE_MODES[]   PROGMEM = "Cube: Edge Modes@Pluck strength,Spread,Harmonics,Beating,,Pluck on beat,Signed colours,Depth modes;!,!,Accent;!;1;sx=96,ix=70,c1=30,c2=40,o2=1,pal=0";
+static const char _data_CUBE_FACEWALK[] PROGMEM = "Cube: Face Walk@Faces lit,Fade,Jump,Hot spot,,No flash,No backtrack;!,!,Accent;!;1;sx=100,ix=100,c1=40,c2=40,o2=1,pal=0";
+static const char _data_CUBE_ROOTEQ[]  PROGMEM = "Cube: Root EQ@Tilt,Gain,Mode,Decay,,Peak hold,Sparkle,Idle glow;!,!,Accent;!;1f;sx=128,ix=100,c1=0,c2=60,o3=1,pal=0";
+static const char _data_CUBE_NEURONS[] PROGMEM = "Cube: Neurons@Refractory,Excitability,Leak,Spike speed,,Beat fires root,Feed-forward,Inhibitory edges;!,!,Accent;!;1;sx=64,ix=128,c1=100,c2=80,o1=1,pal=0";
+static const char _data_CUBE_FACESTROBE[] PROGMEM = "Cube: Face Strobe@Spread,Flash length,Faces/hit,Skip,,Flicker,Opposite pair;!,!,Accent;!;1;sx=100,ix=100,c1=0,c2=0,pal=0";
 static const char _data_CUBE_SUBTRACT[] PROGMEM = "Cube: Subtractive@Drift,Band width,Blur,Moire,,Step on beat,Reverse Y,Wide gaps;!,!,Accent;!;1;sx=90,ix=140,c1=90,c2=60,pal=0";
-static const char _data_CUBE_SYNCROLL[] PROGMEM = "Cube: Sync Roll@Roll speed,Tear,Split,Glitch rate,,Glitch on beat,Freeze,Mono;!,!,Accent;!;1;sx=100,ix=120,c1=100,c2=140,pal=0";
-static const char _data_CUBE_PENDULUM[] PROGMEM = "Cube: Pendulum Wave@Cycle,Trail,Dot size,Spread,,Cycle = 16 beats,Antiphase,Colour by edge;!,!,Accent;!;1;sx=128,ix=110,c1=60,c2=0,pal=0";
-static const char _data_CUBE_WALSH[] PROGMEM = "Cube: Walsh@Morph speed,Contrast,Pattern,Mix,,Step on beat,Heat mode,Invert;!,!,Accent;!;1;sx=110,ix=96,c1=0,c2=0,pal=0";
+static const char _data_CUBE_SYNCROLL[] PROGMEM = "Cube: Sync Roll@Roll,Tear,Split,Glitch rate,,Glitch on beat,Freeze,Mono;!,!,Accent;!;1;sx=100,ix=120,c1=100,c2=140,pal=0";
+static const char _data_CUBE_PENDULUM[] PROGMEM = "Cube: Pendulum Wave@Realign,Trail,Dot size,Spread,,Heads only,Antiphase,Colour by edge;!,!,Accent;!;1;sx=51,ix=110,c1=60,c2=0,pal=0";
+static const char _data_CUBE_WALSH[] PROGMEM = "Cube: Walsh@Ease,Contrast,Pattern,Mix,,Step on beat,Heat mode,Invert;!,!,Accent;!;1;sx=200,ix=96,c1=0,c2=0,pal=0";
 
 // ---------- script slots (cube_vm.h) ----------
 // Effects "Cube Script 1..8" run /script1.cvm .. /script8.cvm from the file system; /touch.cvm (if present)
@@ -369,11 +382,7 @@ static inline uint32_t packRgb(const float o[3]) {
 static void fillFrame(cvm::FrameIn& f, ScriptSlot& s, const Segment& sg, uint16_t count) {
   uint32_t now = strip.now;
   f.t = (now - s.t0) * 0.001f; f.dt = (now - s.lastNow) * 0.001f; s.lastNow = now;
-  if (cubeBpm) {                                                 // tapped: follow the cube's beat clock
-    f.bpm = beatBpm * beatRate; f.beats = beatsAt(now);
-  } else {                                                       // no tap: the effect's own clock from its speed knob
-    f.bpm = 60.f + sg.speed * (120.f / 255.f); f.beats = f.t * f.bpm * (1.f / 60.f);
-  }
+  f.bpm = beatBpm * beatRate; f.beats = float(beatsAt(now));     // scripts follow the show pulse too
   f.beat = f.beats - floorf(f.beats);
   f.bars = f.beats * 0.25f; f.bar = f.bars - floorf(f.bars);
   f.step = floorf(f.bar * 16.f); f.beatInBar = floorf(f.bar * 4.f);
@@ -598,11 +607,16 @@ class CubeFxUsermod : public Usermod {
   void readFromJsonState(JsonObject& root) override {
     JsonObject o = root[F("cube")];
     if (o.isNull()) return;
-    if (!o[F("bpm")].isNull()) {
+    if (!o[F("bpm")].isNull()) {                                 // clock BPM; 0 / out of range = back to the default 120
       float b = o[F("bpm")] | 0.f;
-      if (b >= 30.f && b <= 300.f) { cubeBpm = uint16_t(b + 0.5f); beatRetime(b, beatRate); } else cubeBpm = 0;
+      beatRetime((b >= 30.f && b <= 300.f) ? b : 120.f, beatRate);
     }
-    if (!o[F("rate")].isNull()) { float r = o[F("rate")] | 1.f; if (r >= 0.25f && r <= 4.f) beatRetime(beatBpm, r); }
+    if (!o[F("rate")].isNull()) {                                // pulse rate: snaps to 1/8 1/4 1/2 1 2 4 8 16 (within 5 %), others are ignored
+      float r = o[F("rate")] | 1.f;
+      for (uint8_t k = 0; k < 8; k++) if (r >= kRates[k] * 0.95f && r <= kRates[k] * 1.05f) { beatRetime(beatBpm, kRates[k]); break; }
+    }
+    if (!o[F("acc")].isNull()) cubeAcc = jBool(o[F("acc")], cubeAcc);                 // accent colour on / off
+    if (!o[F("autobpm")].isNull()) cubeAutoBpm = jBool(o[F("autobpm")], cubeAutoBpm);  // follow the kick tempo
     if (o[F("down")] | false) beatAnchor = strip.now;          // beat 1 is now
     if (!o[F("nudge")].isNull()) beatAnchor += int32_t(o[F("nudge")] | 0);  // ms, positive = beats later
     if (o[F("modoff")] | false) for (auto& m : cubeMods) m.on = false;
@@ -649,13 +663,17 @@ class CubeFxUsermod : public Usermod {
     o[F("front")]       = cubeCfg.front;
     orderString(buf); o[F("order")] = buf;
     flagString(buf);  o[F("reversed")] = buf;
-    o[F("bpm")] = cubeBpm;
+    o[F("bpm")] = beatBpm;                                        // clock BPM (the show pulse is bpm x rate)
     o[F("ok")]  = cubeGeo && cubeGeo->orientationOk;
     o[F("vm")]  = 3;                                              // script inputs level: 3 = touch pos/seed/face, touch knobs
     JsonArray tka = o.createNestedArray(F("tk"));
     for (uint8_t k = 0; k < 4; k++) tka.add(cubeTouchK[k]);
     o[F("beat")] = beatsAt(strip.now);
     o[F("rate")] = beatRate;
+    o[F("acc")] = cubeAcc;                                        // accent colour on / off
+    o[F("autobpm")] = cubeAutoBpm;
+    o[F("abpm")] = cubeTempo.bpm;                                 // tempo estimated from kick onsets (0 = none yet)
+    o[F("aconf")] = cubeTempo.conf;                               // confidence of that estimate, 0..1
   }
 
   // Script slot status for the control page: name, ok, error, render time.

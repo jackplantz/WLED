@@ -190,7 +190,9 @@ static inline float graphDist(const Geo& g, const Led& L, uint8_t src) {
 //   uint32_t now, call; uint8_t speed, intensity, c1, c2, c3; bool o1, o2, o3; uint16_t len, start;
 //   uint32_t& step(); uint16_t& aux0(); uint16_t& aux1(); uint8_t* data(size_t);
 //   void set(uint16_t i, uint32_t rgb); uint32_t pal(uint8_t idx); bool usePal;
-//   uint16_t bpm (0 = use speed slider)
+//   float bpm            the show pulse in beats per minute (clock BPM x rate; 0 is treated as 120)
+//   double beats         beat clock position in pulses at c.now (continuous across BPM / rate changes)
+//   bool accOn           accent colour enabled (false: accentCol returns black)
 //   uint32_t accent()            colour slot 3 (black = white), used for accents
 //   bool audio(uint8_t out[16])  copies the 16 GEQ bands (0..255) when live audio is available, else returns false
 template <class C> static inline uint32_t colorAt(C& c, uint8_t idx, uint8_t bri) {
@@ -202,14 +204,24 @@ template <class C> static inline const Led* ledFor(C& c, const Geo& g, uint16_t 
   const Led* L = &g.led[gi];
   return L->edge < NUM_EDGES ? L : nullptr;
 }
+// The show pulse: BPM x rate. Every effect takes its timing from it (c.bpm is already BPM x rate).
 template <class C> static inline float beatsPerMs(C& c) {
-  float bpm = c.bpm ? c.bpm : 60.f + c.speed * (120.f / 255.f);   // slider: 60..180 BPM
+  float bpm = c.bpm > 0.f ? float(c.bpm) : 120.f;
   return bpm / 60000.f;
 }
 
 // ---------- shared helpers (colour rules, beat clock, faces) ----------
-template <class C> static inline uint32_t accentCol(C& c, uint8_t bri) { return scale(c.accent(), bri); }
+template <class C> static inline uint32_t accentCol(C& c, uint8_t bri) { return c.accOn ? scale(c.accent(), bri) : 0; }
+static inline int32_t ifloor(double x) { int32_t i = int32_t(x); return double(i) > x ? i - 1 : i; }
+static inline float frac(double x) { float f = float(x - double(ifloor(x))); return f >= 1.f ? 0.f : f; }       // fractional part 0..1 (double in, so long uptimes stay exact)
 
+// True once per pulse, locked to the beat clock (c.beats), and on the first frame. Uses SEGENV.step as the last pulse index.
+template <class C> static inline bool pulse(C& c) {
+  uint32_t n = uint32_t(ifloor(c.beats));
+  uint32_t& last = c.step();
+  if (c.call == 0 || n != last) { last = n; return true; }
+  return false;
+}
 // Fires true once per interval (ms). Uses SEGENV.step as the last tick; true on the first frame.
 template <class C> static inline bool ticker(C& c, uint32_t ms) {
   uint32_t& last = c.step();
@@ -295,22 +307,29 @@ template <class C> static void fxAxisTest(C& c, const Geo& g, const Config&) {
 
 // ---------- show effects ----------
 // Plane sweep. c1: direction (rise, right, back, diagonal, tumbling). intensity: thickness. c2: trail length.
-// o1: bounce instead of wrap. o2: two planes moving opposite ways.
+// speed: tilt (leans the plane from axis aligned toward the cube diagonal; in tumble mode toward the tumbling normal).
+// One sweep takes 4 pulses. o1: bounce instead of wrap. o2: two planes moving opposite ways.
 template <class C> static void fxPlaneSweep(C& c, const Geo& g, const Config&) {
   uint8_t mode = c.c1 / 52;                                         // 0..4
-  float tm = c.now * (0.00008f + c.speed * 0.0000035f);             // cycles
-  float ph = tm - int32_t(tm);
-  float pos = c.o1 ? (sinT(tm * 0.5f) * 1.35f) : (-1.35f + 2.7f * ph);
-  float dir = c.o1 ? (sinT(tm * 0.5f + 0.25f) >= 0.f ? 1.f : -1.f) : 1.f;   // direction of travel
+  float ph = frac(c.beats * 0.25);                                  // sweep phase, one sweep per 4 pulses
+  float hb = frac(c.beats * 0.125);                                 // bounce phase, one swing per 8 pulses
+  float tilt = c.speed * (1.f / 255.f);
   float th = 0.06f + c.intensity * (0.5f / 255.f);
-  float nx = 0, ny = 0, nz = 1;
+  float nx = 0, ny = 0, nz = 1;                                     // base normal
+  float tx = 0.57735f, ty = 0.57735f, tz = 0.57735f;                // normal it leans toward
   if (mode == 1) { nx = 1; nz = 0; }
   else if (mode == 2) { ny = 1; nz = 0; }
-  else if (mode == 3) { nx = ny = nz = 0.57735f; }
-  else if (mode == 4) {                                             // slowly tumbling normal
-    float a = tm * 0.31f, b = tm * 0.17f;
-    nx = sinT(a) * sinT(b + 0.25f); ny = sinT(a + 0.25f) * sinT(b + 0.25f); nz = sinT(b);
+  else if (mode == 3) { nx = ny = nz = 0.57735f; ty = -0.57735f; }
+  else if (mode == 4) {                                             // tumbling normal
+    float a = frac(c.beats * (0.25 * 0.31)), b = frac(c.beats * (0.25 * 0.17));
+    tx = sinT(a) * sinT(b + 0.25f); ty = sinT(a + 0.25f) * sinT(b + 0.25f); tz = sinT(b);
   }
+  nx += (tx - nx) * tilt; ny += (ty - ny) * tilt; nz += (tz - nz) * tilt;
+  float nl = CUBE_SQRTF(nx * nx + ny * ny + nz * nz);
+  if (nl > 0.001f) { nx /= nl; ny /= nl; nz /= nl; }
+  float ext = 0.35f + (nx < 0 ? -nx : nx) + (ny < 0 ? -ny : ny) + (nz < 0 ? -nz : nz);   // how far the plane travels
+  float pos = c.o1 ? (sinT(hb) * ext) : (-ext + 2.f * ext * ph);
+  float dir = c.o1 ? (sinT(hb + 0.25f) >= 0.f ? 1.f : -1.f) : 1.f;   // direction of travel
   float trail = 0.05f + c.c2 * (1.6f / 255.f);                     // trail length in world units
   auto planeLevel = [&](float d, float p, float dr) {
     float off = (d - p) * dr;                                       // > 0 ahead of the plane, < 0 behind it
@@ -326,31 +345,40 @@ template <class C> static void fxPlaneSweep(C& c, const Geo& g, const Config&) {
     float e = planeLevel(d, pos, dir);
     if (c.o2) { float e2 = planeLevel(d, -pos, -dir); if (e2 > e) e = e2; }
     uint32_t col = colorAt(c, uint8_t(40 + e * 215.f), u8(e));
-    if (e > 0.92f) col = addSat(col, accentCol(c, u8((e - 0.92f) * 7.f)));    // accent on the plane core
+    if (e > 0.75f) col = addSat(col, accentCol(c, u8((e - 0.75f) * 4.f)));    // accent on the plane core
     c.set(i, col);
   }
 }
 
-// Root lightning: a strike grows from a corner along the edges, branches arrive at random delays, the whole
-// network flashes when the strike completes and then fades. c1: source corner (0..7), o1: random corner per strike.
-// speed: growth speed, intensity: strike rate, c2: glow of the root network between strikes.
+// Root lightning: a strike lands on every pulse and grows from a corner along the edges. A trunk of three edges always
+// reaches the far corner; the other edges join as side branches. The whole network flashes when the strike completes and fades.
+// c1: source corner (0..7), o1: random corner per strike. speed: growth (share of the pulse the strike needs to arrive),
+// intensity: branching (side branches), c2: glow of the root network between strikes.
 template <class C> static void fxRootLightning(C& c, const Geo& g, const Config&) {
-  uint8_t* d = c.data(NUM_EDGES + 1);
+  uint8_t* d = c.data(NUM_EDGES + 2);
   if (!d) return;
-  uint32_t grow = 220 + (255 - c.speed) * 6;                        // ms to reach the far corner
-  uint32_t gap  = 150 + (255 - c.intensity) * 9;                    // pause between strikes
-  uint32_t& st = c.step();
-  if (c.call == 0 || c.now - st > grow * 2 + gap) {                 // new strike
-    st = c.now;
+  if (pulse(c)) {                                                   // new strike on the pulse
     for (int e = 0; e < NUM_EDGES; e++) d[e] = CUBE_RAND8();
     d[NUM_EDGES] = c.o1 ? (CUBE_RAND8() & 7) : (c.c1 >> 5);
+    d[NUM_EDGES + 1] = CUBE_RAND8() % 6;                            // order the trunk flips the three corner bits in
   }
-  float el = float(c.now - st);
-  float front = el / grow * 3.4f;                                   // in edge lengths
-  float fade = el > grow ? clamp01(1.f - (el - grow) / float(grow)) : 1.f;
-  float flash = (el > grow && el < grow + 90.f) ? 1.f - (el - grow) / 90.f : 0.f;
+  static const uint8_t ORD[6][3] = {{4, 2, 1}, {4, 1, 2}, {2, 4, 1}, {2, 1, 4}, {1, 4, 2}, {1, 2, 4}};
   uint8_t src = d[NUM_EDGES];
+  bool trunk[NUM_EDGES];
+  for (int e = 0; e < NUM_EDGES; e++) trunk[e] = false;
+  { uint8_t q = src, o = d[NUM_EDGES + 1] % 6;
+    for (int k = 0; k < 3; k++) {
+      uint8_t q2 = q ^ ORD[o][k];
+      for (int e = 0; e < NUM_EDGES; e++) if ((g.edgeA[e] == q && g.edgeB[e] == q2) || (g.edgeA[e] == q2 && g.edgeB[e] == q)) trunk[e] = true;
+      q = q2;
+    } }
+  float pf = frac(c.beats);                                         // position inside this pulse
+  float grow = 0.15f + (255 - c.speed) * (0.6f / 255.f);            // pulse share the front needs to reach the far corner (flash 0.12, then the fade)
+  float front = pf / grow * 3.4f;                                   // in edge lengths
+  float fade = pf > grow ? clamp01(1.f - (pf - grow) / (1.f - grow)) : 1.f;
+  float flash = (pf > grow && pf < grow + 0.12f) ? 1.f - (pf - grow) / 0.12f : 0.f;
   float glow = c.c2 * (0.22f / 255.f);
+  float thr = c.intensity * (215.f / 255.f);                        // side branches light up when their random value is below this
   uint16_t tq = uint16_t(c.now >> 3);
   for (uint16_t i = 0; i < c.len; i++) {
     const Led* L = ledFor(c, g, i);
@@ -359,7 +387,7 @@ template <class C> static void fxRootLightning(C& c, const Geo& g, const Config&
     float base = glow * (0.35f + CUBE_NOISE8(uint16_t((L->x + 128) * 6), uint16_t((L->z + 128) * 6 + tq), uint16_t((L->y + 128) * 6)) / 255.f);
     uint32_t baseCol = colorAt(c, u8(0.32f), u8(base));
     uint8_t r = d[L->edge];
-    if (r > 215) { c.set(i, baseCol); continue; }                   // this branch stays dark for this strike
+    if (!trunk[L->edge] && r > thr) { c.set(i, baseCol); continue; }   // this branch stays dark for this strike
     float dist = graphDist(g, *L, src) + r * (0.6f / 255.f);
     if (dist > front) { c.set(i, baseCol); continue; }
     float behind = front - dist;
@@ -367,29 +395,31 @@ template <class C> static void fxRootLightning(C& c, const Geo& g, const Config&
     e = e * fade + flash * 0.8f;
     e *= 0.75f + (CUBE_RAND8() & 63) * (0.25f / 63.f);              // crackle
     uint32_t col = addSat(baseCol, colorAt(c, u8(0.25f + e * 0.75f), u8(e)));
-    if (flash > 0.f) col = addSat(col, accentCol(c, u8(flash * 0.6f)));   // accent flash when the strike completes
+    float ha = behind < 0.2f ? (1.f - behind * 5.f) * 0.5f * fade : 0.f;   // accent on the bolt head
+    float aa = flash * 0.6f; if (ha > aa) aa = ha;
+    if (aa > 0.f) col = addSat(col, accentCol(c, u8(aa)));
     c.set(i, col);
   }
 }
 
-// Corner pulse: on every beat a spherical shell expands from a corner through the cube.
-// speed: BPM (60..180, or the tapped BPM), intensity: shell thickness, c1: expansion speed, c2: wake length,
+// Corner pulse: on every pulse a spherical shell expands from a corner through the cube, followed by echo shells.
+// speed: echoes (0..3 trailing shells behind each pulse), intensity: shell thickness, c1: expansion speed, c2: wake length,
 // o1: random corner, else walks all 8 corners.
 template <class C> static void fxCornerPulse(C& c, const Geo& g, const Config&) {
   struct Shell { uint32_t t0; uint8_t corner, hue; };
   constexpr int NS = 4;
   Shell* sh = reinterpret_cast<Shell*>(c.data(sizeof(Shell) * NS));
   if (!sh) return;
-  float bpms = beatsPerMs(c);
-  uint32_t beatMs = uint32_t(1.f / bpms);
-  uint32_t& last = c.step();
-  if (c.call == 0) { for (int k = 0; k < NS; k++) sh[k].t0 = 0; last = c.now - beatMs; }
-  if (c.now - last >= beatMs) {
-    last += beatMs; if (c.now - last > beatMs) last = c.now;
-    uint16_t& n = c.aux0(); n++;
+  float beatMs = 1.f / beatsPerMs(c);
+  if (c.call == 0) for (int k = 0; k < NS; k++) sh[k].t0 = 0;
+  if (pulse(c)) {
+    uint16_t n = uint16_t(ifloor(c.beats));
     Shell& s = sh[n % NS];
-    s.t0 = c.now; s.corner = c.o1 ? (CUBE_RAND8() & 7) : uint8_t(n & 7); s.hue = uint8_t(n * 37);
+    uint32_t sinceBeat = uint32_t(frac(c.beats) * beatMs);
+    s.t0 = c.now - sinceBeat; if (!s.t0) s.t0 = 1;
+    s.corner = c.o1 ? (CUBE_RAND8() & 7) : uint8_t(n & 7); s.hue = uint8_t(n * 37);
   }
+  int ne = c.speed >> 6;                                              // echoes 0..3
   float th = 0.12f + c.intensity * (0.5f / 255.f);
   float vel = 3.6f / (beatMs * (0.8f + c.c1 * (2.2f / 255.f)));      // c1: crossing time 0.8..3 beats
   float tail = c.c2 * (1.2f / 255.f);                                // c2: wake left behind the shell
@@ -399,35 +429,46 @@ template <class C> static void fxCornerPulse(C& c, const Geo& g, const Config&) 
     uint32_t col = 0;
     for (int k = 0; k < NS; k++) {
       if (!sh[k].t0) continue;
-      float r = (c.now - sh[k].t0) * vel;
-      if (r > 4.f) continue;
+      float r0 = (c.now - sh[k].t0) * vel;
+      if (r0 > 4.f) continue;
       const float* P = g.cornerW[sh[k].corner];
       float dx = wx(*L) - P[0], dy = wy(*L) - P[1], dz = wz(*L) - P[2];
       float dist = CUBE_SQRTF(dx * dx + dy * dy + dz * dz);
-      float e0 = clamp01(1.f - (dist > r ? dist - r : r - dist) / th);
-      if (dist < r && tail > 0.f) { float et = clamp01(1.f - (r - dist) / (th + tail)) * 0.6f; if (et > e0) e0 = et; }
-      float e = e0 * clamp01(1.2f - r / 3.6f);
-      if (e > 0.f) {
-        col = addSat(col, colorAt(c, c.usePal ? uint8_t(sh[k].hue + dist * 40.f) : u8(0.3f + e * 0.7f), u8(e)));
-        if (e0 > 0.9f) col = addSat(col, accentCol(c, u8((e0 - 0.9f) * 5.f * e)));   // accent on the leading edge
+      float wgt = 1.f;
+      for (int q = 0; q <= ne; q++, wgt *= 0.55f) {
+        float r = r0 - q * 0.42f;                                    // echoes trail the leading shell
+        if (r <= 0.f) break;
+        float e0 = clamp01(1.f - (dist > r ? dist - r : r - dist) / th);
+        if (dist < r && tail > 0.f && q == 0) { float et = clamp01(1.f - (r - dist) / (th + tail)) * 0.6f; if (et > e0) e0 = et; }
+        e0 *= wgt;
+        float e = e0 * clamp01(1.2f - r0 / 3.6f);
+        if (e > 0.f) {
+          col = addSat(col, colorAt(c, c.usePal ? uint8_t(sh[k].hue + dist * 40.f) : u8(0.3f + e * 0.7f), u8(e)));
+          if (e0 > 0.76f) col = addSat(col, accentCol(c, u8((e0 - 0.76f) * 4.f * e)));   // accent on the leading edge
+        }
       }
     }
     c.set(i, col);
   }
 }
 
-// Interference: point sources drift inside the cube, their waves add up into moving bands.
-// speed: wave speed, c1: wavelength, intensity: contrast, c2: source drift, o1: three sources instead of two.
+// Interference: point sources drift inside the cube, their waves add up into moving bands. The waves move with the pulse
+// (one wavelength per 4 pulses). speed: spacing (distance between the sources), c1: wavelength, intensity: contrast,
+// c2: source drift, o1: three sources instead of two.
 template <class C> static void fxInterference(C& c, const Geo& g, const Config&) {
-  float t = c.now * 0.001f;
-  float w = 0.15f + c.speed * (1.2f / 255.f);
+  float wph = frac(c.beats * 0.25);                                  // wave phase, turns
   float k = 0.8f + c.c1 * (3.5f / 255.f);
   int ns = c.o1 ? 3 : 2;
   float drift = 0.25f + c.c2 * (1.5f / 255.f);                       // c2: how fast the sources drift
+  float sp = 0.1f + c.speed * (0.8f / 255.f);                        // distance of each source from the middle
+  static const float DIR[3][3] = {{-0.7f, -0.5f, -0.4f}, {0.7f, 0.5f, 0.4f}, {0.1f, 0.8f, -0.6f}};
+  double tb = c.beats * 0.5;                                         // drift clock: seconds at 120 BPM
   float S[3][3];
   for (int s = 0; s < ns; s++) {
-    float a = t * (0.05f + s * 0.031f) * drift + s * 0.33f;
-    S[s][0] = 0.8f * sinT(a); S[s][1] = 0.8f * sinT(a * 1.3f + 0.25f); S[s][2] = 0.8f * sinT(a * 0.7f + 0.5f);
+    double a = tb * double((0.05f + s * 0.031f) * drift) + s * 0.33;
+    S[s][0] = 0.35f * sinT(frac(a)) + sp * DIR[s][0];
+    S[s][1] = 0.35f * sinT(frac(a * 1.3 + 0.25)) + sp * DIR[s][1];
+    S[s][2] = 0.35f * sinT(frac(a * 0.7 + 0.5)) + sp * DIR[s][2];
   }
   float gamma = 1.f + c.intensity * (5.f / 255.f);
   for (uint16_t i = 0; i < c.len; i++) {
@@ -436,19 +477,20 @@ template <class C> static void fxInterference(C& c, const Geo& g, const Config&)
     float v = 0;
     for (int s = 0; s < ns; s++) {
       float dx = wx(*L) - S[s][0], dy = wy(*L) - S[s][1], dz = wz(*L) - S[s][2];
-      v += sinT(CUBE_SQRTF(dx * dx + dy * dy + dz * dz) * k - t * w);
+      v += sinT(CUBE_SQRTF(dx * dx + dy * dy + dz * dz) * k - wph);
     }
     float e = clamp01((v / ns + 1.f) * 0.5f);
     float b = e; for (float p = 1.f; p < gamma; p += 1.f) b *= e;    // contrast
     uint32_t col = colorAt(c, u8(e), u8(b));
-    if (e > 0.9f) col = addSat(col, accentCol(c, u8((e - 0.9f) * 5.f * b)));   // accent on the crests
+    if (e > 0.82f) col = addSat(col, accentCol(c, u8((e - 0.82f) * 5.5f * (0.4f + 0.6f * b))));   // accent on the crests
     c.set(i, col);
   }
 }
 
-// Noise field: slow 3D noise flowing through the cube. speed: flow, c1: scale, intensity: contrast, c2: sparseness, o1: rise upward.
+// Noise field: slow 3D noise flowing through the cube. The flow follows the pulse (scaled by BPM / 120) plus a fine drift.
+// speed: drift (extra flow on top of the pulse), c1: scale, intensity: contrast, c2: sparseness, o1: rise upward.
 template <class C> static void fxNoiseField(C& c, const Geo& g, const Config&) {
-  uint32_t t = c.now * (1 + c.speed / 16);
+  uint32_t t = uint32_t(int64_t(c.beats * 1500.0)) + ((c.now * uint32_t(c.speed)) >> 5);   // pulse flow + fine drift
   float sc = 40.f + c.c1 * (220.f / 255.f), thr = c.c2 * (0.5f / 255.f);
   for (uint16_t i = 0; i < c.len; i++) {
     const Led* L = ledFor(c, g, i);
@@ -460,35 +502,35 @@ template <class C> static void fxNoiseField(C& c, const Geo& g, const Config&) {
     float e = clamp01((n - 128) * (1.f + c.intensity / 64.f) / 255.f + 0.5f);
     e = clamp01((e - thr) / (1.f - thr));                            // c2: raise the black level, sparser light
     uint32_t col = colorAt(c, u8(e), u8(e * e));
-    if (e > 0.9f) col = addSat(col, accentCol(c, u8((e - 0.9f) * 6.f * e)));
+    if (e > 0.8f) col = addSat(col, accentCol(c, u8((e - 0.8f) * 5.f * e)));
     c.set(i, col);
   }
 }
 
-// BPM strobe: on each beat one group of edges flashes (verticals, top, bottom, front, back, left, right, all).
-// speed: BPM (or tapped BPM), intensity: decay length, c1: chase along the edges, c2: flicker, o1: double time, o2: random group order.
+// BPM strobe: on each pulse one group of edges flashes (verticals, top, bottom, front, back, left, right, all).
+// speed: burst (1..4 rapid flashes per hit), intensity: decay length, c1: chase along the edges, c2: flicker,
+// o1: accent only (flash in the accent colour), o2: random group order.
 template <class C> static void fxBpmStrobe(C& c, const Geo& g, const Config&) {
   static const uint8_t SEQ[8] = {GRP_VERT, GRP_TOP, GRP_BOTTOM, GRP_FRONT, GRP_BACK, GRP_LEFT, GRP_RIGHT, 0xFF};
-  float bpms = beatsPerMs(c) * (c.o1 ? 2.f : 1.f);
-  uint32_t beatMs = uint32_t(1.f / bpms);
-  uint32_t& last = c.step();
-  if (c.call == 0) last = c.now;
-  if (c.now - last >= beatMs) {
-    last += beatMs; if (c.now - last > beatMs) last = c.now;
-    c.aux0() = c.o2 ? (CUBE_RAND8() & 7) : uint16_t((c.aux0() + 1) & 7);
-  }
+  if (pulse(c)) c.aux0() = c.o2 ? (CUBE_RAND8() & 7) : uint16_t(ifloor(c.beats) & 7);
   uint8_t grp = SEQ[c.aux0() & 7];
-  float age = float(c.now - last) / beatMs;
+  int burst = 1 + (c.speed >> 6);                                   // flashes per hit
+  float age = frac(frac(c.beats) * burst);                          // position inside the current flash
   float decay = 0.08f + c.intensity * (0.85f / 255.f);
   float ch = c.c1 * (0.4f / 255.f), fl = c.c2 * (0.85f / 255.f);   // c1: flash chases along the edges, c2: flicker
   bool off = (c.now / 20) & 1;
+  bool accOnly = c.o1 && c.accOn;
   for (uint16_t i = 0; i < c.len; i++) {
     const Led* L = ledFor(c, g, i);
     if (!L || !(g.edgeGroup[L->edge] & grp)) { c.set(i, 0); continue; }
     float delay = ch * (L->t * (1.f / 255.f)), e = age < delay ? 0.f : clamp01(1.f - (age - delay) / decay);
     if (off) e *= 1.f - fl;
-    uint32_t col = colorAt(c, c.usePal ? uint8_t(c.aux0() * 32) : u8(0.55f + e * 0.45f), u8(e));
-    if (e > 0.85f) col = addSat(col, accentCol(c, u8((e - 0.85f) * 4.f)));
+    uint32_t col;
+    if (accOnly) col = scale(c.accent(), u8(e));
+    else {
+      col = colorAt(c, c.usePal ? uint8_t(c.aux0() * 32) : u8(0.55f + e * 0.45f), u8(e));
+      if (e > 0.7f) col = addSat(col, accentCol(c, u8((e - 0.7f) * 3.3f)));
+    }
     c.set(i, col);
   }
 }
@@ -496,26 +538,25 @@ template <class C> static void fxBpmStrobe(C& c, const Geo& g, const Config&) {
 // ---------- new effects, batch 1 ----------
 // Waveguide: a pulse plucked on one edge runs to the corner, splits into the other two edges (2/3 passes, -1/3 reflects),
 // bounces back and rings out. 24 cells per edge, one right-moving and one left-moving wave per edge.
-// speed: wave speed, intensity: damping, c1: pulse width, c2: pluck every 1..8 beats. o1: random edge, o2: signed two-colour display.
+// speed: travel speed (cells per second at 120 BPM, scaled by the pulse), intensity: damping, c1: pulse width,
+// c2: pluck every 1..8 pulses (on the pulse). o1: random edge, o2: signed two-colour display.
 template <class C> static void fxWaveguide(C& c, const Geo& g, const Config&) {
   constexpr int N = 24;
-  struct WG { uint32_t last; uint16_t acc, pad; int16_t r[NUM_EDGES][N]; int16_t l[NUM_EDGES][N]; };
+  struct WG { uint32_t last, acc; int16_t r[NUM_EDGES][N]; int16_t l[NUM_EDGES][N]; };
   WG* w = reinterpret_cast<WG*>(c.data(sizeof(WG)));
   if (!w) return;
   auto clamp16 = [](int32_t v) -> int16_t { return int16_t(v > 32000 ? 32000 : (v < -32000 ? -32000 : v)); };
   uint32_t dt = c.call == 0 ? 0 : c.now - w->last; w->last = c.now; if (dt > 100) dt = 100;
-  if (ticker(c, beatMsOf(c))) {
-    uint16_t every = 1 + (c.c2 >> 5);
-    uint16_t& n = c.aux0();
+  if (pulse(c)) {
+    uint32_t every = 1 + (c.c2 >> 5), n = uint32_t(ifloor(c.beats));
     if (n % every == 0) {
       uint8_t e = c.o1 ? uint8_t(CUBE_RAND8() % NUM_EDGES) : uint8_t((n / every) % 3);   // edges 0..2 leave corner 000
       int hw = 2 + (c.c1 * 6) / 255, m = c.o1 ? N / 2 : 3;
       for (int k = 0; k < N; k++) { int dd = k > m ? k - m : m - k; if (dd < hw) w->r[e][k] = clamp16(w->r[e][k] + (9000 * (hw - dd)) / hw); }
     }
-    n++;
   }
-  w->acc += uint16_t(dt * (12 + (c.speed * 50) / 255));
-  int steps = w->acc / 1000; w->acc %= 1000; if (steps > 6) steps = 6;
+  w->acc += uint32_t(float(dt) * (float(12 + (c.speed * 50) / 255) * (beatsPerMs(c) * 500.f)));   // cells x 1000, travel follows the pulse
+  int steps = int(w->acc / 1000); w->acc %= 1000; if (steps > 12) steps = 12;
   const int32_t dm = 255 - (c.intensity * 5) / 255;
   for (int s = 0; s < steps; s++) {
     int16_t inc[NUM_EDGES][2];
@@ -546,31 +587,34 @@ template <class C> static void fxWaveguide(C& c, const Geo& g, const Config&) {
     float v = float((s0 * (255 - f) + s1 * f) / 255) * (1.f / 7000.f);
     float e = clamp01(v < 0.f ? -v : v);
     uint32_t col = c.o2 ? signedCol(c, v) : colorAt(c, u8(0.15f + e * 0.85f), u8(e));
-    if (L->t < 14 || L->t > 241) col = addSat(col, accentCol(c, u8(e * 0.6f)));   // flash at the junctions
+    if (L->t < 18 || L->t > 237) col = addSat(col, accentCol(c, u8(e * 0.85f)));   // flash at the junctions
     c.set(i, col);
   }
 }
 
 // Synchrony: one oscillator per corner (Kuramoto), coupled along the 12 edges. Edges show the phase running between their
 // two corners: travelling bands when out of step, one pulse on the beat when locked.
-// speed: BPM, intensity: coupling, c1: spread of natural frequencies, c2: pulse width.
-// o1: scramble phases every 8 beats, o2: antiphase (checkerboard), o3: colour by phase.
+// speed: beat pull (how strongly every corner is pulled toward the show pulse), intensity: coupling, c1: spread of natural
+// frequencies, c2: pulse width. o1: scramble phases every 8 pulses, o2: antiphase (checkerboard), o3: colour by phase.
 template <class C> static void fxSynchrony(C& c, const Geo& g, const Config&) {
   struct SY { float ph[8]; uint32_t last; };
   SY* s = reinterpret_cast<SY*>(c.data(sizeof(SY)));
   if (!s) return;
   uint32_t dt = c.call == 0 ? 0 : c.now - s->last; s->last = c.now; if (dt > 100) dt = 100;
   if (c.call == 0) for (int k = 0; k < 8; k++) s->ph[k] = CUBE_RAND8() * (1.f / 256.f);
-  if (ticker(c, beatMsOf(c))) {
-    uint16_t& n = c.aux0(); n++;
+  if (pulse(c)) {
+    int32_t n = ifloor(c.beats);
     if (c.o1 && (n & 7) == 0) for (int k = 0; k < 8; k++) s->ph[k] = CUBE_RAND8() * (1.f / 256.f);
   }
   float dtb = dt * beatsPerMs(c), K = c.intensity * (0.2f / 255.f), spread = c.c1 * (0.3f / 255.f);
+  float pull = c.speed * (1.f / 255.f), bph = frac(c.beats);        // pull toward the pulse phase
   float nx[8];
   for (int k = 0; k < 8; k++) {
     float om = 1.f + spread * ((((k * 37 + 11) & 31) - 15.5f) * (1.f / 15.5f)), sum = 0.f;
     for (int bit = 1; bit <= 4; bit <<= 1) sum += sinT(s->ph[k ^ bit] - s->ph[k] - (c.o2 ? 0.5f : 0.f));
-    nx[k] = wrap01(s->ph[k] + (om + K * sum) * dtb);
+    float tgt = bph + ((c.o2 && popcount3(uint8_t(k)) & 1) ? 0.5f : 0.f);
+    sum = K * sum + pull * sinT(tgt - s->ph[k]);
+    nx[k] = wrap01(s->ph[k] + (om + sum) * dtb);
   }
   for (int k = 0; k < 8; k++) s->ph[k] = nx[k];
   float re = 0.f, im = 0.f;
@@ -586,33 +630,39 @@ template <class C> static void fxSynchrony(C& c, const Geo& g, const Config&) {
     float phl = wrap01(pa + d * (L->t * (1.f / 255.f)));
     float e = clamp01(1.f - phl / width);
     uint32_t col = c.o3 ? colorAt(c, u8(phl), u8(e)) : colorAt(c, u8(0.25f + e * 0.75f), u8(e));
-    if (R > 0.6f && e > 0.5f) col = addSat(col, accentCol(c, u8((e - 0.5f) * 2.f * (R - 0.6f) * 2.5f)));
+    float ra = clamp01((R - 0.55f) * 3.f);
+    if (ra > 0.f && e > 0.5f) col = addSat(col, accentCol(c, u8((e - 0.5f) * 2.f * ra)));
     c.set(i, col);
   }
 }
 
 // Edge Modes: every edge is a string with fixed ends, vibrating in its own harmonic. c1 raises the harmonic order (1..12 nodes)
-// so at high settings the whole cube shows one standing-wave lattice. speed: vibration rate, intensity: mode spread between
-// axes, c2: beating (second harmonic mixed in). o1: pluck on beat (one axis at a time), o2: signed two-colour, o3: spread by tree depth.
+// so at high settings the whole cube shows one standing-wave lattice. The oscillation follows the pulse (one fundamental cycle
+// per 4 pulses). speed: pluck strength (how hard each pulse plucks one axis; in "pluck on beat" mode the other edges sink to a
+// quiet floor), intensity: mode spread between axes, c2: beating (second harmonic mixed in).
+// o1: pluck on beat (one axis at a time), o2: signed two-colour, o3: spread by tree depth.
+// Accent: tints the antinodes (wave peaks) and flashes the plucked edges.
 template <class C> static void fxEdgeModes(C& c, const Geo& g, const Config&) {
-  uint32_t beatMs = beatMsOf(c);
-  if (c.o1 && ticker(c, beatMs)) c.aux0()++;
-  float age = c.o1 ? float(c.now - c.step()) : 0.f;
+  float ab = frac(c.beats);                                           // age of the last pluck in pulses
+  int32_t pn = ifloor(c.beats);
+  uint8_t pax = uint8_t(((pn % 3) + 3) % 3);                          // axis plucked on this pulse
+  float ps = c.speed * (1.f / 255.f);
   int n0 = 1 + (c.c1 * 11) / 255, sp = c.intensity >> 6;
-  float tm = c.now * (0.00008f + c.speed * 0.0000035f), mix = c.c2 * (0.6f / 255.f);
-  float cs1[NUM_EDGES], cs2[NUM_EDGES], amp[NUM_EDGES]; uint8_t md[NUM_EDGES];
+  float mix = c.c2 * (0.6f / 255.f);
+  float cs1[NUM_EDGES], cs2[NUM_EDGES], amp[NUM_EDGES], fla[NUM_EDGES]; uint8_t md[NUM_EDGES];
+  double tb = c.beats * 0.25;
+  float d = clamp01(1.f - ab / (c.o1 ? 2.f : 1.f)); d *= d;
+  float fl = clamp01(1.f - ab / 0.3f);
   for (int e = 0; e < NUM_EDGES; e++) {
     uint8_t axis = edgeAxis(g, e), depth = popcount3(g.edgeA[e]);
     int n = n0 + (c.o3 ? depth : axis) * sp;
     float sgn = (depth & 1) ? -1.f : 1.f;
     md[e] = uint8_t(n);
-    cs1[e] = sgn * sinT(tm * (1.f + (n - 1) * 0.35f) + 0.25f);
-    cs2[e] = sgn * sinT(tm * (1.f + n * 0.35f) + 0.25f);
-    amp[e] = 1.f;
-    if (c.o1) {
-      float d = clamp01(1.f - age / (beatMs * 2.f)); d *= d;
-      amp[e] = (axis == c.aux0() % 3) ? 0.18f + 0.82f * d : 0.18f;
-    }
+    cs1[e] = sgn * sinT(frac(tb * (1.0 + (n - 1) * 0.35)) + 0.25f);
+    cs2[e] = sgn * sinT(frac(tb * (1.0 + n * 0.35)) + 0.25f);
+    if (c.o1) { float fl0 = 0.45f - 0.3f * ps; amp[e] = (axis == pax) ? fl0 + (1.f - fl0) * d : fl0; }
+    else amp[e] = 1.f - 0.4f * ps * (1.f - d);
+    fla[e] = (axis == pax) ? fl * (0.3f + 0.7f * ps) : 0.f;
   }
   for (uint16_t i = 0; i < c.len; i++) {
     const Led* L = ledFor(c, g, i);
@@ -620,37 +670,49 @@ template <class C> static void fxEdgeModes(C& c, const Geo& g, const Config&) {
     uint8_t e = L->edge; float tf = L->t * (1.f / 255.f), n = md[e];
     float v = ((1.f - mix) * sinT(0.5f * n * tf) * cs1[e] + mix * sinT(0.5f * (n + 1.f) * tf) * cs2[e]) * amp[e];
     float a = clamp01(v < 0.f ? -v : v);
-    c.set(i, c.o2 ? signedCol(c, v) : colorAt(c, u8(0.2f + a * 0.8f), u8(a)));
+    uint32_t col = c.o2 ? signedCol(c, v) : colorAt(c, u8(0.2f + a * 0.8f), u8(a));
+    if (a > 0.8f) col = addSat(col, accentCol(c, u8((a - 0.8f) * 4.f)));   // antinodes
+    if (fla[e] > 0.f) col = addSat(col, accentCol(c, u8(fla[e] * 0.7f * (0.25f + 0.75f * (a > 0.35f ? 1.f : a * (1.f / 0.35f))))));   // plucked edge
+    c.set(i, col);
   }
 }
 
-// Face Walk: one face (its 4 edges) lights, then a random neighbouring face while the previous one fades out.
-// speed: BPM, intensity: fade length, c1: beats per step (1..8), c2: hot spot (edge centres brighter than ends).
-// o1: accent flash on arrival, o2: never step straight back.
+// Face Walk: faces light up one after another, stepping on every pulse to a random neighbouring face (or, now and then, the
+// opposite one) while the face that drops out fades away. speed: faces lit (1..3, the newest faces stay lit), intensity: fade
+// length, c1: jump (chance to jump to the opposite face instead of a neighbour), c2: hot spot (edge centres brighter than ends).
+// o1: no arrival flash (the flash is on by default), o2: never step straight back.
 template <class C> static void fxFaceWalk(C& c, const Geo& g, const Config&) {
-  struct FW { uint8_t cur, prev, cnt, pad; uint32_t t0; };
+  struct FW { uint8_t h[4], pad[4]; };                               // h[0] = current face, h[1..] older faces, 255 = none
   FW* s = reinterpret_cast<FW*>(c.data(sizeof(FW)));
   if (!s) return;
-  uint32_t beatMs = beatMsOf(c), stepMs = beatMs * (1 + (c.c1 >> 5));
-  if (c.call == 0) { s->cur = CUBE_RAND8() % 6; s->prev = 255; s->t0 = c.now; s->cnt = 0; }
-  else if (c.now - s->t0 >= stepMs) {
-    s->t0 += stepMs; if (c.now - s->t0 > stepMs) s->t0 = c.now;
-    uint8_t a = s->cur >> 1, r = CUBE_RAND8() & 3, nf;
+  bool tick = pulse(c);
+  if (c.call == 0) { s->h[0] = CUBE_RAND8() % 6; s->h[1] = s->h[2] = s->h[3] = 255; }
+  else if (tick) {
+    uint8_t cur = s->h[0], a = cur >> 1, r = CUBE_RAND8() & 3, nf = 0;
+    bool jump = CUBE_RAND8() < c.c1;
     for (int tries = 0; tries < 2; tries++) {
-      nf = uint8_t((((r >> 1) ? (a + 2) : (a + 1)) % 3) * 2 + (r & 1));
-      if (!(c.o2 && nf == s->prev)) break;
-      r ^= 2;
+      nf = jump ? uint8_t(cur ^ 1) : uint8_t((((r >> 1) ? (a + 2) : (a + 1)) % 3) * 2 + (r & 1));
+      if (!(c.o2 && nf == s->h[1])) break;
+      r ^= 2; jump = false;
     }
-    s->prev = s->cur; s->cur = nf; s->cnt++;
+    s->h[3] = s->h[2]; s->h[2] = s->h[1]; s->h[1] = cur; s->h[0] = nf;
   }
-  uint32_t age = c.now - s->t0;
-  float fadeMs = beatMs * (0.1f + c.intensity * (1.9f / 255.f));
-  float pl = s->prev < 6 ? clamp01(1.f - age / fadeMs) : 0.f, flash = c.o1 ? clamp01(1.f - age / 110.f) : 0.f;
+  int nl = 1 + (c.speed * 3) / 256;                                  // faces lit, 1..3
+  float age = frac(c.beats);                                         // pulses since the last step
+  float fadeP = 0.1f + c.intensity * (1.9f / 255.f);
+  float pl = clamp01(1.f - age / fadeP), flash = c.o1 ? 0.f : clamp01(1.f - age / 0.22f);
   float lvl[NUM_EDGES], fl[NUM_EDGES]; uint8_t idx[NUM_EDGES];
   for (int e = 0; e < NUM_EDGES; e++) {
-    bool oc = edgeOnFace(g, e, s->cur), op = s->prev < 6 && edgeOnFace(g, e, s->prev);
-    lvl[e] = oc ? 1.f : (op ? pl : 0.f); fl[e] = oc ? flash : 0.f;
-    idx[e] = uint8_t(((oc ? s->cur : s->prev) & 7) * 42 + 21);
+    lvl[e] = 0.f; fl[e] = 0.f; idx[e] = 0;
+    for (int k = 0; k < nl; k++) {
+      uint8_t f = s->h[k];
+      if (f >= 6 || !edgeOnFace(g, e, f)) continue;
+      float v = 1.f - 0.22f * k;
+      if (v > lvl[e]) { lvl[e] = v; idx[e] = uint8_t((f & 7) * 42 + 21); }
+      if (k == 0) fl[e] = flash;
+    }
+    uint8_t f = s->h[nl];
+    if (f < 6 && edgeOnFace(g, e, f) && pl > lvl[e]) { lvl[e] = pl; idx[e] = uint8_t((f & 7) * 42 + 21); }
   }
   float hs = c.c2 * (0.8f / 255.f);
   for (uint16_t i = 0; i < c.len; i++) {
@@ -665,18 +727,19 @@ template <class C> static void fxFaceWalk(C& c, const Geo& g, const Config&) {
 }
 
 // Root EQ: audio reactive on WLED's audio-reactive usermod (16 GEQ bands); without audio data it runs on a spectrum simulated
-// from the cube BPM. c1 picks the mode: 0..85 tree (bass at the root corner, highs at the far tips), 86..171 edge centres
+// from the show pulse. c1 picks the mode: 0..85 tree (bass at the root corner, highs at the far tips), 86..171 edge centres
 // (each edge pulses outward from its centre on its own band), 172..255 posts (the 4 vertical edges are bar meters; a full bar
-// flashes only that post's top corner). speed: BPM for the simulation, intensity: sensitivity, c2: decay.
+// flashes only that post's top corner). speed: tilt (low vs high band balance: low values favour the bass bands, high values the
+// treble), intensity: sensitivity, c2: decay.
 // o1: peak hold marks, o2: sparkle on the highs, o3: idle glow.
 template <class C> static void simBands(C& c, uint8_t b[16]) {
-  float bp = c.now * beatsPerMs(c);
-  uint32_t nb = uint32_t(bp);
-  float f = bp - nb, k1 = 1.f - f, kick = k1 * k1 * k1, sn = (nb & 1) ? k1 * k1 : 0.f;
-  float h2 = bp * 2.f; h2 -= float(uint32_t(h2)); float hat = (1.f - h2) * (1.f - h2);
+  int32_t nb = ifloor(c.beats);
+  float f = frac(c.beats), k1 = 1.f - f, kick = k1 * k1 * k1, sn = (nb & 1) ? k1 * k1 : 0.f;
+  float h2 = frac(c.beats * 2.0); float hat = (1.f - h2) * (1.f - h2);
+  float sw = frac(c.beats * 0.25);
   for (int i = 0; i < 16; i++) {
     float v = i < 5 ? kick * (1.f - i * 0.13f) : (i < 10 ? sn * 0.85f : hat * (0.5f + (i - 10) * 0.1f));
-    v += 0.12f * (sinT(bp * 0.25f + i * 0.13f) + 1.f) * 0.5f;
+    v += 0.12f * (sinT(sw + i * 0.13f) + 1.f) * 0.5f;
     b[i] = u8(v);
   }
 }
@@ -689,8 +752,10 @@ template <class C> static void fxRootEq(C& c, const Geo& g, const Config&) {
   if (live) { uint16_t sum = 0; for (int i = 0; i < 16; i++) sum += b[i]; s->silent = sum ? 0 : uint16_t(s->silent + dt > 60000 ? 60000 : s->silent + dt); }
   if (!live || s->silent > 3000) simBands(c, b);                     // no audio data (or none for 3 s): simulated spectrum
   uint32_t gain = 64 + c.intensity, dec = (dt * 255) / (120 + c.c2 * 5u), pd = (dt * 255) / 1800;
+  float tl = (int(c.speed) - 128) * (0.9f / 128.f);                 // tilt -0.9..+0.9
   for (int i = 0; i < 16; i++) {
-    uint32_t tg = (b[i] * gain) >> 7; if (tg > 255) tg = 255;
+    float tm = 1.f + tl * ((i - 7.5f) * (1.f / 7.5f)); if (tm < 0.05f) tm = 0.05f;
+    uint32_t tg = uint32_t(float((b[i] * gain) >> 7) * tm); if (tg > 255) tg = 255;
     s->env[i] = tg > s->env[i] ? uint8_t(tg) : uint8_t(s->env[i] > dec ? s->env[i] - dec : 0);
     s->peak[i] = s->env[i] >= s->peak[i] ? s->env[i] : uint8_t(s->peak[i] > pd ? s->peak[i] - pd : 0);
   }
@@ -717,12 +782,14 @@ template <class C> static void fxRootEq(C& c, const Geo& g, const Config&) {
       float fr = bpos - bi, lv = (s->env[bi] * (1.f - fr) + s->env[bi + 1] * fr) * (1.f / 255.f);
       if (c.o3 && lv < 0.1f) lv = 0.1f;
       col = colorAt(c, u8(0.1f + lv * 0.6f + bpos * (0.3f / 15.f)), u8(lv));
+      if (lv > 0.8f) col = addSat(col, accentCol(c, u8((lv - 0.8f) * 4.f)));
       if (c.o2 && bpos > 11.f && CUBE_RAND8() < (hi >> 2)) col = addSat(col, accentCol(c, 200));
     } else if (mode == 1) {
       int bi = (L->edge * 16) / 12; float h = s->env[bi] * (1.f / 255.f), d = tf > 0.5f ? 2.f * tf - 1.f : 1.f - 2.f * tf;
       float lv = clamp01((h * 1.1f - d) * 3.5f);
       if (c.o3 && lv < 0.08f) lv = 0.08f;
       col = colorAt(c, u8(0.15f + lv * 0.55f + bi * (0.3f / 15.f)), u8(lv));
+      if (h > 0.8f && lv > 0.6f) col = addSat(col, accentCol(c, u8((h - 0.8f) * 3.5f * lv)));
       if (c.o1) { float pk = s->peak[bi] * (1.f / 255.f), dd = d > pk ? d - pk : pk - d; if (dd < 0.05f && pk > 0.05f) col = addSat(col, accentCol(c, 255)); }
     } else {
       uint8_t pk = post[L->edge];
@@ -730,6 +797,7 @@ template <class C> static void fxRootEq(C& c, const Geo& g, const Config&) {
         float hl = (wz(*L) + 1.f) * 0.5f, bar = s->env[POSTBAND[pk]] * (1.f / 255.f), lv = clamp01((bar - hl) * 10.f);
         if (c.o3 && lv < 0.07f) lv = 0.07f;
         col = colorAt(c, u8(0.15f + hl * 0.8f), u8(lv));
+        if (bar > 0.05f && bar >= hl) { float tip = clamp01(1.f - (bar - hl) * 8.f); col = addSat(col, accentCol(c, u8(tip * bar * 0.6f))); }
         if (c.o1) { float pp = s->peak[POSTBAND[pk]] * (1.f / 255.f), dd = hl > pp ? hl - pp : pp - hl; if (dd < 0.06f && pp > 0.05f) col = addSat(col, accentCol(c, 255)); }
         if (hl > 0.8f && pulse[pk] > 0.f) col = addSat(col, accentCol(c, u8(pulse[pk] * clamp01((hl - 0.8f) * 5.f))));
       }
@@ -740,8 +808,8 @@ template <class C> static void fxRootEq(C& c, const Geo& g, const Config&) {
 
 // ---------- new effects, batch 2 ----------
 // Neurons: corners are leaky integrate-and-fire neurons. A corner that crosses threshold fires spikes down its edges; arriving
-// spikes charge the far corner, so chains cascade around the cube. speed: BPM (beat stimulates corner 000), intensity: excitability,
-// c1: leak, c2: spike speed. o1: beat stimulates the root, o2: feed-forward from 000 (else recurrent), o3: inhibitory edges.
+// spikes charge the far corner, so chains cascade around the cube. speed: refractory (rest time after a spike), intensity: excitability,
+// c1: leak, c2: spike speed. o1: every pulse stimulates the root, o2: feed-forward from 000 (else recurrent), o3: inhibitory edges.
 template <class C> static void fxNeurons(C& c, const Geo& g, const Config&) {
   constexpr int NSP = 24;
   struct Spike { uint8_t edge, dir, act, inh; uint16_t pos, pad; };
@@ -750,7 +818,8 @@ template <class C> static void fxNeurons(C& c, const Geo& g, const Config&) {
   if (!s) return;
   uint32_t dt = c.call == 0 ? 0 : c.now - s->last; s->last = c.now; if (dt > 60) dt = 60;
   if (c.call == 0) for (int q = 0; q < 8; q++) s->fireAge[q] = 60000;
-  bool beat = ticker(c, beatMsOf(c));
+  bool beat = pulse(c);
+  uint16_t refrMs = uint16_t(100 + c.speed * 3.1f);
   float leak = 1.f - dt * ((0.2f + c.c1 * (3.f / 255.f)) * 0.001f);
   float ex = 220.f + c.intensity * 3.f;
   uint32_t travel = 900 - (c.c2 * 3u);
@@ -774,7 +843,7 @@ template <class C> static void fxNeurons(C& c, const Geo& g, const Config&) {
   }
   for (int q = 0; q < 8; q++) {                                                     // fire
     if (s->charge[q] < 1000.f || s->refr[q]) continue;
-    s->charge[q] = 0.f; s->refr[q] = 300; s->fireAge[q] = 0;
+    s->charge[q] = 0.f; s->refr[q] = refrMs; s->fireAge[q] = 0;
     for (int e = 0; e < NUM_EDGES; e++) {
       uint8_t dir;
       if (g.edgeA[e] == q) dir = 0; else if (g.edgeB[e] == q && !c.o2) dir = 1; else continue;
@@ -795,8 +864,8 @@ template <class C> static void fxNeurons(C& c, const Geo& g, const Config&) {
     float gb = clamp01(1.f - (1.f - tf) / 0.14f) * clamp01(s->charge[B] * 0.001f) * 0.55f;
     if (gb > gl) gl = gb;
     if (gl > 0.f) col = colorAt(c, u8(0.3f), u8(gl));
-    float fa = clamp01(1.f - s->fireAge[A] / 260.f) * clamp01(1.f - tf / 0.18f);
-    float fb = clamp01(1.f - s->fireAge[B] / 260.f) * clamp01(1.f - (1.f - tf) / 0.18f);
+    float fa = clamp01(1.f - s->fireAge[A] / 280.f) * clamp01(1.f - tf / 0.24f);
+    float fb = clamp01(1.f - s->fireAge[B] / 280.f) * clamp01(1.f - (1.f - tf) / 0.24f);
     if (fb > fa) fa = fb;
     if (fa > 0.f) col = addSat(col, accentCol(c, u8(fa)));
     for (int k = 0; k < NSP; k++) {
@@ -806,20 +875,22 @@ template <class C> static void fxNeurons(C& c, const Geo& g, const Config&) {
       float behind = p.dir ? tf - hp : hp - tf, e;
       e = behind >= 0.f ? clamp01(1.f - behind / 0.4f) : clamp01(1.f + behind / 0.05f);
       if (e > 0.f) col = addSat(col, p.inh ? colorAt(c, 235, u8(e)) : colorAt(c, u8(0.25f + e * 0.75f), u8(e)));
+      if (e > 0.8f && !p.inh) col = addSat(col, accentCol(c, u8((e - 0.8f) * 3.5f)));    // accent on the spike core
     }
     c.set(i, col);
   }
 }
 
-// Face Strobe: on every hit random faces (all 4 edges) flash and decay. speed: BPM, intensity: flash length,
-// c1: faces per hit (1..4), c2: hits per beat (1..4). o1: hard flicker inside the flash, o2: hit a face and its opposite.
+// Face Strobe: on every pulse random faces (all 4 edges) flash and decay. speed: spread (the flash creeps along the edges that
+// leave the face's corners), intensity: flash length, c1: faces per hit (1..4), c2: skip (chance a hit is skipped).
+// o1: hard flicker inside the flash, o2: hit a face and its opposite.
 template <class C> static void fxFaceStrobe(C& c, const Geo& g, const Config&) {
   struct FS { uint8_t face[4]; uint32_t t0; };
   FS* s = reinterpret_cast<FS*>(c.data(sizeof(FS)));
   if (!s) return;
-  uint32_t ms = beatMsOf(c) / (1 + (c.c2 >> 6)); if (ms < 40) ms = 40;
-  if (c.call == 0) { for (int k = 0; k < 4; k++) s->face[k] = 255; }
-  if (ticker(c, ms)) {
+  float beatMs = 1.f / beatsPerMs(c);
+  if (c.call == 0) { for (int k = 0; k < 4; k++) s->face[k] = 255; s->t0 = 0; }
+  if (pulse(c) && (CUBE_RAND8() >= c.c2 || c.call == 0)) {
     int n = c.o2 ? 2 : 1 + (c.c1 >> 6);
     for (int k = 0; k < 4; k++) s->face[k] = 255;
     for (int k = 0; k < n; k++) {
@@ -832,34 +903,49 @@ template <class C> static void fxFaceStrobe(C& c, const Geo& g, const Config&) {
       }
       s->face[k] = f;
     }
-    s->t0 = c.now;
+    s->t0 = c.now - uint32_t(frac(c.beats) * beatMs);
   }
   uint32_t age = c.now - s->t0;
-  float dec = ms * (0.12f + c.intensity * (0.88f / 255.f)), lv = clamp01(1.f - age / dec);
+  float dec = beatMs * (0.12f + c.intensity * (0.88f / 255.f)), lv = clamp01(1.f - age / dec);
   if (c.o1 && ((age / 25) & 1)) lv *= 0.2f;
-  float lvl[NUM_EDGES]; uint8_t idx[NUM_EDGES];
+  float spl = c.speed * (0.9f / 255.f);                              // how far along a connecting edge the flash spreads (edge lengths)
+  float lvl[NUM_EDGES], sl[NUM_EDGES]; uint8_t idx[NUM_EDGES], sd[NUM_EDGES];   // sd: 1 = spread starts at corner A, 2 = at corner B
   for (int e = 0; e < NUM_EDGES; e++) {
-    lvl[e] = 0.f; idx[e] = 0;
-    for (int k = 0; k < 4; k++) if (s->face[k] < 6 && edgeOnFace(g, e, s->face[k])) { lvl[e] = lv; idx[e] = uint8_t(s->face[k] * 42 + 21); }
+    lvl[e] = 0.f; sl[e] = 0.f; idx[e] = 0; sd[e] = 0;
+    for (int k = 0; k < 4; k++) {
+      uint8_t f = s->face[k];
+      if (f >= 6) continue;
+      if (edgeOnFace(g, e, f)) { lvl[e] = lv; idx[e] = uint8_t(f * 42 + 21); }
+      else if (edgeAxis(g, e) == (f >> 1) && lv > sl[e]) { sl[e] = lv; sd[e] = (f & 1) ? 2 : 1; if (lvl[e] <= 0.f) idx[e] = uint8_t(f * 42 + 21); }
+    }
   }
   for (uint16_t i = 0; i < c.len; i++) {
     const Led* L = ledFor(c, g, i);
-    if (!L || lvl[L->edge] <= 0.f) { c.set(i, 0); continue; }
+    if (!L) { c.set(i, 0); continue; }
     float e = lvl[L->edge];
+    if (e <= 0.f && sl[L->edge] > 0.f && spl > 0.f) {
+      float tf = L->t * (1.f / 255.f), u = sd[L->edge] == 1 ? tf : 1.f - tf;
+      e = sl[L->edge] * 0.8f * clamp01(1.f - u / spl);
+    }
+    if (e <= 0.f) { c.set(i, 0); continue; }
     uint32_t col = colorAt(c, c.usePal ? idx[L->edge] : u8(0.6f + e * 0.4f), u8(e));
-    if (e > 0.8f) col = addSat(col, accentCol(c, u8((e - 0.8f) * 3.f)));
+    if (e > 0.65f) col = addSat(col, accentCol(c, u8((e - 0.65f) * 2.8f)));
     c.set(i, col);
   }
 }
 
-// Subtractive: three banded gradients, one per axis, mixed additively. Each layer takes one palette colour.
-// speed: drift, intensity: band width (high = wider), c1: blur (0 sharp, max wide soft gradients), c2: moire (layers detuned).
-// o1: step one band per beat, o2: reverse the Y layer, o3: wide black gaps.
+// Subtractive: three banded gradients, one per axis, mixed additively. Each layer takes one palette colour. Where all three
+// bands overlap the accent colour shows.
+// speed: drift (fine extra motion on top of the pulse flow, which scales with BPM / 120), intensity: band width (high = wider),
+// c1: blur (0 sharp, max wide soft gradients), c2: moire (layers detuned).
+// o1: step one band per pulse, o2: reverse the Y layer, o3: wide black gaps.
 template <class C> static void fxSubtractive(C& c, const Geo& g, const Config&) {
-  float t = c.o1 ? float(int32_t(c.now * beatsPerMs(c))) * 0.25f : c.now * (0.00005f + c.speed * 0.0000025f);
+  double td = c.o1 ? double(ifloor(c.beats)) * 0.25 : c.beats * 0.075 + double(c.now) * (c.speed * 1.5e-6);
   float per = 1.f + (255 - c.intensity) * (6.f / 255.f), m = c.c2 * (0.12f / 255.f);
   float k[3] = {per, per * (1.f + m), per * (1.f + 2.f * m)};
   float vel[3] = {1.f, c.o2 ? -0.73f : 0.73f, 1.19f};
+  float toff[3];
+  for (int a = 0; a < 3; a++) toff[a] = frac(td * double(vel[a]));
   float duty = c.o3 ? 0.30f : 0.5f, b = 0.004f + c.c1 * (0.5f / 255.f);
   uint32_t lc[3] = {colorAt(c, u8(0.27f), 255), colorAt(c, u8(0.78f), 255), colorAt(c, u8(1.0f), 255)};
   for (uint16_t i = 0; i < c.len; i++) {
@@ -867,20 +953,23 @@ template <class C> static void fxSubtractive(C& c, const Geo& g, const Config&) 
     if (!L) { c.set(i, 0); continue; }
     float p[3] = {wx(*L), wy(*L), wz(*L)};
     uint32_t col = 0;
+    float mn = 1.f;
     for (int a = 0; a < 3; a++) {
-      float s = wrap01(p[a] * 0.5f * k[a] + t * vel[a]);
+      float s = wrap01(p[a] * 0.5f * k[a] + toff[a]);
       float tri = s < 0.5f ? 1.f - 2.f * s : 2.f * s - 1.f;                  // 0 at band centre, 1 at the period edge
       float v = clamp01((duty - tri) / b + 0.5f);
       v = v * v * (3.f - 2.f * v);
+      if (v < mn) mn = v;
       if (v > 0.f) col = addSat(col, scale(lc[a], u8(v * 0.8f)));
     }
+    if (mn > 0.f) col = addSat(col, accentCol(c, u8(mn * 0.85f)));          // all three bands overlap
     c.set(i, col);
   }
 }
 
 // Sync Roll: analog-video failure. Stripes roll up the cube; glitch events tear edges sideways, split ghost copies apart,
-// or burst the roll. speed: roll speed, intensity: tear amount, c1: channel split, c2: glitch rate.
-// o1: glitches on the beat, o2: freeze the roll during a glitch, o3: mono (accent colour for the base picture).
+// or burst the roll. Every tear flashes the accent colour. speed: roll (scrolling speed, scaled by the pulse), intensity: tear amount, c1: channel split, c2: glitch rate.
+// o1: glitches on the pulse, o2: freeze the roll during a glitch, o3: mono (accent colour for the base picture; palette when the accent is off).
 template <class C> static void fxSyncRoll(C& c, const Geo& g, const Config&) {
   struct SR { uint32_t last, nextEv, evEnd; float roll; int8_t tear[NUM_EDGES]; uint8_t evType, pad[3]; };
   SR* s = reinterpret_cast<SR*>(c.data(sizeof(SR)));
@@ -888,7 +977,7 @@ template <class C> static void fxSyncRoll(C& c, const Geo& g, const Config&) {
   uint32_t dt = c.call == 0 ? 0 : c.now - s->last; s->last = c.now; if (dt > 100) dt = 100;
   if (c.call == 0) { s->nextEv = c.now + 800; s->evEnd = 0; s->roll = 0.f; }
   bool start = false;
-  if (c.o1) { if (ticker(c, beatMsOf(c)) && c.now >= s->evEnd && CUBE_RAND8() < c.c2) start = true; }
+  if (c.o1) { if (pulse(c) && c.now >= s->evEnd && CUBE_RAND8() < c.c2) start = true; }
   else if (c.now >= s->nextEv && c.now >= s->evEnd) start = true;
   if (start) {
     s->evType = CUBE_RAND8() % 3; s->evEnd = c.now + 90 + (CUBE_RAND8() & 127);
@@ -898,8 +987,9 @@ template <class C> static void fxSyncRoll(C& c, const Geo& g, const Config&) {
   bool act = c.now < s->evEnd;
   float rate = 0.05f + c.speed * (0.9f / 255.f);
   if (act && s->evType == 0) rate *= 6.f;
-  if (!(act && c.o2)) s->roll = wrap01(s->roll + dt * 0.001f * rate);
+  if (!(act && c.o2)) s->roll = wrap01(s->roll + dt * (beatsPerMs(c) * 0.5f) * rate);   // 0.001 at 120 BPM
   float sf = c.c1 * (1.f / 255.f); if (act && s->evType == 2) sf = clamp01(sf * 3.f + 0.2f);
+  bool mono = c.o3 && c.accOn;
   float sh = sf * 0.22f, tearAmt = (act && s->evType == 1) ? 0.08f + c.intensity * (0.5f / 255.f) : 0.f, gf = sf * 0.8f;
   auto bar = [](float ph) { float f = wrap01(ph); float d = f < 0.5f ? 1.f - 2.f * f : 2.f * f - 1.f; return clamp01((0.5f - d) / 0.25f); };
   for (uint16_t i = 0; i < c.len; i++) {
@@ -907,7 +997,8 @@ template <class C> static void fxSyncRoll(C& c, const Geo& g, const Config&) {
     if (!L) { c.set(i, 0); continue; }
     float z = wz(*L) + s->tear[L->edge] * (1.f / 128.f) * tearAmt;
     float v0 = bar((z * 0.5f + s->roll) * 3.f);
-    uint32_t col = c.o3 ? scale(c.accent(), u8(v0)) : colorAt(c, u8(0.3f + v0 * 0.7f), u8(v0));
+    uint32_t col = mono ? scale(c.accent(), u8(v0)) : colorAt(c, u8(0.3f + v0 * 0.7f), u8(v0));
+    if (tearAmt > 0.f && !mono) { int ta = s->tear[L->edge] < 0 ? -s->tear[L->edge] : s->tear[L->edge]; if (ta) col = addSat(col, accentCol(c, u8(v0 * (0.4f + ta * (0.6f / 128.f))))); }   // accent on every torn edge
     if (gf > 0.f) {
       float vl = bar(((z - sh) * 0.5f + s->roll) * 3.f), vr = bar(((z + sh) * 0.5f + s->roll) * 3.f);
       col = addSat(col, colorAt(c, u8(0.12f), u8(vl * gf)));
@@ -918,56 +1009,62 @@ template <class C> static void fxSyncRoll(C& c, const Geo& g, const Config&) {
 }
 
 // Pendulum Wave: one dot swings along each edge, every edge a little faster than the last, so the dots drift into spirals and
-// realign once per cycle. speed: cycle length, intensity: trail, c1: dot size, c2: frequency spread (1 or 2 steps).
-// o1: cycle = 16 beats, o2: odd edges in antiphase, o3: colour by edge.
+// line up again after a set number of pulses. Dot heads flash the accent colour, and the whole cube pulses in the accent colour
+// when the dots line up. speed: realign (pulses until the dots line up again, 4..64), intensity: trail, c1: dot size,
+// c2: frequency spread (1 or 2 steps). o1: heads only (no trails), o2: odd edges in antiphase, o3: colour by edge.
 template <class C> static void fxPendulumWave(C& c, const Geo& g, const Config&) {
   constexpr int NT = 6;
-  uint32_t T = c.o1 ? beatMsOf(c) * 16 : 40000u - (c.speed * 34000u) / 255;
-  if (T < 1000) T = 1000;
-  uint32_t trailMs = 30 + (c.intensity * 900u) / 255, dtm = trailMs / (NT - 1);
-  int sp = 1 + (c.c2 >> 7);
+  float R = 4.f + c.speed * (60.f / 255.f);                          // pulses per realign cycle
+  float trailB = 0.06f + c.intensity * (1.8f / 255.f), dtb = trailB / (NT - 1);   // trail length in pulses
+  int nt = c.o1 ? 1 : NT, sp = 1 + (c.c2 >> 7);
   float pos[NUM_EDGES][NT];
-  for (int m = 0; m < NT; m++) {
-    uint32_t tt = (c.now - m * dtm) % T;
-    float phi = float(tt) / float(T);
+  for (int m = 0; m < nt; m++) {
+    float phi = frac((c.beats - double(m * dtb)) / double(R));
     for (int e = 0; e < NUM_EDGES; e++) {
       float u = 0.5f - 0.5f * sinT((8 + e * sp) * phi + 0.25f);
       pos[e][m] = (c.o2 && (e & 1)) ? 1.f - u : u;
     }
   }
+  float since = frac(c.beats / double(R)) * R;                       // pulses since the dots last lined up
+  float fa = clamp01(1.f - since / 0.6f); fa = fa * fa * 0.6f;       // brief accent flash over the whole cube
   float w = 0.025f + c.c1 * (0.2f / 255.f);
   for (uint16_t i = 0; i < c.len; i++) {
     const Led* L = ledFor(c, g, i);
     if (!L) { c.set(i, 0); continue; }
-    float tf = L->t * (1.f / 255.f), best = 0.f;
-    for (int m = 0; m < NT; m++) {
+    float tf = L->t * (1.f / 255.f), best = 0.f, head = 0.f;
+    for (int m = 0; m < nt; m++) {
       float d = tf > pos[L->edge][m] ? tf - pos[L->edge][m] : pos[L->edge][m] - tf;
       float e = clamp01(1.f - d / w) * (1.f - m * (1.f / NT));
       if (e > best) best = e;
+      if (m == 0) head = e;
     }
-    c.set(i, best > 0.f ? colorAt(c, c.o3 ? uint8_t(L->edge * 21) : u8(0.25f + best * 0.75f), u8(best)) : 0);
+    uint32_t col = best > 0.f ? colorAt(c, c.o3 ? uint8_t(L->edge * 21) : u8(0.25f + best * 0.75f), u8(best)) : 0;
+    if (head > 0.f) col = addSat(col, accentCol(c, u8(head * head * 0.7f)));   // dot head
+    if (fa > 0.f) col = addSat(col, accentCol(c, u8(fa)));
+    c.set(i, col);
   }
 }
 
 // Walsh: the cube's corner patterns (+-1 by parity of the corner code bits) fade into each other, each edge blending linearly
-// between its two corners; zero crossings stay dark. speed: morph speed, intensity: contrast (wider dark zero line),
-// c1: pattern (0 cycle all, 1..7 one fixed pattern that flips sign), c2: how many patterns mix (1..3).
-// o1: step on the beat, o2: heat mode (heat injected at a corner diffuses along the edges), o3: invert.
+// between its two corners; zero crossings stay dark except for a thin accent seam, which flashes when the pattern flips sign.
+// The morph follows the pulse (a new pattern every 4 pulses). speed: ease (0 linear morph .. 255 eased morph),
+// intensity: contrast (wider dark zero line), c1: pattern (0 cycle all, 1..7 one fixed pattern that flips sign),
+// c2: how many patterns mix (1..3). o1: step on every pulse, o2: heat mode (heat injected at a corner diffuses along the edges), o3: invert.
 template <class C> static void fxWalsh(C& c, const Geo& g, const Config&) {
   struct WH { float heat[8]; uint32_t last; uint16_t seen, pad; };
   WH* s = reinterpret_cast<WH*>(c.data(sizeof(WH)));
   if (!s) return;
   uint32_t dt = c.call == 0 ? 0 : c.now - s->last; s->last = c.now; if (dt > 100) dt = 100;
-  uint32_t stepMs = c.o1 ? beatMsOf(c) : 6000u - (c.speed * 5000u) / 255;
-  if (stepMs < 200) stepMs = 200;
-  uint32_t n = c.now / stepMs;
-  float fin = float(c.now % stepMs) / float(stepMs), mo = clamp01((fin - 0.55f) / 0.45f);
-  mo = mo * mo * (3.f - 2.f * mo);
+  double sb = c.beats * (c.o1 ? 1.0 : 0.25);                         // steps (a new pattern per step)
+  uint32_t n = uint32_t(ifloor(sb));
+  float fin = frac(sb), lin = clamp01((fin - 0.55f) / 0.45f);
+  float mo = lin + (lin * lin * (3.f - 2.f * lin) - lin) * (c.speed * (1.f / 255.f));   // linear .. eased
+  float flash = (!c.o2 && c.call > 0) ? clamp01(1.f - fin / 0.15f) : 0.f;
   float vc[8];
   if (c.o2) {
     if (c.call == 0) { for (int q = 0; q < 8; q++) s->heat[q] = 0.f; s->seen = uint16_t(n); s->heat[0] = 1.f; }
     if (s->seen != uint16_t(n)) { s->seen = uint16_t(n); s->heat[n & 7] = 1.f; }
-    float k = dt * 0.0006f * (1.f + c.speed * 0.02f); if (k > 0.2f) k = 0.2f;
+    float k = dt * (beatsPerMs(c) * 0.96f); if (k > 0.2f) k = 0.2f;   // diffusion follows the pulse
     float nh[8];
     for (int q = 0; q < 8; q++) {
       float lap = 0.f;
@@ -1001,7 +1098,13 @@ template <class C> static void fxWalsh(C& c, const Geo& g, const Config&) {
     float a = vc[g.edgeA[L->edge]], v = a + (vc[g.edgeB[L->edge]] - a) * (L->t * (1.f / 255.f));
     float e = v < 0.f ? -v : v, sh = e;
     for (float p = 1.f; p < gam; p += 1.f) sh *= e;
-    c.set(i, c.o2 ? colorAt(c, u8(0.15f + sh * 0.85f), u8(sh)) : signedCol(c, v < 0.f ? -sh : sh));
+    uint32_t col = c.o2 ? colorAt(c, u8(0.15f + sh * 0.85f), u8(sh)) : signedCol(c, v < 0.f ? -sh : sh);
+    if (!c.o2) {
+      float seam = clamp01(1.f - e / 0.07f);                         // thin line along the zero crossings
+      if (seam > 0.f) col = addSat(col, accentCol(c, u8(seam * (0.5f + 0.5f * flash))));
+      if (flash > 0.f) col = addSat(col, accentCol(c, u8(flash * 0.3f * sh)));
+    }
+    c.set(i, col);
   }
 }
 
