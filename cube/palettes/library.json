@@ -29,20 +29,14 @@
   "name": "ULTRARED",
   "colors": [
    "000000",
-   "000000",
-   "FF0000",
-   "FF0000",
-   "FF2010",
+   "FF1010",
    "FFFFFF",
-   "FF2010",
-   "FF0000",
-   "FF0000",
-   "000000",
+   "FF1010",
    "000000"
   ],
   "accent": "FFFFFF",
   "group": "jack-theme",
-  "source": "Jack, Nov 30: red lightsaber, black with sharp edges into red, white core (11 stops; the cube takes up to 18)",
+  "source": "Jack, Nov 30: red lightsaber, black to red to a white core and back",
   "n": 3
  },
  {
