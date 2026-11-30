@@ -8,7 +8,7 @@ with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
   pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
   pg.click('#colTab');pg.wait_for_timeout(400)
-  n=pg.locator('#pals [data-lib]').count();ok(n==37,"library lists 37 palettes")
+  n=pg.locator('#pals [data-lib]').count();ok(n==45,"library lists 45 palettes")
   pg.locator('#colp').screenshot(path='/tmp/colp.png')
   pg.locator('#pals [data-lib="5"]').click();pg.wait_for_timeout(600)
   name=pg.locator('#pals [data-lib="5"] .pn').inner_text()

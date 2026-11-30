@@ -1,31 +1,5 @@
 [
  {
-  "n": 1,
-  "name": "WHITE HOT",
-  "colors": [
-   "FF3A00",
-   "FF6A10",
-   "FF9A40",
-   "FFC890",
-   "FFFFFF"
-  ],
-  "accent": "00F0D0",
-  "group": "roots",
-  "source": "Roots Underground: white-hot orange core"
- },
- {
-  "n": 2,
-  "name": "ARAKEEN",
-  "colors": [
-   "02000A",
-   "FF3A00",
-   "FF7A20"
-  ],
-  "accent": "FFB070",
-  "group": "artist",
-  "source": "Philipp Frank, Himalayan Menhir (glowing orange line on dark rock)"
- },
- {
   "name": "ULTRARED",
   "colors": [
    "000000",
@@ -37,10 +11,204 @@
   "accent": "FFFFFF",
   "group": "jack-theme",
   "source": "Jack, Nov 30: red lightsaber, black to red to a white core and back",
+  "n": 1,
+  "folder": "SIMPLE"
+ },
+ {
+  "name": "SODIUM",
+  "colors": [
+   "000000",
+   "FF5A00",
+   "FF8A10",
+   "FFB050"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "SIMPLE",
+  "n": 2
+ },
+ {
+  "name": "TUNGSTEN",
+  "colors": [
+   "FF7A10",
+   "FF9A40",
+   "FFB868",
+   "FFD098"
+  ],
+  "accent": "FFB070",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "SIMPLE",
   "n": 3
  },
  {
   "n": 4,
+  "name": "LUCIDA VEIL",
+  "colors": [
+   "C8D4FF",
+   "A0B4FF",
+   "7A3CFF",
+   "4A3CFF",
+   "1E50FF"
+  ],
+  "accent": "FFFFFF",
+  "group": "artist",
+  "source": "Lachlan Turczan, Lucida (reported hues of white, purple and blue)",
+  "folder": "SIMPLE"
+ },
+ {
+  "n": 5,
+  "name": "3D MOVIE",
+  "colors": [
+   "FF1020",
+   "00D8F0"
+  ],
+  "accent": "FFF880",
+  "group": "jack-theme",
+  "source": "Jack's Pinterest taste: red branching trees on cyan, red against cyan",
+  "folder": "SIMPLE"
+ },
+ {
+  "n": 6,
+  "name": "PING",
+  "colors": [
+   "008C8C",
+   "00C8B0",
+   "00F0D0",
+   "7CFFEA",
+   "D8FFF8"
+  ],
+  "accent": "FF6A00",
+  "group": "roots",
+  "source": "Roots Underground: glowing teal type and network glow",
+  "folder": "SIMPLE"
+ },
+ {
+  "n": 7,
+  "name": "ONE HOT",
+  "colors": [
+   "FF5080",
+   "FFFFFF",
+   "E8E8E8",
+   "A0A0A0",
+   "303030",
+   "000000"
+  ],
+  "accent": "FF0F4F",
+  "group": "jack-theme",
+  "source": "Jack's black and white with one hot accent; Nov 30: lighter accent first, then white to black with a steeper drop",
+  "folder": "SIMPLE"
+ },
+ {
+  "name": "BLACKLIGHT",
+  "colors": [
+   "200060",
+   "5000FF",
+   "8A00FF",
+   "C000FF",
+   "FF00C0"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "COOL",
+  "n": 8
+ },
+ {
+  "n": 9,
+  "name": "CREVASSE",
+  "colors": [
+   "E0F8FF",
+   "80E0FF",
+   "00A8FF",
+   "2060FF",
+   "4020FF"
+  ],
+  "accent": "FFFFFF",
+  "group": "show",
+  "source": "Peak-time cold strobe, white-blue",
+  "folder": "COOL"
+ },
+ {
+  "n": 10,
+  "name": "OPEN OCEAN",
+  "colors": [
+   "0030FF",
+   "0060FF",
+   "00A0F0",
+   "00D8E0",
+   "7CF0FF",
+   "D8FFFF"
+  ],
+  "accent": "FFFFFF",
+  "group": "jack-theme",
+  "source": "Jack's light through water, mirrors and haze (Umiri Se water loop, Turczan water work)",
+  "folder": "COOL"
+ },
+ {
+  "n": 11,
+  "name": "DEEP BLOOM",
+  "colors": [
+   "000000",
+   "1830FF",
+   "2070FF",
+   "40A8FF",
+   "80F0C0",
+   "FFF4C0"
+  ],
+  "accent": "FFFFFF",
+  "group": "image",
+  "source": "Jack's reference image 34: soft forms: dark tips, cobalt, sky, mint, cream",
+  "file": "9020be6b-image.png",
+  "folder": "COOL"
+ },
+ {
+  "name": "FIRE",
+  "colors": [
+   "000000",
+   "800000",
+   "FF1000",
+   "FF6000",
+   "FFC000",
+   "FFFFFF"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "WARM",
+  "n": 12
+ },
+ {
+  "n": 13,
+  "name": "WHITEHOT",
+  "colors": [
+   "FF3A00",
+   "FF6A10",
+   "FF9A40",
+   "FFC890",
+   "FFFFFF"
+  ],
+  "accent": "00F0D0",
+  "group": "roots",
+  "source": "Roots Underground: white-hot orange core",
+  "folder": "WARM"
+ },
+ {
+  "n": 14,
+  "name": "ARAKEEN",
+  "colors": [
+   "02000A",
+   "FF3A00",
+   "FF7A20"
+  ],
+  "accent": "FFB070",
+  "group": "artist",
+  "source": "Philipp Frank, Himalayan Menhir (glowing orange line on dark rock)",
+  "folder": "WARM"
+ },
+ {
+  "n": 15,
   "name": "DOORBURN",
   "colors": [
    "300008",
@@ -53,7 +221,8 @@
   "accent": "FFFFFF",
   "group": "image",
   "source": "Jack's reference image 33: striped moire: maroon, red, coral, gold, cream, pink",
-  "file": "b64eedc7-image.png"
+  "file": "b64eedc7-image.png",
+  "folder": "WARM"
  },
  {
   "name": "CORAL",
@@ -69,10 +238,43 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, red, pink, mint, yellow, orange",
   "file": "a12e8456-image.png",
-  "n": 5
+  "n": 16,
+  "folder": "WARM"
  },
  {
-  "n": 6,
+  "n": 17,
+  "name": "HEARTWAVE",
+  "colors": [
+   "000000",
+   "E01030",
+   "FF2A78",
+   "FF40D0",
+   "FFC0EE"
+  ],
+  "accent": "FFFFFF",
+  "group": "image",
+  "source": "Jack's reference image 22: pink-white ripples on dark olive",
+  "file": "ce854b39-image.jpg",
+  "folder": "WARM"
+ },
+ {
+  "n": 18,
+  "name": "GOLDEN HOUSE",
+  "colors": [
+   "FFB000",
+   "FF8A00",
+   "FF4A30",
+   "FF2060",
+   "C020C0",
+   "8A2BFF"
+  ],
+  "accent": "FFB070",
+  "group": "show",
+  "source": "House night: warm amber into pink and violet",
+  "folder": "WARM"
+ },
+ {
+  "n": 19,
   "name": "EMBER FINGERS",
   "colors": [
    "000000",
@@ -85,7 +287,8 @@
   "accent": "FFFFFF",
   "group": "image",
   "source": "Jack's reference image 32: soft forms: black tips, red, pink, pale yellow glow",
-  "file": "94a587cf-image.png"
+  "file": "94a587cf-image.png",
+  "folder": "SUNSET"
  },
  {
   "name": "PLUMSET",
@@ -101,10 +304,11 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, copper, cream, lilac, purple",
   "file": "3dbe41e6-image.png",
-  "n": 7
+  "n": 20,
+  "folder": "SUNSET"
  },
  {
-  "n": 8,
+  "n": 21,
   "name": "GLITCHSET",
   "colors": [
    "FFB000",
@@ -116,53 +320,40 @@
   "accent": "FFFFFF",
   "group": "image",
   "source": "Jack's reference image 26: glitched gold, hot pink, white, black",
-  "file": "96fb0b11-image.jpg"
+  "file": "96fb0b11-image.jpg",
+  "folder": "SUNSET"
  },
  {
-  "n": 9,
-  "name": "HEARTWAVE",
+  "name": "SYNTHWAVE",
   "colors": [
-   "000000",
-   "E01030",
-   "FF2A78",
-   "FF40D0",
-   "FFC0EE"
-  ],
-  "accent": "FFFFFF",
-  "group": "image",
-  "source": "Jack's reference image 22: pink-white ripples on dark olive",
-  "file": "ce854b39-image.jpg"
- },
- {
-  "n": 10,
-  "name": "PRISMACOLOR",
-  "colors": [
-   "000000",
-   "FF2A80",
-   "FF6A10",
-   "FFB040",
-   "D8E020",
-   "00B8C8"
-  ],
-  "accent": "FFFFFF",
-  "group": "image",
-  "source": "Jack's reference image 29: scribbled neon figure on black: orange, pink, lime, teal",
-  "file": "47e62257-image.png"
- },
- {
-  "n": 11,
-  "name": "GOLDEN HOUSE",
-  "colors": [
-   "FFB000",
-   "FF8A00",
+   "2A0060",
+   "8000FF",
+   "FF00A0",
    "FF4A30",
-   "FF2060",
-   "C020C0",
-   "8A2BFF"
+   "FF9A00",
+   "FFE800"
   ],
-  "accent": "FFB070",
-  "group": "show",
-  "source": "House night: warm amber into pink and violet"
+  "accent": "00F0FF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "SUNSET",
+  "n": 22
+ },
+ {
+  "n": 23,
+  "name": "DREAM SHOCK",
+  "colors": [
+   "5A20FF",
+   "C030F0",
+   "FFF0C0",
+   "FFE800",
+   "30D070"
+  ],
+  "accent": "40FFB0",
+  "group": "image",
+  "source": "Jack's reference image 21: violet field, glowing yellow lens shapes",
+  "file": "dd945766-image.jpg",
+  "folder": "SUNSET"
  },
  {
   "name": "ULTRA-INFRA",
@@ -177,10 +368,28 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, blue to lilac to white to orange",
   "file": "8ae256ae-image.png",
-  "n": 12
+  "n": 24,
+  "folder": "SPECTRUM"
  },
  {
-  "n": 13,
+  "n": 25,
+  "name": "PRISMACOLOR",
+  "colors": [
+   "000000",
+   "FF2A80",
+   "FF6A10",
+   "FFB040",
+   "D8E020",
+   "00B8C8"
+  ],
+  "accent": "FFFFFF",
+  "group": "image",
+  "source": "Jack's reference image 29: scribbled neon figure on black: orange, pink, lime, teal",
+  "file": "47e62257-image.png",
+  "folder": "SPECTRUM"
+ },
+ {
+  "n": 26,
   "name": "TECHNICOLOR WALL",
   "colors": [
    "40E0B0",
@@ -193,114 +402,11 @@
   "accent": "2040FF",
   "group": "image",
   "source": "Jack's reference image 23: seafoam to violet, fiery ripples, blue core",
-  "file": "3eea19f2-image.jpg"
+  "file": "3eea19f2-image.jpg",
+  "folder": "SPECTRUM"
  },
  {
-  "name": "SEA SUITE",
-  "colors": [
-   "20C050",
-   "40E0D0",
-   "A060F0",
-   "FFE8F4",
-   "FF60B0",
-   "FF3A10"
-  ],
-  "accent": "2030FF",
-  "group": "image",
-  "source": "Jack's reference image: light tunnel, green to violet to pink to red",
-  "file": "e0f66c64-image.png",
-  "n": 14
- },
- {
-  "n": 15,
-  "name": "DREAM SHOCK",
-  "colors": [
-   "5A20FF",
-   "C030F0",
-   "FFF0C0",
-   "FFE800",
-   "30D070"
-  ],
-  "accent": "40FFB0",
-  "group": "image",
-  "source": "Jack's reference image 21: violet field, glowing yellow lens shapes",
-  "file": "dd945766-image.jpg"
- },
- {
-  "n": 16,
-  "name": "EDGERUNNER",
-  "colors": [
-   "FF00C0",
-   "8A20FF",
-   "2A50FF",
-   "00B4FF",
-   "00E8D8"
-  ],
-  "accent": "FFE800",
-  "group": "artist",
-  "source": "Felipe Pantone, Chromadynamica series (iridescent prism colour)"
- },
- {
-  "n": 17,
-  "name": "LUCIDA VEIL",
-  "colors": [
-   "C8D4FF",
-   "A0B4FF",
-   "7A3CFF",
-   "4A3CFF",
-   "1E50FF"
-  ],
-  "accent": "FFFFFF",
-  "group": "artist",
-  "source": "Lachlan Turczan, Lucida (reported hues of white, purple and blue)"
- },
- {
-  "n": 18,
-  "name": "CREVASSE",
-  "colors": [
-   "E0F8FF",
-   "80E0FF",
-   "00A8FF",
-   "2060FF",
-   "4020FF"
-  ],
-  "accent": "FFFFFF",
-  "group": "show",
-  "source": "Peak-time cold strobe, white-blue"
- },
- {
-  "n": 19,
-  "name": "OPEN OCEAN",
-  "colors": [
-   "0030FF",
-   "0060FF",
-   "00A0F0",
-   "00D8E0",
-   "7CF0FF",
-   "D8FFFF"
-  ],
-  "accent": "FFFFFF",
-  "group": "jack-theme",
-  "source": "Jack's light through water, mirrors and haze (Umiri Se water loop, Turczan water work)"
- },
- {
-  "n": 20,
-  "name": "DEEP BLOOM",
-  "colors": [
-   "000000",
-   "1830FF",
-   "2070FF",
-   "40A8FF",
-   "80F0C0",
-   "FFF4C0"
-  ],
-  "accent": "FFFFFF",
-  "group": "image",
-  "source": "Jack's reference image 34: soft forms: dark tips, cobalt, sky, mint, cream",
-  "file": "9020be6b-image.png"
- },
- {
-  "n": 21,
+  "n": 27,
   "name": "LORD KELVIN",
   "colors": [
    "1060FF",
@@ -313,7 +419,8 @@
   "accent": "FFFFFF",
   "group": "image",
   "source": "Jack's reference image 28: Colorado landscape: sky blue, snow, aspen gold, red pines",
-  "file": "6797c852-image.png"
+  "file": "6797c852-image.png",
+  "folder": "SPECTRUM"
  },
  {
   "name": "ULTRADYNAMICO",
@@ -329,138 +436,11 @@
   "group": "artist",
   "source": "Jack's reference image: Felipe Pantone, Chromadynamica Variable Color (pixel grid)",
   "file": "f74eb5f5-image.webp",
-  "n": 22
- },
- {
-  "n": 23,
-  "name": "3D MOVIE",
-  "colors": [
-   "FF1020",
-   "00D8F0"
-  ],
-  "accent": "FFF880",
-  "group": "jack-theme",
-  "source": "Jack's Pinterest taste: red branching trees on cyan, red against cyan"
- },
- {
-  "n": 24,
-  "name": "NIGHT CITY",
-  "colors": [
-   "00F0D0",
-   "D8FFF4",
-   "FFB070",
-   "FF7A10",
-   "FF4400"
-  ],
-  "accent": "FFFFFF",
-  "group": "roots",
-  "source": "Roots Underground poster: neon teal and white-hot orange on black"
- },
- {
-  "n": 25,
-  "name": "VICE CITY",
-  "colors": [
-   "FF2D9A",
-   "FF6A00",
-   "FFD8B0",
-   "00D8C8",
-   "0090FF"
-  ],
-  "accent": "FFFFFF",
-  "group": "jack-theme",
-  "source": "Jack's analog glitch video (CRT orange, teal and white waves; magenta glitch figure)"
- },
- {
-  "n": 26,
-  "name": "ROOTMAN",
-  "colors": [
-   "000000",
-   "A0FFE0",
-   "FF2A6A",
-   "020814",
-   "FF5010",
-   "FFFFFF"
-  ],
-  "accent": "FFD090",
-  "group": "image",
-  "source": "Jack's reference image 35: Jack's own 7-stop gradient bar",
-  "file": "da96c72a-image.png"
- },
- {
-  "n": 27,
-  "name": "PING",
-  "colors": [
-   "008C8C",
-   "00C8B0",
-   "00F0D0",
-   "7CFFEA",
-   "D8FFF8"
-  ],
-  "accent": "FF6A00",
-  "group": "roots",
-  "source": "Roots Underground: glowing teal type and network glow"
- },
- {
   "n": 28,
-  "name": "CHROME GONK",
-  "colors": [
-   "2050FF",
-   "20A0FF",
-   "50F0E0",
-   "A0FF40",
-   "D8FF20"
-  ],
-  "accent": "FFFFFF",
-  "group": "image",
-  "source": "Jack's reference image 24: chrome figure, navy, acid yellow-green",
-  "file": "55d56b16-image.jpg"
+  "folder": "SPECTRUM"
  },
  {
   "n": 29,
-  "name": "CYBERPSYCHOSIS",
-  "colors": [
-   "D0FF00",
-   "30FF20",
-   "00E090",
-   "00D0FF",
-   "0A20FF"
-  ],
-  "accent": "FF0A5A",
-  "group": "show",
-  "source": "Drum and bass night: acid green into cyan and deep blue"
- },
- {
-  "n": 30,
-  "name": "SPICY LIME",
-  "colors": [
-   "8000FF",
-   "2060FF",
-   "00E0B0",
-   "A8FF00",
-   "E8FF40"
-  ],
-  "accent": "FF2D8A",
-  "group": "show",
-  "source": "UK garage night: purple and acid lime"
- },
- {
-  "n": 31,
-  "name": "GLITCH MEADOW",
-  "colors": [
-   "E8FF40",
-   "40E060",
-   "00D890",
-   "FFF0F0",
-   "A080FF",
-   "FF4A3A"
-  ],
-  "accent": "FF3A9A",
-  "group": "image",
-  "source": "Jack's reference image 30: green and yellow glitch, lavender haze, red drips",
-  "file": "9decf276-image.png"
- },
- {
-  "n": 32,
   "name": "PANTONE",
   "colors": [
    "FF0080",
@@ -472,10 +452,28 @@
   ],
   "accent": "FFFFFF",
   "group": "artist",
-  "source": "Felipe Pantone, Optichromie / Planned Iridescence (neon gradients)"
+  "source": "Felipe Pantone, Optichromie / Planned Iridescence (neon gradients)",
+  "folder": "SPECTRUM"
  },
  {
-  "n": 33,
+  "name": "RAINBOW",
+  "colors": [
+   "FF0000",
+   "FFFF00",
+   "00FF00",
+   "00FFFF",
+   "0000FF",
+   "FF00FF",
+   "FF0000"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "SPECTRUM",
+  "n": 30
+ },
+ {
+  "n": 31,
   "name": "SPECTRUM LOOP",
   "colors": [
    "20A050",
@@ -488,10 +486,11 @@
   "accent": "FFE8C0",
   "group": "image",
   "source": "Jack's reference image 31: grid poster: green-blue-lilac-pink-red-gold ribbon",
-  "file": "5b47002e-image.png"
+  "file": "5b47002e-image.png",
+  "folder": "SPECTRUM"
  },
  {
-  "n": 34,
+  "n": 32,
   "name": "PAPER CUT",
   "colors": [
    "10B060",
@@ -504,24 +503,11 @@
   "accent": "FFE8D8",
   "group": "image",
   "source": "Jack's reference image 27: paper-cut landscape with mustard sun",
-  "file": "82b072f2-image.png"
+  "file": "82b072f2-image.png",
+  "folder": "SPECTRUM"
  },
  {
-  "n": 35,
-  "name": "SCREENPRINT",
-  "colors": [
-   "00C060",
-   "1030FF",
-   "FF1068",
-   "FF80B0"
-  ],
-  "accent": "FFFFFF",
-  "group": "image",
-  "source": "Jack's reference image 25: cobalt, hot pink, green screenprint",
-  "file": "dec82c3a-image.jpg"
- },
- {
-  "n": 36,
+  "n": 33,
   "name": "CMYK",
   "colors": [
    "00B4FF",
@@ -532,21 +518,196 @@
   ],
   "accent": "FFFFFF",
   "group": "jack-theme",
-  "source": "Jack's CMYK primaries (cyan #00AEEF, magenta #EC008C, yellow #FFF200)"
+  "source": "Jack's CMYK primaries (cyan #00AEEF, magenta #EC008C, yellow #FFF200)",
+  "folder": "SPECTRUM"
+ },
+ {
+  "name": "SEA SUITE",
+  "colors": [
+   "20C050",
+   "40E0D0",
+   "A060F0",
+   "FFE8F4",
+   "FF60B0",
+   "FF3A10"
+  ],
+  "accent": "2030FF",
+  "group": "image",
+  "source": "Jack's reference image: light tunnel, green to violet to pink to red",
+  "file": "e0f66c64-image.png",
+  "n": 34,
+  "folder": "LUSH"
+ },
+ {
+  "name": "AURORA",
+  "colors": [
+   "001008",
+   "20FF60",
+   "00E0B0",
+   "0080FF",
+   "7A20FF",
+   "100018"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "LUSH",
+  "n": 35
+ },
+ {
+  "n": 36,
+  "name": "CHROME GONK",
+  "colors": [
+   "2050FF",
+   "20A0FF",
+   "50F0E0",
+   "A0FF40",
+   "D8FF20"
+  ],
+  "accent": "FFFFFF",
+  "group": "image",
+  "source": "Jack's reference image 24: chrome figure, navy, acid yellow-green",
+  "file": "55d56b16-image.jpg",
+  "folder": "LUSH"
  },
  {
   "n": 37,
-  "name": "ONE HOT",
+  "name": "CYBERPSYCHOSIS",
   "colors": [
-   "FF5080",
-   "FFFFFF",
-   "E8E8E8",
-   "A0A0A0",
-   "303030",
-   "000000"
+   "D0FF00",
+   "30FF20",
+   "00E090",
+   "00D0FF",
+   "0A20FF"
   ],
-  "accent": "FF0F4F",
+  "accent": "FF0A5A",
+  "group": "show",
+  "source": "Drum and bass night: acid green into cyan and deep blue",
+  "folder": "LUSH"
+ },
+ {
+  "n": 38,
+  "name": "SPICY LIME",
+  "colors": [
+   "8000FF",
+   "2060FF",
+   "00E0B0",
+   "A8FF00",
+   "E8FF40"
+  ],
+  "accent": "FF2D8A",
+  "group": "show",
+  "source": "UK garage night: purple and acid lime",
+  "folder": "LUSH"
+ },
+ {
+  "n": 39,
+  "name": "GLITCH MEADOW",
+  "colors": [
+   "E8FF40",
+   "40E060",
+   "00D890",
+   "FFF0F0",
+   "A080FF",
+   "FF4A3A"
+  ],
+  "accent": "FF3A9A",
+  "group": "image",
+  "source": "Jack's reference image 30: green and yellow glitch, lavender haze, red drips",
+  "file": "9decf276-image.png",
+  "folder": "LUSH"
+ },
+ {
+  "name": "MATRIX",
+  "colors": [
+   "000000",
+   "003A00",
+   "00C020",
+   "40FF60",
+   "B0FFC0",
+   "FFFFFF"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "LUSH",
+  "n": 40
+ },
+ {
+  "n": 41,
+  "name": "EDGERUNNER",
+  "colors": [
+   "FF00C0",
+   "8A20FF",
+   "2A50FF",
+   "00B4FF",
+   "00E8D8"
+  ],
+  "accent": "FFE800",
+  "group": "artist",
+  "source": "Felipe Pantone, Chromadynamica series (iridescent prism colour)",
+  "folder": "NEON"
+ },
+ {
+  "n": 42,
+  "name": "NIGHT CITY",
+  "colors": [
+   "00F0D0",
+   "D8FFF4",
+   "FFB070",
+   "FF7A10",
+   "FF4400"
+  ],
+  "accent": "FFFFFF",
+  "group": "roots",
+  "source": "Roots Underground poster: neon teal and white-hot orange on black",
+  "folder": "NEON"
+ },
+ {
+  "n": 43,
+  "name": "VICE CITY",
+  "colors": [
+   "FF2D9A",
+   "FF6A00",
+   "FFD8B0",
+   "00D8C8",
+   "0090FF"
+  ],
+  "accent": "FFFFFF",
   "group": "jack-theme",
-  "source": "Jack's black and white with one hot accent; Nov 30: lighter accent first, then white to black with a steeper drop"
+  "source": "Jack's analog glitch video (CRT orange, teal and white waves; magenta glitch figure)",
+  "folder": "NEON"
+ },
+ {
+  "n": 44,
+  "name": "ROOTMAN",
+  "colors": [
+   "000000",
+   "A0FFE0",
+   "FF2A6A",
+   "020814",
+   "FF5010",
+   "FFFFFF"
+  ],
+  "accent": "FFD090",
+  "group": "image",
+  "source": "Jack's reference image 35: Jack's own 7-stop gradient bar",
+  "file": "da96c72a-image.png",
+  "folder": "NEON"
+ },
+ {
+  "n": 45,
+  "name": "SCREENPRINT",
+  "colors": [
+   "00C060",
+   "1030FF",
+   "FF1068",
+   "FF80B0"
+  ],
+  "accent": "FFFFFF",
+  "group": "image",
+  "source": "Jack's reference image 25: cobalt, hot pink, green screenprint",
+  "file": "dec82c3a-image.jpg",
+  "folder": "NEON"
  }
 ]
