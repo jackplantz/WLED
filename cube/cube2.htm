@@ -65,9 +65,16 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var
 #bpmBox{width:98px;height:98px;border:1px solid #fff;border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;justify-content:space-between;touch-action:manipulation}
 #bpmBox:active{border-color:var(--c)}
 #bpmVal{font-family:var(--jura);font-weight:300;font-size:44px;line-height:.85}
-#srcBox{position:relative;width:64px;height:64px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--dim)}
-#srcBox .ring{position:absolute;inset:0;border:1px solid var(--y);border-radius:12px}
-#srcBox[data-src=free] .ring{border-color:var(--line);animation:none}
+/* AI: tempo area (Jack, Nov 30): BPM knob above the square, tap/mic icon in its top right, pulse timing buttons to the right */
+#tempo .tcol{display:flex;flex-direction:column;align-items:center;gap:6px}
+#tempo .bwrap{position:relative}
+#bpmK .knob{width:60px}
+#srcBox{position:absolute;top:6px;right:6px;width:30px;height:24px;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:3px;color:var(--dim);background:none}
+#srcBox:hover{color:#fff}#srcBox[data-src=mic]{color:var(--y)}
+#srcBox .bdot{width:4px;height:4px;border-radius:50%;background:var(--y);flex:none}
+#rates{display:grid;grid-template-columns:repeat(4,34px);grid-auto-rows:34px;gap:6px}
+#rates button{border:1px solid var(--line);border-radius:8px;font-family:var(--jura);font-weight:300;font-size:14px;color:var(--dim);padding:0}
+#rates button:hover{border-color:var(--dim);color:#fff}#rates button[aria-pressed=true]{border-color:#fff;color:#fff}
 .beat{animation:beat var(--beat,.469s) ease-out infinite}
 @keyframes beat{0%{opacity:1}60%{opacity:.25}100%{opacity:.25}}
 /* bottom-right: knobs, extra knobs stack leftward */
@@ -369,10 +376,10 @@ body.editing #actBtns{visibility:hidden}
   <span id="toast" class="cap" role="status" aria-live="polite"></span>
   <span id="scNote" class="cap" hidden>script · plays on cube</span>
   <div id="tempo">
-   <button id="bpmBox" aria-label="Tap tempo"><span class="cap dim" style="font-size:10px">bpm</span><span id="bpmVal">—</span></button>
-   <button id="srcBox" data-src="free" aria-label="Tempo source"><span class="ring beat" aria-hidden="true"></span>
-    <svg width="30" height="14" viewBox="0 0 30 14" aria-hidden="true"><path d="M1 8H9L11 3L14 12L17 1L19 8H29" fill="none" stroke="currentColor" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/></svg>
-    <span id="srcLbl" class="cap" style="font-size:10px;line-height:8px;margin-right:-.1em">free</span></button>
+   <div class="tcol"><div id="bpmK"></div>
+    <div class="bwrap"><button id="bpmBox" aria-label="Tap tempo"><span class="cap dim" style="font-size:10px">bpm</span><span id="bpmVal">120</span></button>
+     <button id="srcBox" data-src="tap" aria-label="Tempo from tapping. Tap to follow the kick drum on the cube instead." title="Tap: tempo from tapping · Mic: follow the kick drum on the cube"><span class="bdot beat" aria-hidden="true"></span><svg width="20" height="10" viewBox="0 0 30 14" aria-hidden="true"><path d="M1 8H9L11 3L14 12L17 1L19 8H29" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg></button></div></div>
+   <div id="rates" role="group" aria-label="Pulse timing"></div>
   </div>
   <div id="ctl"><div id="opts"></div><div id="knobs"></div></div>
   <div id="cornerLabels" aria-hidden="true"></div>
@@ -577,11 +584,11 @@ const cname=k=>`${(k>>2)&1}${(k>>1)&1}${k&1}`;
 function validLayout(x){return /^[1-6]{6}$/.test(x.order)&&new Set(x.order).size===6&&/^[01]{6}$/.test(x.rev)&&x.lpe>0&&x.lpw>0&&x.lpw<=341&&(x.up>>1)!==(x.front>>1)}
 
 // ---------- app state ----------
-let curFx=store.get('fx',5),knobs=store.get('knobs',{}),bri=store.get('bri',160),bpm=store.get('bpm',128),bpmOn=store.get('bpmOn',false);
+let curFx=store.get('fx',5),knobs=store.get('knobs',{}),bri=store.get('bri',160),bpm=store.get('bpm',120),bpmOn=true,micOn=store.get('micOn',false);
 let touchOn=store.get('touchOn',true);
 const touch=FX.Touch.create();
 function kv(id){if(!knobs[id]){const d=CAT[id].p.defaults;knobs[id]={sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3}}return knobs[id]}
-function params(id,k){k=k||kv(id);return{speed:k.sx,intensity:k.ix,c1:k.c1,c2:k.c2,o1:k.o1,o2:k.o2,o3:k.o3,bpm:bpmOn?bpm:0}}
+function params(id,k){k=k||kv(id);return{speed:k.sx,intensity:k.ix,c1:k.c1,c2:k.c2,o1:k.o1,o2:k.o2,o3:k.o3,bpm:bpm*rateOf(curInst())}}
 
 // ---------- v2: instances and the show ----------
 // An instance = one effect + one set of settings. A show = instances + cue + palettes (saved as .cubeshow.json).
@@ -638,7 +645,7 @@ const csrc=x=>x&&x.ownCol?x:look();   // where an instance's colors come from
 function palStops(x){const L=csrc(x),p=L.pal;if(pbOn&&L===colourSrc())return pbStops;if(p===2)return[L.col[0]];if(p===3)return[L.col[0],L.col[0],L.col[1],L.col[1]];
  if(typeof p==='string'){const q=show.palettes.find(z=>z.id===p);return q?q.colors:null}return null}
 function P(x){const st=palStops(x),L=st&&lutFrom(st);
- return{speed:x.sx,intensity:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,bpm:bpmOn?bpm:0,usePal:csrc(x).pal!==0||!!st,pal:L?(i=>L[i&255]):undefined,accent:parseInt(csrc(x).col[2],16)||0xFFFFFF}}
+ return{speed:x.sx,intensity:x.ix,c1:x.c1,c2:x.c2,o1:x.o1,o2:x.o2,o3:x.o3,bpm:bpm*rateOf(x),usePal:csrc(x).pal!==0||!!st,pal:L?(i=>L[i&255]):undefined,accent:parseInt(csrc(x).col[2],16)||0xFFFFFF}}
 function wPal(){const p=look().pal;if(typeof p==='string'){const m=cpMap[p];return m!=null?m:0}return p}
 // AI: below section was generated by an AI
 // Segment 0 always spans the whole strip and is never frozen. Extra segments that a wiring test deleted ("gone") are restored once, with the next send.
@@ -714,7 +721,7 @@ async function connect(){
   connected=true;liveN=Math.floor((info.leds.count-1)/1024)+1;$('conn').classList.remove('on');
   if(j.state&&typeof j.state.bri==='number'){bri=j.state.bri;briK.draw()}
   cpMap=store.get('v2.cubePal.'+host,{});
-  if(hasCube&&typeof j.state.cube.bpm==='number'&&j.state.cube.bpm>0){bpm=j.state.cube.bpm;bpmOn=true;showBpm()}
+  if(hasCube&&typeof j.state.cube.bpm==='number'&&j.state.cube.bpm>0){bpm=Math.round(j.state.cube.bpm);showBpm()}
   const seg=j.state&&j.state.seg&&j.state.seg[0];
   if(seg&&!playId){const k=Object.keys(wledIds).find(k=>wledIds[k]===seg.fx);if(k!=null){scratch=newInst(+k);
    Object.assign(scratch,{name:'live on cube',sx:seg.sx,ix:seg.ix,c1:seg.c1,c2:seg.c2,o1:!!seg.o1,o2:!!seg.o2,o3:!!seg.o3,pal:typeof seg.pal==='number'&&seg.pal<6?seg.pal:0});
@@ -1310,12 +1317,25 @@ document.addEventListener('keydown',e=>{const tg=document.activeElement&&documen
 
 // ---------- tempo ----------
 let taps=[];
-function showBpm(){$('bpmVal').textContent=bpmOn?bpm:'—';$('srcBox').dataset.src=bpmOn?'tap':'free';$('srcLbl').textContent=bpmOn?'tap':'free';
- document.documentElement.style.setProperty('--beat',(60/bpm).toFixed(3)+'s');$('bpmBox').setAttribute('aria-label',bpmOn?`Tap tempo, ${bpm} BPM`:'Tap tempo, off')}
+// AI: below section was generated by an AI
+// Tempo (Jack, Nov 30): one show pulse = BPM x timing. BPM stays with the show; the timing (1/8 ... 16) is saved per cue item.
+const RATES=[[2,'2'],[4,'4'],[8,'8'],[16,'16'],[1,'1'],[.5,'1/2'],[.25,'1/4'],[.125,'1/8']];
+const rateOf=x=>(x&&x.rate)||1;
+const bpmFromK=v=>Math.round(60+v*140/255),kFromBpm=b=>Math.max(0,Math.min(255,Math.round((b-60)*255/140)));
+function showBpm(){$('bpmVal').textContent=bpm;$('srcBox').dataset.src=micOn?'mic':'tap';
+ document.documentElement.style.setProperty('--beat',(60/(bpm*rateOf(curInst()))).toFixed(3)+'s');$('bpmBox').setAttribute('aria-label',`Tap tempo, ${bpm} BPM`);
+ if(window.bpmKn){bpmKn.draw();const kv=$('bpmK').querySelector('.kv');if(kv)kv.textContent=bpm}markRates()}
+function setBpm(b,send=true){b=Math.max(30,Math.min(300,Math.round(b)));if(b===bpm)return;bpm=b;store.set('bpm',bpm);if(send)sendSoon({cube:{bpm}});showBpm()}
+var bpmKn=Knobs($('bpmK'),()=>[{key:'bpm',label:'bpm',v:kFromBpm(bpm),col:'#fff'}],(k,v)=>{setBpm(bpmFromK(v));queueMicrotask(()=>{const kv=$('bpmK').querySelector('.kv');if(kv)kv.textContent=bpm})});
+$('rates').innerHTML=RATES.map(([r,l])=>`<button data-rate="${r}" aria-pressed="false" aria-label="Timing ${l}">${l}</button>`).join('');
+function markRates(){const r=rateOf(ed||curInst());$('rates').querySelectorAll('[data-rate]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.rate===r))}
+$('rates').onclick=e=>{const b=e.target.closest('[data-rate]');if(!b)return;const x=ed||curInst();if(!x)return;x.rate=+b.dataset.rate;if(inShow(x))saveSoon();
+ if((!ed&&mode==='live')||(ed&&ed===playInst()))sendSoon({cube:{rate:x.rate}});buildCueSoon();showBpm()};
+// AI: end
 $('bpmBox').addEventListener('pointerdown',e=>{e.preventDefault();const t=performance.now();taps=taps.filter(x=>t-x<2500);taps.push(t);
- if(taps.length>=2){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1),b=Math.round(60000/iv);if(b>=30&&b<=300){bpm=b;bpmOn=true;store.set('bpm',bpm);store.set('bpmOn',true);showBpm();sendSoon({cube:{bpm}})}}});
+ if(taps.length>=2){const iv=(taps[taps.length-1]-taps[0])/(taps.length-1),b=Math.round(60000/iv);if(b>=30&&b<=300)setBpm(b)}});
 $('bpmBox').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();$('bpmBox').dispatchEvent(new PointerEvent('pointerdown'))}};
-$('srcBox').onclick=()=>{bpmOn=!bpmOn;store.set('bpmOn',bpmOn);showBpm();sendSoon({cube:{bpm:bpmOn?bpm:0}});toast(bpmOn?`tap tempo · ${bpm} bpm`:'free · effects use their own speed')};
+$('srcBox').onclick=()=>{micOn=!micOn;store.set('micOn',micOn);showBpm();sendSoon({cube:{autobpm:micOn}});toast(micOn?'tempo follows the kick drum on the cube (needs audio on the cube)':'tap tempo')};
 
 // ---------- sidebar: folders and tiles ----------
 const tiles=[];
@@ -1418,7 +1438,7 @@ function paintTab(t){document.querySelectorAll('[data-tab]').forEach(x=>x.setAtt
 document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
 // AI: below section was generated by an AI
 // MOD tab: beat clock, audio and on-cube modulators (cube/js/cube_mod.js, inlined by build_www.py)
-var modCtl=window.CubeMod?window.CubeMod.mount($('modHost'),{send:o=>sendNow(o),api:p=>api(p),connected:()=>connected,bpm:()=>bpmOn?bpm:120,toast:t=>toast(t),
+var modCtl=window.CubeMod?window.CubeMod.mount($('modHost'),{send:o=>sendNow(o),api:p=>api(p),connected:()=>connected,bpm:()=>bpm,toast:t=>toast(t),
  store:{get:(k,d)=>store.get('v2.mod.'+k,d),set:(k,v)=>store.set('v2.mod.'+k,v)}}):null;
 // AI: end
 
