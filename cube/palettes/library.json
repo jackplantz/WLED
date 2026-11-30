@@ -38,10 +38,11 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 33: striped moire: maroon, red, coral, gold, cream, pink"
+  "source": "Jack's reference image 33: striped moire: maroon, red, coral, gold, cream, pink",
+  "file": "b64eedc7-image.png"
  },
  {
-  "name": "TUNNEL CORAL",
+  "name": "CORAL",
   "colors": [
    "FF2010",
    "FF6080",
@@ -69,10 +70,11 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 32: soft forms: black tips, red, pink, pale yellow glow"
+  "source": "Jack's reference image 32: soft forms: black tips, red, pink, pale yellow glow",
+  "file": "94a587cf-image.png"
  },
  {
-  "name": "TUNNEL PLUM",
+  "name": "PLUMSET",
   "colors": [
    "000000",
    "C04A10",
@@ -99,7 +101,8 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 26: glitched gold, hot pink, white, black"
+  "source": "Jack's reference image 26: glitched gold, hot pink, white, black",
+  "file": "96fb0b11-image.jpg"
  },
  {
   "n": 8,
@@ -113,7 +116,8 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 22: pink-white ripples on dark olive"
+  "source": "Jack's reference image 22: pink-white ripples on dark olive",
+  "file": "ce854b39-image.jpg"
  },
  {
   "n": 9,
@@ -128,7 +132,8 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 29: scribbled neon figure on black: orange, pink, lime, teal"
+  "source": "Jack's reference image 29: scribbled neon figure on black: orange, pink, lime, teal",
+  "file": "47e62257-image.png"
  },
  {
   "n": 10,
@@ -146,23 +151,8 @@
   "source": "House night: warm amber into pink and violet"
  },
  {
-  "n": 11,
-  "name": "SUNBEAM",
+  "name": "ULTRA-INFRA",
   "colors": [
-   "1030FF",
-   "8A28E0",
-   "FF2A60",
-   "FF5A20",
-   "FF8A10"
-  ],
-  "accent": "FFB070",
-  "group": "artist",
-  "source": "Boris Acket x Sabine Marcelis, Sunbeam Captured (mirror shifting blue to orange)"
- },
- {
-  "name": "TUNNEL BLUE",
-  "colors": [
-   "1030FF",
    "6040FF",
    "C080F0",
    "FFE8F0",
@@ -173,10 +163,10 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, blue to lilac to white to orange",
   "file": "8ae256ae-image.png",
-  "n": 12
+  "n": 11
  },
  {
-  "n": 13,
+  "n": 12,
   "name": "SEAFOAM RIPPLE",
   "colors": [
    "40E0B0",
@@ -188,10 +178,11 @@
   ],
   "accent": "2040FF",
   "group": "image",
-  "source": "Jack's reference image 23: seafoam to violet, fiery ripples, blue core"
+  "source": "Jack's reference image 23: seafoam to violet, fiery ripples, blue core",
+  "file": "3eea19f2-image.jpg"
  },
  {
-  "name": "TUNNEL GREEN",
+  "name": "SEA SUITE",
   "colors": [
    "20C050",
    "40E0D0",
@@ -204,11 +195,11 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, green to violet to pink to red",
   "file": "e0f66c64-image.png",
-  "n": 14
+  "n": 13
  },
  {
-  "n": 15,
-  "name": "VIOLET LENS",
+  "n": 14,
+  "name": "DREAM SHOCK",
   "colors": [
    "5A20FF",
    "C030F0",
@@ -218,11 +209,12 @@
   ],
   "accent": "40FFB0",
   "group": "image",
-  "source": "Jack's reference image 21: violet field, glowing yellow lens shapes"
+  "source": "Jack's reference image 21: violet field, glowing yellow lens shapes",
+  "file": "dd945766-image.jpg"
  },
  {
-  "n": 16,
-  "name": "CHROMADYNAMICA",
+  "n": 15,
+  "name": "EDGERUNNER",
   "colors": [
    "FF00C0",
    "8A20FF",
@@ -235,7 +227,7 @@
   "source": "Felipe Pantone, Chromadynamica series (iridescent prism colour)"
  },
  {
-  "n": 17,
+  "n": 16,
   "name": "LUCIDA VEIL",
   "colors": [
    "C8D4FF",
@@ -249,8 +241,8 @@
   "source": "Lachlan Turczan, Lucida (reported hues of white, purple and blue)"
  },
  {
-  "n": 18,
-  "name": "ICE PEAK",
+  "n": 17,
+  "name": "CREVASSE",
   "colors": [
    "E0F8FF",
    "80E0FF",
@@ -263,8 +255,8 @@
   "source": "Peak-time cold strobe, white-blue"
  },
  {
-  "n": 19,
-  "name": "WATER HAZE",
+  "n": 18,
+  "name": "OPEN OCEAN",
   "colors": [
    "0030FF",
    "0060FF",
@@ -278,7 +270,7 @@
   "source": "Jack's light through water, mirrors and haze (Umiri Se water loop, Turczan water work)"
  },
  {
-  "n": 20,
+  "n": 19,
   "name": "BLUE BLOOM",
   "colors": [
    "000000",
@@ -290,11 +282,12 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 34: soft forms: dark tips, cobalt, sky, mint, cream"
+  "source": "Jack's reference image 34: soft forms: dark tips, cobalt, sky, mint, cream",
+  "file": "9020be6b-image.png"
  },
  {
-  "n": 21,
-  "name": "ALPINE FALL",
+  "n": 20,
+  "name": "KELVIN",
   "colors": [
    "1060FF",
    "40B0FF",
@@ -305,21 +298,8 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 28: Colorado landscape: sky blue, snow, aspen gold, red pines"
- },
- {
-  "n": 22,
-  "name": "CHROME POP",
-  "colors": [
-   "0050FF",
-   "60A8FF",
-   "FFFFFF",
-   "FFB070",
-   "FF5A00"
-  ],
-  "accent": "FFE600",
-  "group": "artist",
-  "source": "Kip Omolade, Diovadiova Chrome (chrome faces on bright yellow, blue, orange)"
+  "source": "Jack's reference image 28: Colorado landscape: sky blue, snow, aspen gold, red pines",
+  "file": "6797c852-image.png"
  },
  {
   "name": "PANTONE PIXEL",
@@ -335,10 +315,10 @@
   "group": "artist",
   "source": "Jack's reference image: Felipe Pantone, Chromadynamica Variable Color (pixel grid)",
   "file": "f74eb5f5-image.webp",
-  "n": 23
+  "n": 21
  },
  {
-  "n": 24,
+  "n": 22,
   "name": "RED ON CYAN",
   "colors": [
    "FF1020",
@@ -349,8 +329,8 @@
   "source": "Jack's Pinterest taste: red branching trees on cyan, red against cyan"
  },
  {
-  "n": 25,
-  "name": "NEON ROOTS",
+  "n": 23,
+  "name": "NIGHT CITY",
   "colors": [
    "00F0D0",
    "D8FFF4",
@@ -363,8 +343,8 @@
   "source": "Roots Underground poster: neon teal and white-hot orange on black"
  },
  {
-  "n": 26,
-  "name": "GLITCH WAVE",
+  "n": 24,
+  "name": "VICE CITY",
   "colors": [
    "FF2D9A",
    "FF6A00",
@@ -377,8 +357,8 @@
   "source": "Jack's analog glitch video (CRT orange, teal and white waves; magenta glitch figure)"
  },
  {
-  "n": 27,
-  "name": "YOUR GRADIENT",
+  "n": 25,
+  "name": "ROOTMAN",
   "colors": [
    "000000",
    "A0FFE0",
@@ -389,24 +369,11 @@
   ],
   "accent": "FFD090",
   "group": "image",
-  "source": "Jack's reference image 35: Jack's own 7-stop gradient bar"
+  "source": "Jack's reference image 35: Jack's own 7-stop gradient bar",
+  "file": "da96c72a-image.png"
  },
  {
-  "n": 28,
-  "name": "ROOT LIGHTNING",
-  "colors": [
-   "008C88",
-   "00D8C0",
-   "7CFFEA",
-   "E8FFFF",
-   "FFFFFF"
-  ],
-  "accent": "FF6A00",
-  "group": "roots",
-  "source": "Roots Underground: lightning and branching network in teal and white"
- },
- {
-  "n": 29,
+  "n": 26,
   "name": "DEEP TEAL",
   "colors": [
    "008C8C",
@@ -420,8 +387,8 @@
   "source": "Roots Underground: glowing teal type and network glow"
  },
  {
-  "n": 30,
-  "name": "CHROME ACID",
+  "n": 27,
+  "name": "CHROME GONK",
   "colors": [
    "2050FF",
    "20A0FF",
@@ -431,11 +398,12 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 24: chrome figure, navy, acid yellow-green"
+  "source": "Jack's reference image 24: chrome figure, navy, acid yellow-green",
+  "file": "55d56b16-image.jpg"
  },
  {
-  "n": 31,
-  "name": "ACID JUNGLE",
+  "n": 28,
+  "name": "CYBERPSYCHOSIS",
   "colors": [
    "D0FF00",
    "30FF20",
@@ -448,8 +416,8 @@
   "source": "Drum and bass night: acid green into cyan and deep blue"
  },
  {
-  "n": 32,
-  "name": "UKG LIME",
+  "n": 29,
+  "name": "SPICY LIME",
   "colors": [
    "8000FF",
    "2060FF",
@@ -462,7 +430,7 @@
   "source": "UK garage night: purple and acid lime"
  },
  {
-  "n": 33,
+  "n": 30,
   "name": "GLITCH MEADOW",
   "colors": [
    "E8FF40",
@@ -474,26 +442,12 @@
   ],
   "accent": "FF3A9A",
   "group": "image",
-  "source": "Jack's reference image 30: green and yellow glitch, lavender haze, red drips"
+  "source": "Jack's reference image 30: green and yellow glitch, lavender haze, red drips",
+  "file": "9decf276-image.png"
  },
  {
-  "n": 34,
-  "name": "DATA PIGMENT",
-  "colors": [
-   "FF2D78",
-   "FFB000",
-   "B0E800",
-   "00C2A0",
-   "2A6CFF",
-   "7A32FF"
-  ],
-  "accent": "FFFFFF",
-  "group": "artist",
-  "source": "Refik Anadol, Unsupervised (colourful fluid cloud, palette from MoMA works)"
- },
- {
-  "n": 35,
-  "name": "PANTONE FADE",
+  "n": 31,
+  "name": "PANTONE",
   "colors": [
    "FF0080",
    "FF5A00",
@@ -507,7 +461,7 @@
   "source": "Felipe Pantone, Optichromie / Planned Iridescence (neon gradients)"
  },
  {
-  "n": 36,
+  "n": 32,
   "name": "SPECTRUM LOOP",
   "colors": [
    "20A050",
@@ -519,10 +473,11 @@
   ],
   "accent": "FFE8C0",
   "group": "image",
-  "source": "Jack's reference image 31: grid poster: green-blue-lilac-pink-red-gold ribbon"
+  "source": "Jack's reference image 31: grid poster: green-blue-lilac-pink-red-gold ribbon",
+  "file": "5b47002e-image.png"
  },
  {
-  "n": 37,
+  "n": 33,
   "name": "PAPER CUT",
   "colors": [
    "10B060",
@@ -534,10 +489,11 @@
   ],
   "accent": "FFE8D8",
   "group": "image",
-  "source": "Jack's reference image 27: paper-cut landscape with mustard sun"
+  "source": "Jack's reference image 27: paper-cut landscape with mustard sun",
+  "file": "82b072f2-image.png"
  },
  {
-  "n": 38,
+  "n": 34,
   "name": "SCREENPRINT",
   "colors": [
    "00C060",
@@ -547,10 +503,11 @@
   ],
   "accent": "FFFFFF",
   "group": "image",
-  "source": "Jack's reference image 25: cobalt, hot pink, green screenprint"
+  "source": "Jack's reference image 25: cobalt, hot pink, green screenprint",
+  "file": "dec82c3a-image.jpg"
  },
  {
-  "n": 39,
+  "n": 35,
   "name": "CMYK",
   "colors": [
    "00B4FF",
@@ -564,7 +521,7 @@
   "source": "Jack's CMYK primaries (cyan #00AEEF, magenta #EC008C, yellow #FFF200)"
  },
  {
-  "n": 40,
+  "n": 36,
   "name": "ONE HOT",
   "colors": [
    "FFFFFF",
