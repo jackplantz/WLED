@@ -890,13 +890,15 @@
   // ---------- touch overlay (cube::TouchState) ----------
   var Touch = {
     create: function () {
-      var t = []; for (var i = 0; i < MAX_TOUCH; i++) t.push({ t0: 0, dur: 0, kind: 0, id: 0, col: 0 });
+      var t = []; for (var i = 0; i < MAX_TOUCH; i++) t.push({ t0: 0, dur: 0, kind: 0, id: 0, col: 0, pos: 0.5, seed: 0, lm: null });
       return { t: t, next: 0 };
     },
-    // kind 1 = edge, 2 = corner, 0 = free; dur 0 = hold until cleared
-    add: function (s, kind, id, col, dur, now) {
+    // kind 1 = edge, 2 = corner, 3 = face (id = axis*2 + side), 0 = free; dur 0 = hold until cleared.
+    // pos (edge touches): 0 at corner edgeA .. 1 at corner edgeB, default 0.5; seed 0..1 per touch, default random.
+    add: function (s, kind, id, col, dur, now, pos, seed) {
       var t = s.t[s.next]; s.next = (s.next + 1) % MAX_TOUCH;
       t.t0 = (now >>> 0) || 1; t.kind = kind; t.id = id & 255; t.col = col >>> 0; t.dur = dur & 0xFFFF;
+      t.pos = pos == null ? 0.5 : F(pos); t.seed = seed == null ? F(Math.random()) : F(seed); t.lm = null;
     },
     clear: function (s) { s.t.forEach(function (t) { t.kind = 0; }); },
     // Colour to add on top of the running effect for LED index i (0 = nothing).
@@ -909,6 +911,7 @@
         if (life <= 0) continue;
         var e = 0;
         if (t.kind === 1 && g.edge[i] === t.id) e = life;
+        else if (t.kind === 3 && g.edge[i] < NUM_EDGES && edgeOnFace(g, g.edge[i], t.id)) e = life;
         else if (t.kind === 2 && g.edge[i] < NUM_EDGES) {
           var r = F(age / 260), d = graphDist(g, i, t.id), diff = d > r ? F(d - r) : F(r - d);
           e = F(clamp01(F(1 - F(diff / F(0.35)))) * life);
@@ -928,8 +931,235 @@
     }
   };
 
+  // ---------- touch effects (TouchFX) ----------
+  // JS twins of the touch-layer scripts cube/scripts/touch_*.cvs (and touch.cvs for 'rings'). Same maths as the VM: float32
+  // rounding via F() at every operation, same hash, same per-pixel formulas, so frames match the firmware within rounding.
+  // TouchFX.apply(id, s, g, outRGB, now, k) adds effect `id` for the touches in s (Touch.create) onto outRGB (Uint8Array rgb);
+  // k = [k0..k3] touch knobs 0..1 (VM inputs k1..k4). Like the firmware, at most the 4 newest active touches are drawn.
+  var TouchFX = (function () {
+    var f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+    function hash(x) {                                    // cvm::hash01
+      f32[0] = x; var u = u32[0];
+      u ^= u >>> 16; u = Math.imul(u, 0x7feb352d) >>> 0; u ^= u >>> 15; u = Math.imul(u, 0x846ca68b) >>> 0; u ^= u >>> 16;
+      return F((u >>> 8) * (1 / 16777216));
+    }
+    function sat(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }
+    function mn(a, b) { return a < b ? a : b; }
+    function mx(a, b) { return a > b ? a : b; }
+    function pw(a, b) { return F(Math.pow(Math.abs(a), b)); }
+    function sq(x) { return F(Math.sqrt(Math.abs(x))); }
+    var c01 = F(0.1), c03 = F(0.3), c12 = F(0.12);
+
+    // Active touches as the firmware's fillFrame reports them (slot order kept).
+    function activeTouches(s, now) {
+      var out = [];
+      for (var j = 0; j < MAX_TOUCH; j++) {
+        var t = s.t[j]; if (!t.kind) continue;
+        var ageMs = (now - t.t0) >>> 0, life = t.dur ? clamp01(F(1 - F(ageMs / t.dur))) : 1;
+        if (life <= 0) continue;
+        out.push({
+          j: j, rec: t, kind: t.kind, id: t.id, age: F(F(ageMs) * F(0.001)), life: life,
+          r: F(((t.col >>> 16) & 255) * K255), g: F(((t.col >>> 8) & 255) * K255), b: F((t.col & 255) * K255),
+          pos: t.kind === 1 ? t.pos : 0, seed: t.seed
+        });
+      }
+      return out;
+    }
+    // Draw list: max 4, when more are active the oldest drop out (same rule as the scripts). A, B: edge touch = its corners,
+    // corner touch = A = B = corner, face touch = A = bit of the face axis, B = side.
+    function drawList(g, act) {
+      var list = [];
+      for (var n = 0; n < act.length; n++) {
+        var e = act[n];
+        if (e.kind === 3) { e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
+        else if (e.kind === 2) { e.A = e.B = e.id; }
+        else { e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
+        if (list.length < 4) { list.push(e); continue; }
+        var best = -1, w = 0;
+        for (var i = 0; i < 4; i++) { if (list[i].age <= best) continue; best = list[i].age; w = i; }
+        if (e.age >= best) continue;
+        list[w] = e;
+      }
+      return list;
+    }
+    // Graph distance (edge units) from the touch origin to LED i (edge touch: from the tap point).
+    function distD(g, i, e) {
+      var edge = g.edge[i], ca = g.edgeA[edge], cb = g.edgeB[edge], u = F(g.t[i] * K255), A = e.A, B = e.B;
+      if (e.kind === 3) {
+        var s = Math.floor(ca / A) & 1, t = Math.floor(cb / A) & 1, off = s === B ? 0 : 1;
+        if (s !== t) return F(u + F(off * F(1 - F(2 * u))));
+        return F(off * F(1 + mn(u, F(1 - u))));
+      }
+      var pos = e.pos;
+      // gdist(c) = min(popc(ca^c) + u, popc(cb^c) + (1 - u))
+      function gd(c) { var a1 = F(popcount3(ca ^ c) + u), b1 = F(popcount3(cb ^ c) + F(1 - u)); return a1 < b1 ? a1 : b1; }
+      var D = mn(F(gd(A) + pos), F(F(gd(B) + 1) - pos));
+      if (e.kind === 1 && edge === e.id) D = mn(D, Math.abs(F(u - pos)));
+      return D;
+    }
+    function pack(o) { return Math.trunc(F(F(sat(o) * 255) + 0.5)); }
+    // Runs per-LED function px(i, list, out3) and adds the result on outRGB (saturating, like color_add).
+    function run(s, g, outRGB, now, P, pixel) {
+      var list = drawList(g, activeTouches(s, now));
+      if (!list.length) return;
+      var o = [0, 0, 0];
+      for (var i = 0; i < g.count && i * 3 + 2 < outRGB.length; i++) {
+        if (g.edge[i] >= NUM_EDGES) continue;
+        o[0] = o[1] = o[2] = 0;
+        pixel(i, list, o, P);
+        for (var c = 0; c < 3; c++) {
+          var v = o[c] - o[c] === 0 ? pack(o[c]) : 0, a = outRGB[i * 3 + c] + v;
+          outRGB[i * 3 + c] = a > 255 ? 255 : a;
+        }
+      }
+    }
+    function kf(k) { return [F(k[0] || 0), F(k[1] || 0), F(k[2] || 0), F(k[3] || 0)]; }
+
+    // ---- rings: same look as touch.cvs (corner: ring of graph distance age*4, edge: whole edge; face: its 4 edges) ----
+    function rings(s, g, outRGB, now) {
+      run(s, g, outRGB, now, null, function (i, list, o) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], e = 0, edge = g.edge[i];
+          if (t.kind === 2) {
+            var u = F(g.t[i] * K255), a1 = F(popcount3(g.edgeA[edge] ^ t.id) + u), b1 = F(popcount3(g.edgeB[edge] ^ t.id) + F(1 - u));
+            var d = a1 < b1 ? a1 : b1;
+            e = F(sat(F(1 - F(Math.abs(F(d - F(t.age * 4))) / F(0.35)))) * t.life);
+          } else if (t.kind === 3) e = edgeOnFace(g, edge, t.id) ? t.life : 0;
+          else e = edge === t.id ? t.life : 0;
+          o[0] = F(o[0] + F(t.r * e)); o[1] = F(o[1] + F(t.g * e)); o[2] = F(o[2] + F(t.b * e));
+        }
+      });
+    }
+
+    // ---- sparkle ----
+    function sparkle(s, g, outRGB, now, k) {
+      k = kf(k);
+      var P = [F(F(0.6) + F(F(3.4) * k[0])), F(c01 + F(F(0.8) * k[1])), F(3 + F(17 * k[2])), F(1 / F(c01 + F(F(0.9) * k[3])))];
+      run(s, g, outRGB, now, P, function (i, list, o, P) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], D = distD(g, i, t), x, y, sv, tv;
+          if (D < c03) {
+            x = F(F(sat(F(1 - F(D / c03))) * sat(F(1 - F(t.age * 4)))) * F(0.7));
+            o[0] = F(o[0] + F(t.r * x)); o[1] = F(o[1] + F(t.g * x)); o[2] = F(o[2] + F(t.b * x));
+          }
+          if (D >= P[0]) continue;
+          x = sat(F(t.life * P[3]));
+          y = sat(F(1 - F(D / P[0])));
+          y = F(F(F(P[1] * y) * sq(y)) * x);
+          sv = F(hash(F(F(i + F(t.seed * 977)) + F(0.5))) * 8);
+          tv = F(F(t.age * P[2]) + sv);
+          sv = Math.floor(tv);
+          if (hash(F(F(F(F(i * F(0.7311)) + F(sv * F(13.37))) + F(t.seed * 100)) + F(7.7))) >= y) continue;
+          tv = F(tv - sv);
+          y = F(F(F(1 - tv) * F(1 - tv)) * F(F(0.4) + F(F(0.6) * x)));
+          sv = F(F(F(y * y) * y) * F(0.4));
+          o[0] = F(F(o[0] + F(t.r * y)) + sv); o[1] = F(F(o[1] + F(t.g * y)) + sv); o[2] = F(F(o[2] + F(t.b * y)) + sv);
+        }
+      });
+    }
+
+    // ---- wave ----
+    var LAP = F(3.2);
+    function wave(s, g, outRGB, now, k) {
+      k = kf(k);
+      var P = [F(F(2.5) + F(F(7.5) * k[1])), F(1 + Math.floor(F(k[0] * F(5.999)))), F(F(0.15) + F(F(1.1) * k[2])), F(F(0.95) - F(F(0.7) * k[3]))];
+      run(s, g, outRGB, now, P, function (i, list, o, P) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], D = distD(g, i, t), x, y, sv, tv;
+          x = F(F(F(t.age * P[0]) - D) + c12);
+          if (x < 0) continue;
+          y = Math.floor(F(x / LAP));
+          if (y >= P[1]) continue;
+          x = F(F(x - F(y * LAP)) - c12);
+          sv = F(F((x < 0 ? 1 : 0) * sat(F(1 + F(x / c12)))) + F((x >= 0 ? 1 : 0) * sat(F(1 - F(x / P[2])))));
+          sv = F(F(F(sv * sv) * pw(P[3], y)) * sat(F(t.life * 4)));
+          tv = F(F(F(F(sv * sv) * sv) * sv) * c03);
+          o[0] = F(F(o[0] + F(t.r * sv)) + tv); o[1] = F(F(o[1] + F(t.g * sv)) + tv); o[2] = F(F(o[2] + F(t.b * sv)) + tv);
+        }
+      });
+    }
+
+    // ---- lightning ----
+    // Edge mask of a touch (computed once, cached on the touch): bit A*3+axis for each edge the bolt takes, A = lower corner.
+    function lightningMask(e, bp) {
+      var A = e.A, B = e.B, kind = e.kind, pos = e.pos, seed = e.seed, msk = 0, Dc = [], R = [], down = [0, 0, 0], x, k, q, n, key;
+      function setbit(key) { var p = Math.pow(2, key); if (Math.floor(msk / p) % 2 === 0) msk += p; }
+      for (x = 0; x < 8; x++) {
+        if (kind === 3) { var t = (Math.floor(x / A) & 1) !== B ? 1 : 0; Dc[x] = t; R[x] = 1 - t; }
+        else { Dc[x] = mn(F(pos + popcount3(x ^ A)), F(F(1 - pos) + popcount3(x ^ B))); R[x] = 0; }
+      }
+      if (kind !== 3) { R[A] = 1; R[B] = 1; }
+      for (var p = 0; p < 4; p++) for (x = 0; x < 8; x++) {
+        if (R[x] !== 1) continue;
+        R[x] = 2;
+        for (k = 0, q = 4; k < 3; k++, q /= 2) {
+          n = x ^ q; key = mn(x, n) * 3 + 2 - k;
+          if ((Dc[x] === 0 && Dc[n] === 0) || (kind === 1 && x + n === A + B && Math.abs(x - n) === B - A)) { setbit(key); down[k] = 0; }
+          else down[k] = Dc[n] >= Dc[x] ? 1 : 0;
+        }
+        var pb = Math.floor(F(hash(F(F(seed + F(x * F(1.37))) + F(3.1))) * 3)), main = -1;
+        for (k = 0; k < 3; k++) { var tt = (pb + k) % 3; if (main >= 0) continue; if (!down[tt]) continue; main = tt; }
+        for (k = 0, q = 4; k < 3; k++, q /= 2) {
+          if (!down[k]) continue;
+          if (k !== main && hash(F(F(F(F(seed * F(7.3)) + x * 3) + k) + F(0.77))) >= bp) continue;
+          n = x ^ q; key = mn(x, n) * 3 + 2 - k; setbit(key);
+          R[n] = mx(R[n], 1);
+        }
+      }
+      return msk;
+    }
+    function lightning(s, g, outRGB, now, k) {
+      k = kf(k);
+      var bp = F(c01 + F(F(0.75) * k[2])), P = [F(F(0.6) + F(F(4.4) * k[0])), F(3 + F(12 * k[1])), bp, k[3]];
+      var act = activeTouches(s, now);
+      for (var n = 0; n < act.length; n++) {          // cache each touch's bolt shape the first time it is drawn
+        var e = act[n], rec = e.rec;
+        if (e.kind === 3) { e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
+        else if (e.kind === 2) { e.A = e.B = e.id; }
+        else { e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
+        if (!rec.lm || rec.lm.t0 !== rec.t0) rec.lm = { t0: rec.t0, mask: lightningMask(e, bp) };
+      }
+      run(s, g, outRGB, now, P, function (i, list, o, P) {
+        var edge = g.edge[i], p2 = Math.pow(2, g.edgeA[edge] * 3 + (g.edgeB[edge] - g.edgeA[edge] > 1 ? 1 : 0) + (g.edgeB[edge] - g.edgeA[edge] > 2 ? 1 : 0));
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m];
+          if (Math.floor(t.rec.lm.mask / p2) % 2 === 0) continue;
+          var D = distD(g, i, t);
+          if (D > P[0]) continue;
+          var x = F(t.age * P[1]);
+          x = F(x + F(F(hash(F(F(F(i * F(0.317)) + F(t.seed * 53)) + F(0.3))) - F(0.5)) * F(0.2)));
+          if (D > x) continue;
+          var y = sat(F(1 - F(F(x - D) / F(0.5)))), sv = Math.floor(F(t.age * 30)), tv;
+          tv = F(F(1 - F(F(P[3] * F(0.85)) * hash(F(F(F(F(edge * F(1.31)) + F(sv * F(0.7))) + F(t.seed * 31)) + F(0.5))))) *
+                 F(1 - F(F(P[3] * F(0.4)) * hash(F(F(F(F(i * F(0.173)) + F(sv * F(1.7))) + F(t.seed * 17)) + F(0.25))))));
+          tv = F(F(F(tv * F(F(0.45) + F(F(0.55) * y))) * t.life) * sq(t.life));
+          sv = F(y * F(0.6));
+          o[0] = F(o[0] + F(F(t.r + F(F(1 - t.r) * sv)) * tv));
+          o[1] = F(o[1] + F(F(t.g + F(F(1 - t.g) * sv)) * tv));
+          o[2] = F(o[2] + F(F(t.b + F(F(1 - t.b) * sv)) * tv));
+        }
+      });
+    }
+
+    var list = [
+      { id: 'glow', name: 'Glow', knobs: ['', '', '', ''], desc: 'Built-in glow: ring from a corner, whole edge or face.' },
+      { id: 'rings', name: 'Touch Rings', knobs: ['', '', '', ''], desc: 'Corner taps send a ring along the edges, edge taps glow the edge.' },
+      { id: 'lightning', name: 'Lightning', knobs: ['reach', 'speed', 'branches', 'flicker'], desc: 'Bolts race out along the edges and fork at corners, different every tap.' },
+      { id: 'sparkle', name: 'Sparkle', knobs: ['spread', 'density', 'twinkle', 'fade'], desc: 'Twinkling sparks around the tap, thinning with distance and time.' },
+      { id: 'wave', name: 'Wave', knobs: ['laps', 'speed', 'width', 'decay'], desc: 'A pulse expands from the tap and laps the cube, dimmer each time.' }
+    ];
+    var fns = { rings: rings, lightning: lightning, sparkle: sparkle, wave: wave };
+    return {
+      list: list,
+      apply: function (id, s, g, outRGB, now, k) {
+        if (id === 'glow' || !fns[id]) return Touch.apply(s, g, outRGB, now);
+        fns[id](s, g, outRGB, now >>> 0, k || [0.5, 0.5, 0.5, 0.5]);
+      }
+    };
+  })();
+
   var CubeFX = {
-    buildGeo: buildGeo, effects: effects, createRunner: createRunner, presetsFromMeta: presetsFromMeta, Touch: Touch,
+    buildGeo: buildGeo, effects: effects, createRunner: createRunner, presetsFromMeta: presetsFromMeta, Touch: Touch, TouchFX: TouchFX,
     touchColor: Touch.color, addTouch: Touch.add, math: math, seedRand: seedRand,
     WIRE_COLOR: WIRE_COLOR, WIRE_PATH: WIRE_PATH, GRP: GRP, roots: roots, graphDist: graphDist, defaultCfg: defaultCfg
   };

@@ -1535,7 +1535,7 @@ const TOUCH_FX=[
 const FACE_N=['left','right','front','back','bottom','top'];
 let cubeVm=0,cubeTouchFx=null,cubeTk='128,128,128,128',touchMore=store.get('v2.touchMore',false);
 const touchDef=id=>TOUCH_FX.find(t=>t.id===id)||TOUCH_FX[0];
-(()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs))d.knobs=m.knobs.slice(0,4)})})();
+(()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs)&&m.knobs.some(Boolean))d.knobs=m.knobs.slice(0,4).concat(['—','—','—','—']).slice(0,4).map(k=>k||'—')})})();
 // a new instance starts with the last touch effect picked, so changing effects on LIVE keeps the touch effect
 function tOf(x){const last=store.get('v2.touchLast',{fx:'glow',k:[128,128,128,128]});if(!x)return last;
  if(!x.touch||!Array.isArray(x.touch.k))x.touch={fx:(x.touch&&x.touch.fx)||last.fx,k:last.k.slice()};return x.touch}

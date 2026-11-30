@@ -1382,13 +1382,15 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
   // ---------- touch overlay (cube::TouchState) ----------
   var Touch = {
     create: function () {
-      var t = []; for (var i = 0; i < MAX_TOUCH; i++) t.push({ t0: 0, dur: 0, kind: 0, id: 0, col: 0 });
+      var t = []; for (var i = 0; i < MAX_TOUCH; i++) t.push({ t0: 0, dur: 0, kind: 0, id: 0, col: 0, pos: 0.5, seed: 0, lm: null });
       return { t: t, next: 0 };
     },
-    // kind 1 = edge, 2 = corner, 0 = free; dur 0 = hold until cleared
-    add: function (s, kind, id, col, dur, now) {
+    // kind 1 = edge, 2 = corner, 3 = face (id = axis*2 + side), 0 = free; dur 0 = hold until cleared.
+    // pos (edge touches): 0 at corner edgeA .. 1 at corner edgeB, default 0.5; seed 0..1 per touch, default random.
+    add: function (s, kind, id, col, dur, now, pos, seed) {
       var t = s.t[s.next]; s.next = (s.next + 1) % MAX_TOUCH;
       t.t0 = (now >>> 0) || 1; t.kind = kind; t.id = id & 255; t.col = col >>> 0; t.dur = dur & 0xFFFF;
+      t.pos = pos == null ? 0.5 : F(pos); t.seed = seed == null ? F(Math.random()) : F(seed); t.lm = null;
     },
     clear: function (s) { s.t.forEach(function (t) { t.kind = 0; }); },
     // Colour to add on top of the running effect for LED index i (0 = nothing).
@@ -1401,6 +1403,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
         if (life <= 0) continue;
         var e = 0;
         if (t.kind === 1 && g.edge[i] === t.id) e = life;
+        else if (t.kind === 3 && g.edge[i] < NUM_EDGES && edgeOnFace(g, g.edge[i], t.id)) e = life;
         else if (t.kind === 2 && g.edge[i] < NUM_EDGES) {
           var r = F(age / 260), d = graphDist(g, i, t.id), diff = d > r ? F(d - r) : F(r - d);
           e = F(clamp01(F(1 - F(diff / F(0.35)))) * life);
@@ -1420,8 +1423,235 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
     }
   };
 
+  // ---------- touch effects (TouchFX) ----------
+  // JS twins of the touch-layer scripts cube/scripts/touch_*.cvs (and touch.cvs for 'rings'). Same maths as the VM: float32
+  // rounding via F() at every operation, same hash, same per-pixel formulas, so frames match the firmware within rounding.
+  // TouchFX.apply(id, s, g, outRGB, now, k) adds effect `id` for the touches in s (Touch.create) onto outRGB (Uint8Array rgb);
+  // k = [k0..k3] touch knobs 0..1 (VM inputs k1..k4). Like the firmware, at most the 4 newest active touches are drawn.
+  var TouchFX = (function () {
+    var f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
+    function hash(x) {                                    // cvm::hash01
+      f32[0] = x; var u = u32[0];
+      u ^= u >>> 16; u = Math.imul(u, 0x7feb352d) >>> 0; u ^= u >>> 15; u = Math.imul(u, 0x846ca68b) >>> 0; u ^= u >>> 16;
+      return F((u >>> 8) * (1 / 16777216));
+    }
+    function sat(x) { return x > 0 ? (x < 1 ? x : 1) : 0; }
+    function mn(a, b) { return a < b ? a : b; }
+    function mx(a, b) { return a > b ? a : b; }
+    function pw(a, b) { return F(Math.pow(Math.abs(a), b)); }
+    function sq(x) { return F(Math.sqrt(Math.abs(x))); }
+    var c01 = F(0.1), c03 = F(0.3), c12 = F(0.12);
+
+    // Active touches as the firmware's fillFrame reports them (slot order kept).
+    function activeTouches(s, now) {
+      var out = [];
+      for (var j = 0; j < MAX_TOUCH; j++) {
+        var t = s.t[j]; if (!t.kind) continue;
+        var ageMs = (now - t.t0) >>> 0, life = t.dur ? clamp01(F(1 - F(ageMs / t.dur))) : 1;
+        if (life <= 0) continue;
+        out.push({
+          j: j, rec: t, kind: t.kind, id: t.id, age: F(F(ageMs) * F(0.001)), life: life,
+          r: F(((t.col >>> 16) & 255) * K255), g: F(((t.col >>> 8) & 255) * K255), b: F((t.col & 255) * K255),
+          pos: t.kind === 1 ? t.pos : 0, seed: t.seed
+        });
+      }
+      return out;
+    }
+    // Draw list: max 4, when more are active the oldest drop out (same rule as the scripts). A, B: edge touch = its corners,
+    // corner touch = A = B = corner, face touch = A = bit of the face axis, B = side.
+    function drawList(g, act) {
+      var list = [];
+      for (var n = 0; n < act.length; n++) {
+        var e = act[n];
+        if (e.kind === 3) { e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
+        else if (e.kind === 2) { e.A = e.B = e.id; }
+        else { e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
+        if (list.length < 4) { list.push(e); continue; }
+        var best = -1, w = 0;
+        for (var i = 0; i < 4; i++) { if (list[i].age <= best) continue; best = list[i].age; w = i; }
+        if (e.age >= best) continue;
+        list[w] = e;
+      }
+      return list;
+    }
+    // Graph distance (edge units) from the touch origin to LED i (edge touch: from the tap point).
+    function distD(g, i, e) {
+      var edge = g.edge[i], ca = g.edgeA[edge], cb = g.edgeB[edge], u = F(g.t[i] * K255), A = e.A, B = e.B;
+      if (e.kind === 3) {
+        var s = Math.floor(ca / A) & 1, t = Math.floor(cb / A) & 1, off = s === B ? 0 : 1;
+        if (s !== t) return F(u + F(off * F(1 - F(2 * u))));
+        return F(off * F(1 + mn(u, F(1 - u))));
+      }
+      var pos = e.pos;
+      // gdist(c) = min(popc(ca^c) + u, popc(cb^c) + (1 - u))
+      function gd(c) { var a1 = F(popcount3(ca ^ c) + u), b1 = F(popcount3(cb ^ c) + F(1 - u)); return a1 < b1 ? a1 : b1; }
+      var D = mn(F(gd(A) + pos), F(F(gd(B) + 1) - pos));
+      if (e.kind === 1 && edge === e.id) D = mn(D, Math.abs(F(u - pos)));
+      return D;
+    }
+    function pack(o) { return Math.trunc(F(F(sat(o) * 255) + 0.5)); }
+    // Runs per-LED function px(i, list, out3) and adds the result on outRGB (saturating, like color_add).
+    function run(s, g, outRGB, now, P, pixel) {
+      var list = drawList(g, activeTouches(s, now));
+      if (!list.length) return;
+      var o = [0, 0, 0];
+      for (var i = 0; i < g.count && i * 3 + 2 < outRGB.length; i++) {
+        if (g.edge[i] >= NUM_EDGES) continue;
+        o[0] = o[1] = o[2] = 0;
+        pixel(i, list, o, P);
+        for (var c = 0; c < 3; c++) {
+          var v = o[c] - o[c] === 0 ? pack(o[c]) : 0, a = outRGB[i * 3 + c] + v;
+          outRGB[i * 3 + c] = a > 255 ? 255 : a;
+        }
+      }
+    }
+    function kf(k) { return [F(k[0] || 0), F(k[1] || 0), F(k[2] || 0), F(k[3] || 0)]; }
+
+    // ---- rings: same look as touch.cvs (corner: ring of graph distance age*4, edge: whole edge; face: its 4 edges) ----
+    function rings(s, g, outRGB, now) {
+      run(s, g, outRGB, now, null, function (i, list, o) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], e = 0, edge = g.edge[i];
+          if (t.kind === 2) {
+            var u = F(g.t[i] * K255), a1 = F(popcount3(g.edgeA[edge] ^ t.id) + u), b1 = F(popcount3(g.edgeB[edge] ^ t.id) + F(1 - u));
+            var d = a1 < b1 ? a1 : b1;
+            e = F(sat(F(1 - F(Math.abs(F(d - F(t.age * 4))) / F(0.35)))) * t.life);
+          } else if (t.kind === 3) e = edgeOnFace(g, edge, t.id) ? t.life : 0;
+          else e = edge === t.id ? t.life : 0;
+          o[0] = F(o[0] + F(t.r * e)); o[1] = F(o[1] + F(t.g * e)); o[2] = F(o[2] + F(t.b * e));
+        }
+      });
+    }
+
+    // ---- sparkle ----
+    function sparkle(s, g, outRGB, now, k) {
+      k = kf(k);
+      var P = [F(F(0.6) + F(F(3.4) * k[0])), F(c01 + F(F(0.8) * k[1])), F(3 + F(17 * k[2])), F(1 / F(c01 + F(F(0.9) * k[3])))];
+      run(s, g, outRGB, now, P, function (i, list, o, P) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], D = distD(g, i, t), x, y, sv, tv;
+          if (D < c03) {
+            x = F(F(sat(F(1 - F(D / c03))) * sat(F(1 - F(t.age * 4)))) * F(0.7));
+            o[0] = F(o[0] + F(t.r * x)); o[1] = F(o[1] + F(t.g * x)); o[2] = F(o[2] + F(t.b * x));
+          }
+          if (D >= P[0]) continue;
+          x = sat(F(t.life * P[3]));
+          y = sat(F(1 - F(D / P[0])));
+          y = F(F(F(P[1] * y) * sq(y)) * x);
+          sv = F(hash(F(F(i + F(t.seed * 977)) + F(0.5))) * 8);
+          tv = F(F(t.age * P[2]) + sv);
+          sv = Math.floor(tv);
+          if (hash(F(F(F(F(i * F(0.7311)) + F(sv * F(13.37))) + F(t.seed * 100)) + F(7.7))) >= y) continue;
+          tv = F(tv - sv);
+          y = F(F(F(1 - tv) * F(1 - tv)) * F(F(0.4) + F(F(0.6) * x)));
+          sv = F(F(F(y * y) * y) * F(0.4));
+          o[0] = F(F(o[0] + F(t.r * y)) + sv); o[1] = F(F(o[1] + F(t.g * y)) + sv); o[2] = F(F(o[2] + F(t.b * y)) + sv);
+        }
+      });
+    }
+
+    // ---- wave ----
+    var LAP = F(3.2);
+    function wave(s, g, outRGB, now, k) {
+      k = kf(k);
+      var P = [F(F(2.5) + F(F(7.5) * k[1])), F(1 + Math.floor(F(k[0] * F(5.999)))), F(F(0.15) + F(F(1.1) * k[2])), F(F(0.95) - F(F(0.7) * k[3]))];
+      run(s, g, outRGB, now, P, function (i, list, o, P) {
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m], D = distD(g, i, t), x, y, sv, tv;
+          x = F(F(F(t.age * P[0]) - D) + c12);
+          if (x < 0) continue;
+          y = Math.floor(F(x / LAP));
+          if (y >= P[1]) continue;
+          x = F(F(x - F(y * LAP)) - c12);
+          sv = F(F((x < 0 ? 1 : 0) * sat(F(1 + F(x / c12)))) + F((x >= 0 ? 1 : 0) * sat(F(1 - F(x / P[2])))));
+          sv = F(F(F(sv * sv) * pw(P[3], y)) * sat(F(t.life * 4)));
+          tv = F(F(F(F(sv * sv) * sv) * sv) * c03);
+          o[0] = F(F(o[0] + F(t.r * sv)) + tv); o[1] = F(F(o[1] + F(t.g * sv)) + tv); o[2] = F(F(o[2] + F(t.b * sv)) + tv);
+        }
+      });
+    }
+
+    // ---- lightning ----
+    // Edge mask of a touch (computed once, cached on the touch): bit A*3+axis for each edge the bolt takes, A = lower corner.
+    function lightningMask(e, bp) {
+      var A = e.A, B = e.B, kind = e.kind, pos = e.pos, seed = e.seed, msk = 0, Dc = [], R = [], down = [0, 0, 0], x, k, q, n, key;
+      function setbit(key) { var p = Math.pow(2, key); if (Math.floor(msk / p) % 2 === 0) msk += p; }
+      for (x = 0; x < 8; x++) {
+        if (kind === 3) { var t = (Math.floor(x / A) & 1) !== B ? 1 : 0; Dc[x] = t; R[x] = 1 - t; }
+        else { Dc[x] = mn(F(pos + popcount3(x ^ A)), F(F(1 - pos) + popcount3(x ^ B))); R[x] = 0; }
+      }
+      if (kind !== 3) { R[A] = 1; R[B] = 1; }
+      for (var p = 0; p < 4; p++) for (x = 0; x < 8; x++) {
+        if (R[x] !== 1) continue;
+        R[x] = 2;
+        for (k = 0, q = 4; k < 3; k++, q /= 2) {
+          n = x ^ q; key = mn(x, n) * 3 + 2 - k;
+          if ((Dc[x] === 0 && Dc[n] === 0) || (kind === 1 && x + n === A + B && Math.abs(x - n) === B - A)) { setbit(key); down[k] = 0; }
+          else down[k] = Dc[n] >= Dc[x] ? 1 : 0;
+        }
+        var pb = Math.floor(F(hash(F(F(seed + F(x * F(1.37))) + F(3.1))) * 3)), main = -1;
+        for (k = 0; k < 3; k++) { var tt = (pb + k) % 3; if (main >= 0) continue; if (!down[tt]) continue; main = tt; }
+        for (k = 0, q = 4; k < 3; k++, q /= 2) {
+          if (!down[k]) continue;
+          if (k !== main && hash(F(F(F(F(seed * F(7.3)) + x * 3) + k) + F(0.77))) >= bp) continue;
+          n = x ^ q; key = mn(x, n) * 3 + 2 - k; setbit(key);
+          R[n] = mx(R[n], 1);
+        }
+      }
+      return msk;
+    }
+    function lightning(s, g, outRGB, now, k) {
+      k = kf(k);
+      var bp = F(c01 + F(F(0.75) * k[2])), P = [F(F(0.6) + F(F(4.4) * k[0])), F(3 + F(12 * k[1])), bp, k[3]];
+      var act = activeTouches(s, now);
+      for (var n = 0; n < act.length; n++) {          // cache each touch's bolt shape the first time it is drawn
+        var e = act[n], rec = e.rec;
+        if (e.kind === 3) { e.A = 4 >> (e.id >> 1); e.B = e.id & 1; }
+        else if (e.kind === 2) { e.A = e.B = e.id; }
+        else { e.A = g.edgeA[e.id]; e.B = g.edgeB[e.id]; }
+        if (!rec.lm || rec.lm.t0 !== rec.t0) rec.lm = { t0: rec.t0, mask: lightningMask(e, bp) };
+      }
+      run(s, g, outRGB, now, P, function (i, list, o, P) {
+        var edge = g.edge[i], p2 = Math.pow(2, g.edgeA[edge] * 3 + (g.edgeB[edge] - g.edgeA[edge] > 1 ? 1 : 0) + (g.edgeB[edge] - g.edgeA[edge] > 2 ? 1 : 0));
+        for (var m = 0; m < list.length; m++) {
+          var t = list[m];
+          if (Math.floor(t.rec.lm.mask / p2) % 2 === 0) continue;
+          var D = distD(g, i, t);
+          if (D > P[0]) continue;
+          var x = F(t.age * P[1]);
+          x = F(x + F(F(hash(F(F(F(i * F(0.317)) + F(t.seed * 53)) + F(0.3))) - F(0.5)) * F(0.2)));
+          if (D > x) continue;
+          var y = sat(F(1 - F(F(x - D) / F(0.5)))), sv = Math.floor(F(t.age * 30)), tv;
+          tv = F(F(1 - F(F(P[3] * F(0.85)) * hash(F(F(F(F(edge * F(1.31)) + F(sv * F(0.7))) + F(t.seed * 31)) + F(0.5))))) *
+                 F(1 - F(F(P[3] * F(0.4)) * hash(F(F(F(F(i * F(0.173)) + F(sv * F(1.7))) + F(t.seed * 17)) + F(0.25))))));
+          tv = F(F(F(tv * F(F(0.45) + F(F(0.55) * y))) * t.life) * sq(t.life));
+          sv = F(y * F(0.6));
+          o[0] = F(o[0] + F(F(t.r + F(F(1 - t.r) * sv)) * tv));
+          o[1] = F(o[1] + F(F(t.g + F(F(1 - t.g) * sv)) * tv));
+          o[2] = F(o[2] + F(F(t.b + F(F(1 - t.b) * sv)) * tv));
+        }
+      });
+    }
+
+    var list = [
+      { id: 'glow', name: 'Glow', knobs: ['', '', '', ''], desc: 'Built-in glow: ring from a corner, whole edge or face.' },
+      { id: 'rings', name: 'Touch Rings', knobs: ['', '', '', ''], desc: 'Corner taps send a ring along the edges, edge taps glow the edge.' },
+      { id: 'lightning', name: 'Lightning', knobs: ['reach', 'speed', 'branches', 'flicker'], desc: 'Bolts race out along the edges and fork at corners, different every tap.' },
+      { id: 'sparkle', name: 'Sparkle', knobs: ['spread', 'density', 'twinkle', 'fade'], desc: 'Twinkling sparks around the tap, thinning with distance and time.' },
+      { id: 'wave', name: 'Wave', knobs: ['laps', 'speed', 'width', 'decay'], desc: 'A pulse expands from the tap and laps the cube, dimmer each time.' }
+    ];
+    var fns = { rings: rings, lightning: lightning, sparkle: sparkle, wave: wave };
+    return {
+      list: list,
+      apply: function (id, s, g, outRGB, now, k) {
+        if (id === 'glow' || !fns[id]) return Touch.apply(s, g, outRGB, now);
+        fns[id](s, g, outRGB, now >>> 0, k || [0.5, 0.5, 0.5, 0.5]);
+      }
+    };
+  })();
+
   var CubeFX = {
-    buildGeo: buildGeo, effects: effects, createRunner: createRunner, presetsFromMeta: presetsFromMeta, Touch: Touch,
+    buildGeo: buildGeo, effects: effects, createRunner: createRunner, presetsFromMeta: presetsFromMeta, Touch: Touch, TouchFX: TouchFX,
     touchColor: Touch.color, addTouch: Touch.add, math: math, seedRand: seedRand,
     WIRE_COLOR: WIRE_COLOR, WIRE_PATH: WIRE_PATH, GRP: GRP, roots: roots, graphDist: graphDist, defaultCfg: defaultCfg
   };
@@ -2690,7 +2920,7 @@ stage.addEventListener('pointercancel',()=>{drag=null});
 // Each instance (cue item, live look, preview) carries touch:{fx,k:[4 knobs 0..255]}; GO applies it with the effect.
 // On the cube a touch effect is the touch-layer script /touch.cvm (GLOW = no file: the built-in glow). Knobs go to the
 // firmware's touch knobs {cube:{tk:[...]}} (firmware v3). Previews use FX.TouchFX when the page library has it.
-const TOUCH_SCRIPTS={"touch": "Q1ZNMQEBQABUb3VjaCBSaW5ncwAAAAAAAAAAAAAAAAAAAAAAAACpAKkAAAABAAAAAAsAAQAAAAALAQEAAAAACwIBAAAAAAsDCgABAABAQTBRewAKABEAUWcACgARAQEAAABANFEoAAEAAIA/CgARAkgKABEDAQAAgEAiISYBMzOzPiMhKwoAEQQiCwRQDgAKABECECs0CgARBCILBAoBCgARBQoEIiALAQoCCgARBgoEIiALAgoDCgARBwoEIiALAwoAAQAAgD8gCwBQev8KAQoCCgNg", "touch_lightning": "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", "touch_sparkle": "Q1ZNMQEBQABTcGFya2xlAAAAAAAAAAAAAAAAAAAAAAAAAMwBzAFFAhEEAAABmpkZPwGamVlAEAUiIAkYAc3MzD0BzcxMPxAGIiAJGQEAAEBAAQAAiEEQByIgCRoBAACAPwHNzMw9AWZmZj8QCCIgIwkbAQAAAAALBgEAAAAACwAKAAEAAEBBMFFpAQoAEQBRVQEKABEBCwEKABECCwIKAQEAAEBANDhRhAAKAQEAAABANDhRbQAKAgEAAEBAMwoCAQAAoEAzIAoCAQAA4EAzIAoCAQAAAEEzIAoCAQAAIEEzIAoCAQAAMEEzIAsDAQChIkcKAgEAAMBAMAGA2cJHIiALBQoDCgUBAAAAQQoCAQAAwEAkLCMpAQAAAEEkIAsEUCwACgILAwoCCwRQIQABAACAQAEAAABACgIBAAAAQCMpLCMLAwoCAQAAAEAkCwQKBgsHCgYBAACAQDA4UV0AAQAAAAALCAEAAIC/CwkBAAAAAAsKCggBAACAQDBRKwABAAAAQgoIIAwRAwsFCgUKCTE4UQgACgULCQoICwoKCAEAAIA/IAsIUMr/CgARAwoJMzhRMgAKCgsHUAoACgYBAACAPyALBgEAAABCCgcgCgANAQAAFEIKByAKAw0BAAAkQgoHIAoEDQoAAQAAgD8gCwBQjP4KBgkkCCQLAQEAAAAACwAKAAoBMFErAgEAAABCCgAgDAsCAQAAFEIKACAMCwgBAAAkQgoAIAwLCQoCEQELBgoGAQAAQEA0OFFAAAoCEQkLCgoISAoKIAoJSAEAAIA/IAoKIScLBwoGAQAAgD81OFF/ABArCgIRAjU4UXQACgcQLAoKISYnCwdQZgAQLQoIIykBAAAAQCQLDRAuCggjKQEAAABAJAsOCg0KDjU4USIAAQAAgD8KDQoJNCEBAACAPxAsAQAAgD8QLCEnICILB1AfABAsAQAAgD8KDQoJNCEBAACAPwEAAABAECwiISIgCwcKBwGamZk+MzhRTQABAACAPwoHAZqZmT4jISsBAACAPwoCEQMBAACAQCIhKyIBMzMzPyILCwoDCgIRBQoLIiALAwoECgIRBgoLIiALBAoFCgIRBwoLIiALBQoHCBgzOFHjAAoCEQQIGyIrCwsBAACAPwoHCBgjISsLDAgZCgwiCgwtIgoLIgsMEDEKAhEKAQBAdEQiIAEAAAA/IEUBAAAAQSILDQoCEQMIGiIKDSALDgoOKQsNEDEBXyk7PyIKDQGF61VBIiAKAhEKAQAAyEIiIAFmZvZAIEUKDDM4UWYACg4KDSELDgEAAIA/Cg4hAQAAgD8KDiEiAc3MzD4BmpkZPwoLIiAiCwwKDAoMIgoMIgHNzMw+IgsNCgMKAhEFCgwiIAoNIAsDCgQKAhEGCgwiIAoNIAsECgUKAhEHCgwiIAoNIAsFCgABAACAPyALAFDN/QoDCgQKBWBDVk1N1AB7ImNvbG9yIjoiI0ZGRTA2NiIsImljb24iOlsiTTQgMVY3IiwiTTEgNEg3IiwiTTEyIDdWMTQiLCJNOSAxMC41SDE1IiwiTTEyIDFWMyIsIk0xMSAySDEzIl0sImtub2JzIjpbInNwcmVhZCIsImRlbnNpdHkiLCJ0d2lua2xlIiwiZmFkZSJdLCJkZXNjIjoiVHdpbmtsaW5nIHNwYXJrcyBhcm91bmQgdGhlIHRhcCwgdGhpbm5pbmcgd2l0aCBkaXN0YW5jZSBhbmQgdGltZS4ifQ==", "touch_wave": "Q1ZNMQEBQABXYXZlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMcBxwHOAZUDAAABAAAgQAEAAPBAEAYiIAkYAQAAgD8QBQHP979AIikgCRkBmpkZPgHNzIw/EAciIAkaATMzcz8BMzMzPxAIIiEJGwEAAAAACwYBAAAAAAsACgABAABAQTBRaQEKABEAUVUBCgARAQsBCgARAgsCCgEBAABAQDQ4UYQACgEBAAAAQDQ4UW0ACgIBAABAQDMKAgEAAKBAMyAKAgEAAOBAMyAKAgEAAABBMyAKAgEAACBBMyAKAgEAADBBMyALAwEAoSJHCgIBAADAQDABgNnCRyIgCwUKAwoFAQAAAEEKAgEAAMBAJCwjKQEAAABBJCALBFAsAAoCCwMKAgsEUCEAAQAAgEABAAAAQAoCAQAAAEAjKSwjCwMKAgEAAABAJAsECgYLBwoGAQAAgEAwOFFdAAEAAAAACwgBAACAvwsJAQAAAAALCgoIAQAAgEAwUSsAAQAAAEIKCCAMEQMLBQoFCgkxOFEIAAoFCwkKCAsKCggBAACAPyALCFDK/woAEQMKCTM4UTIACgoLB1AKAAoGAQAAgD8gCwYBAAAAQgoHIAoADQEAABRCCgcgCgMNAQAAJEIKByAKBA0KAAEAAIA/IAsAUIz+CgYJJAgkCwEBAAAAAAsACgAKATBRtAEBAAAAQgoAIAwLAgEAABRCCgAgDAsIAQAAJEIKACAMCwkKAhEBCwYKBgEAAEBANDhRQAAKAhEJCwoKCEgKCiAKCUgBAACAPyAKCiEnCwcKBgEAAIA/NThRfwAQKwoCEQI1OFF0AAoHECwKCiEmJwsHUGYAEC0KCCMpAQAAAEAkCw0QLgoIIykBAAAAQCQLDgoNCg41OFEiAAEAAIA/Cg0KCTQhAQAAgD8QLAEAAIA/ECwhJyAiCwdQHwAQLAEAAIA/Cg0KCTQhAQAAgD8BAAAAQBAsIiEiIAsHCgIRAwgYIgoHIQGPwvU9IAsLCgsBAAAAADA4UbAACgsBzcxMQCMpCwwKDAgZMzhRnAAKCwoMAc3MTEAiIQGPwvU9IQsLCgsBAAAAADABAACAPwoLAY/C9T0jICsiCgsBAAAAADMBAACAPwoLCBojISsiIAsNCg0KDSIIGwoMLCIKAhEEAQAAgEAiKyILDQoNCg0iCg0iCg0iAZqZmT4iCw4KAwoCEQUKDSIgCg4gCwMKBAoCEQYKDSIgCg4gCwQKBQoCEQcKDSIgCg4gCwUKAAEAAIA/IAsAUET+CgMKBAoFYENWTU24AHsiY29sb3IiOiIjMDBFNkM4IiwiaWNvbiI6WyJNMSA4QzMgMiA1IDIgNyA4QzkgMTQgMTEgMTQgMTMgOEwxNSA4Il0sImtub2JzIjpbImxhcHMiLCJzcGVlZCIsIndpZHRoIiwiZGVjYXkiXSwiZGVzYyI6IkEgcHVsc2UgZXhwYW5kcyBmcm9tIHRoZSB0YXAgYW5kIGxhcHMgdGhlIGN1YmUsIGRpbW1lciBlYWNoIHRpbWUuIn0="};
+const TOUCH_SCRIPTS={"touch": "Q1ZNMQEBQABUb3VjaCBSaW5ncwAAAAAAAAAAAAAAAAAAAAAAAACpAKkAAAABAAAAAAsAAQAAAAALAQEAAAAACwIBAAAAAAsDCgABAABAQTBRewAKABEAUWcACgARAQEAAABANFEoAAEAAIA/CgARAkgKABEDAQAAgEAiISYBMzOzPiMhKwoAEQQiCwRQDgAKABECECs0CgARBCILBAoBCgARBQoEIiALAQoCCgARBgoEIiALAgoDCgARBwoEIiALAwoAAQAAgD8gCwBQev8KAQoCCgNg", "touch_lightning": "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", "touch_sparkle": "Q1ZNMQEBQABTcGFya2xlAAAAAAAAAAAAAAAAAAAAAAAAAMwBzAFOAhoEAAABmpkZPwGamVlAEAUiIAkYAc3MzD0BzcxMPxAGIiAJGQEAAEBAAQAAiEEQByIgCRoBAACAPwHNzMw9AWZmZj8QCCIgIwkbAQAAAAALBgEAAAAACwAKAAEAAEBBMFFpAQoAEQBRVQEKABEBCwEKABECCwIKAQEAAEBANDhRhAAKAQEAAABANDhRbQAKAgEAAEBAMwoCAQAAoEAzIAoCAQAA4EAzIAoCAQAAAEEzIAoCAQAAIEEzIAoCAQAAMEEzIAsDAQChIkcKAgEAAMBAMAGA2cJHIiALBQoDCgUBAAAAQQoCAQAAwEAkLCMpAQAAAEEkIAsEUCwACgILAwoCCwRQIQABAACAQAEAAABACgIBAAAAQCMpLCMLAwoCAQAAAEAkCwQKBgsHCgYBAACAQDA4UV0AAQAAAAALCAEAAIC/CwkBAAAAAAsKCggBAACAQDBRKwABAAAAQgoIIAwRAwsFCgUKCTE4UQgACgULCQoICwoKCAEAAIA/IAsIUMr/CgARAwoJMzhRMgAKCgsHUAoACgYBAACAPyALBgEAAABCCgcgCgANAQAAFEIKByAKAw0BAAAkQgoHIAoEDQoAAQAAgD8gCwBQjP4KBgkkCCQLAQEAAAAACwAKAAoBMFE0AgEAAABCCgAgDAsCAQAAFEIKACAMCwgBAAAkQgoAIAwLCQoCEQELBgoGAQAAQEA0OFFJAAoCEQkKBgEAAIA/NCILCgoISAoKIAoJSAEAAIA/IAoKIScLBwoGAQAAgD81OFF/ABArCgIRAjU4UXQACgcQLAoKISYnCwdQZgAQLQoIIykBAAAAQCQLDRAuCggjKQEAAABAJAsOCg0KDjU4USIAAQAAgD8KDQoJNCEBAACAPxAsAQAAgD8QLCEnICILB1AfABAsAQAAgD8KDQoJNCEBAACAPwEAAABAECwiISIgCwcKBwGamZk+MzhRTQABAACAPwoHAZqZmT4jISsBAACAPwoCEQMBAACAQCIhKyIBMzMzPyILCwoDCgIRBQoLIiALAwoECgIRBgoLIiALBAoFCgIRBwoLIiALBQoHCBgzOFHjAAoCEQQIGyIrCwsBAACAPwoHCBgjISsLDAgZCgwiCgwtIgoLIgsMEDEKAhEKAQBAdEQiIAEAAAA/IEUBAAAAQSILDQoCEQMIGiIKDSALDgoOKQsNEDEBXyk7PyIKDQGF61VBIiAKAhEKAQAAyEIiIAFmZvZAIEUKDDM4UWYACg4KDSELDgEAAIA/Cg4hAQAAgD8KDiEiAc3MzD4BmpkZPwoLIiAiCwwKDAoMIgoMIgHNzMw+IgsNCgMKAhEFCgwiIAoNIAsDCgQKAhEGCgwiIAoNIAsECgUKAhEHCgwiIAoNIAsFCgABAACAPyALAFDE/QoDCgQKBWBDVk1N1AB7ImNvbG9yIjoiI0ZGRTA2NiIsImljb24iOlsiTTQgMVY3IiwiTTEgNEg3IiwiTTEyIDdWMTQiLCJNOSAxMC41SDE1IiwiTTEyIDFWMyIsIk0xMSAySDEzIl0sImtub2JzIjpbInNwcmVhZCIsImRlbnNpdHkiLCJ0d2lua2xlIiwiZmFkZSJdLCJkZXNjIjoiVHdpbmtsaW5nIHNwYXJrcyBhcm91bmQgdGhlIHRhcCwgdGhpbm5pbmcgd2l0aCBkaXN0YW5jZSBhbmQgdGltZS4ifQ==", "touch_wave": "Q1ZNMQEBQABXYXZlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMcBxwHXAZ4DAAABAAAgQAEAAPBAEAYiIAkYAQAAgD8QBQHP979AIikgCRkBmpkZPgHNzIw/EAciIAkaATMzcz8BMzMzPxAIIiEJGwEAAAAACwYBAAAAAAsACgABAABAQTBRaQEKABEAUVUBCgARAQsBCgARAgsCCgEBAABAQDQ4UYQACgEBAAAAQDQ4UW0ACgIBAABAQDMKAgEAAKBAMyAKAgEAAOBAMyAKAgEAAABBMyAKAgEAACBBMyAKAgEAADBBMyALAwEAoSJHCgIBAADAQDABgNnCRyIgCwUKAwoFAQAAAEEKAgEAAMBAJCwjKQEAAABBJCALBFAsAAoCCwMKAgsEUCEAAQAAgEABAAAAQAoCAQAAAEAjKSwjCwMKAgEAAABAJAsECgYLBwoGAQAAgEAwOFFdAAEAAAAACwgBAACAvwsJAQAAAAALCgoIAQAAgEAwUSsAAQAAAEIKCCAMEQMLBQoFCgkxOFEIAAoFCwkKCAsKCggBAACAPyALCFDK/woAEQMKCTM4UTIACgoLB1AKAAoGAQAAgD8gCwYBAAAAQgoHIAoADQEAABRCCgcgCgMNAQAAJEIKByAKBA0KAAEAAIA/IAsAUIz+CgYJJAgkCwEBAAAAAAsACgAKATBRvQEBAAAAQgoAIAwLAgEAABRCCgAgDAsIAQAAJEIKACAMCwkKAhEBCwYKBgEAAEBANDhRSQAKAhEJCgYBAACAPzQiCwoKCEgKCiAKCUgBAACAPyAKCiEnCwcKBgEAAIA/NThRfwAQKwoCEQI1OFF0AAoHECwKCiEmJwsHUGYAEC0KCCMpAQAAAEAkCw0QLgoIIykBAAAAQCQLDgoNCg41OFEiAAEAAIA/Cg0KCTQhAQAAgD8QLAEAAIA/ECwhJyAiCwdQHwAQLAEAAIA/Cg0KCTQhAQAAgD8BAAAAQBAsIiEiIAsHCgIRAwgYIgoHIQGPwvU9IAsLCgsBAAAAADA4UbAACgsBzcxMQCMpCwwKDAgZMzhRnAAKCwoMAc3MTEAiIQGPwvU9IQsLCgsBAAAAADABAACAPwoLAY/C9T0jICsiCgsBAAAAADMBAACAPwoLCBojISsiIAsNCg0KDSIIGwoMLCIKAhEEAQAAgEAiKyILDQoNCg0iCg0iCg0iAZqZmT4iCw4KAwoCEQUKDSIgCg4gCwMKBAoCEQYKDSIgCg4gCwQKBQoCEQcKDSIgCg4gCwUKAAEAAIA/IAsAUDv+CgMKBAoFYENWTU24AHsiY29sb3IiOiIjMDBFNkM4IiwiaWNvbiI6WyJNMSA4QzMgMiA1IDIgNyA4QzkgMTQgMTEgMTQgMTMgOEwxNSA4Il0sImtub2JzIjpbImxhcHMiLCJzcGVlZCIsIndpZHRoIiwiZGVjYXkiXSwiZGVzYyI6IkEgcHVsc2UgZXhwYW5kcyBmcm9tIHRoZSB0YXAgYW5kIGxhcHMgdGhlIGN1YmUsIGRpbW1lciBlYWNoIHRpbWUuIn0="};
 const TOUCH_FX=[
  {id:'glow',name:'Glow',file:null,c:'#FFFFFF',knobs:['size','fade','—','—'],dur:[1200,1500,1200]},
  {id:'rings',name:'Rings',file:'touch',c:'#00AEEF',knobs:['width','speed','—','—'],dur:[1200,1500,1200]},
@@ -2700,7 +2930,7 @@ const TOUCH_FX=[
 const FACE_N=['left','right','front','back','bottom','top'];
 let cubeVm=0,cubeTouchFx=null,cubeTk='128,128,128,128',touchMore=store.get('v2.touchMore',false);
 const touchDef=id=>TOUCH_FX.find(t=>t.id===id)||TOUCH_FX[0];
-(()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs))d.knobs=m.knobs.slice(0,4)})})();
+(()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs)&&m.knobs.some(Boolean))d.knobs=m.knobs.slice(0,4).concat(['—','—','—','—']).slice(0,4).map(k=>k||'—')})})();
 // a new instance starts with the last touch effect picked, so changing effects on LIVE keeps the touch effect
 function tOf(x){const last=store.get('v2.touchLast',{fx:'glow',k:[128,128,128,128]});if(!x)return last;
  if(!x.touch||!Array.isArray(x.touch.k))x.touch={fx:(x.touch&&x.touch.fx)||last.fx,k:last.k.slice()};return x.touch}

@@ -1,0 +1,21 @@
+Touch effects test kit (Lightning, Sparkle, Wave + JS twins)
+
+  bash cube/test/touch/run_all.sh      rebuild scripts, run VM harness on all scenarios, JS-vs-VM parity, perf, static op bound
+
+Files
+  build_touch.py    sources of touch_lightning/sparkle/wave (readable infix text) -> cube/scripts/touch_*.cvs/.cvm
+                    (edit the strings in this file; the .cvs are generated). Uses cvsgen.py (infix -> .cvs) and cube/tools/cvmasm.py.
+  touch_run.cpp     desktop VM harness: real cube geometry, touches of kind 1/2/3 with pos/seed, touch knobs k0..k3 (VM inputs k1..k4),
+                    40 fps for 3 s, writes frames to a .bin, prints max ops per section (needs the patched cube_vm.h that run_all.sh builds
+                    in a temp dir) and average us per frame.
+  parity.js         runs CubeFX.TouchFX (cube/js/cube_fx.js) on the same scenario, prints max/mean channel difference vs the VM frames.
+  maxops.py         static worst case of pixel-section ops (longest path x 4 touches); must stay under 1000.
+  render.py         PNG contact sheet of a .bin (12 rows = edges, columns = LEDs along the edge).
+  scenarios/*.txt   mid/lo/hi/mix = same 6 touches at different knob settings; perf = 12 touches at once; rings = edge+corner only.
+
+Design notes
+  * Scripts draw at most the 4 newest active touches (pixel budget 1000 ops); older ones drop out.
+  * In a touch layer the 4 touch knobs k0..k3 arrive as VM inputs k1..k4 (f.k[0..3]).
+  * Lightning caches each touch's bolt shape (edge bit mask) in globals when the touch first appears (max 2 new touches per
+    frame, extra ones start one frame later), so the knob BRANCHES only affects bolts created afterwards.
+  * Globals: 24..27 knob parameters, 32..44 draw list, Lightning also 0..23 per slot cache, 28 budget, 32..51 scratch, 52..60 table.
