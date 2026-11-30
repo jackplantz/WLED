@@ -77,6 +77,7 @@ namespace cvm {
 //   Added in firmware vm level 2 (same file format; older firmware rejects these ids at load):
 //   32 bar phase 0..1 (4 beats)   33 bars since the downbeat (float)   34 16th step in the bar 0..15   35 beat in the bar 0..3
 //      With a tapped BPM these follow the cube's beat clock (locked to the tap and downbeat); otherwise the effect's own clock.
+//   36 kick 37 snare 38 hat: hit envelopes 0..1 (1 at a hit, decaying)   39 audio level 0..1
 //   52 r 53 g 54 b  this LED's colour in the previous frame, 0..1 (pixel only; for trails)
 //   56..63 modulator 0..7 current value 0..1 (0 when off)
 //   Unknown ids fail the load.
@@ -119,6 +120,7 @@ struct TouchIn { float active, kind, id, age, life, r, g, b, dur; };
 struct FrameIn {
   float t, dt, beat, beats, bpm, k[5], opt[3], count, frame, hasAudio;
   float bar, bars, step, beatInBar;
+  float kick, snare, hat, level;
   float mod[8];
   float audio[16];
   TouchIn touch[NTOUCH];
@@ -198,7 +200,7 @@ inline int opOperandSize(uint8_t op) {
   return -1;
 }
 
-inline bool validInput(uint8_t id) { return id <= 35 || (id >= 40 && id <= 54) || (id >= 56 && id <= 63); }
+inline bool validInput(uint8_t id) { return id <= 39 || (id >= 40 && id <= 54) || (id >= 56 && id <= 63); }
 
 inline int16_t rdI16(const uint8_t* q) { int16_t v; memcpy(&v, q, 2); return v; }
 
@@ -302,6 +304,7 @@ inline float readIn(uint8_t id, const FrameIn& f, const PixIn* px) {
   }
   if (id < 32) return f.audio[id - 16];
   if (id < 36) return id == 32 ? f.bar : id == 33 ? f.bars : id == 34 ? f.step : f.beatInBar;
+  if (id < 40) return id == 36 ? f.kick : id == 37 ? f.snare : id == 38 ? f.hat : f.level;
   if (id >= 56) return f.mod[id - 56];
   if (!px) return 0.f;
   switch (id) {

@@ -345,8 +345,8 @@ static void testLoadErrors() {
   eqi("LDL 16", loadErr(makeImg(B().op(LDL).u8(16).v, {})), E_OPERAND);
   eqi("STL 16", loadErr(makeImg(B().push(0).op(STL).u8(16).v, {})), E_OPERAND);
   eqi("LDL 15 ok", loadErr(makeImg(B().op(LDL).u8(15).op(DROP).v, {})), E_OK);
-  eqi("IN 36", loadErr(makeImg(B().in(36).v, {})), E_INPUT);
-  eqi("IN 39", loadErr(makeImg(B().in(39).v, {})), E_INPUT);
+  eqi("IN 39 ok", loadErr(makeImg(B().in(39).v, {})), E_OK);
+  eqi("IN 55", loadErr(makeImg(B().in(55).v, {})), E_INPUT);
   eqi("IN 55", loadErr(makeImg(B().in(55).v, {})), E_INPUT);
   eqi("IN 31 ok", loadErr(makeImg(B().in(31).op(DROP).v, {})), E_OK);
   eqi("IN 51 ok", loadErr(makeImg(B().in(51).op(DROP).v, {})), E_OK);

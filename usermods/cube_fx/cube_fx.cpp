@@ -14,6 +14,7 @@
 #define CVM_COSF(x)         cos_approx(x)
 #define CVM_HOT             __attribute__((optimize("O2"), noinline))  // interpreter built for speed (IRAM placement fails for inline functions)
 #include "cube_vm.h"
+#include "cube_audio.h"
 
 static cube::Config cubeCfg;
 static cube::Geo*   cubeGeo = nullptr;     // allocated once in setup()
@@ -45,16 +46,42 @@ struct Mod {
   uint8_t w[MOD_PTS] = {0};
   float len = 4.f, ph = 0.f;               // waveform length in beats, phase offset 0..1
   int16_t lo = 0, hi = 255;
+  uint8_t src = 0;                         // 0 loops on the beat clock; 1 kick, 2 snare, 3 hat: plays once per hit
+  float trig = -1e9f;                      // beat position of the last hit (one-shot sources)
   float val = 0.f;                         // current value 0..1, readable by scripts
 };
+// Audio hits for this loop (set by the audio detector) and their envelopes for scripts.
+static bool  audioHit[3] = {false, false, false};
+static float audioEnv[3] = {0.f, 0.f, 0.f}, audioLevel = 0.f;
+static cubeaudio::Detector cubeDet;
+static uint32_t audioLast = 0;
+// Reads WLED's AudioReactive bands each loop and runs kick / snare / hat detection.
+static void runAudio() {
+  audioHit[0] = audioHit[1] = audioHit[2] = false;
+  um_data_t* um = nullptr;
+  if (!UsermodManager::getUMData(&um, USERMOD_ID_AUDIOREACTIVE) || !um || !um->u_data[2] || !um->u_data[0]) {
+    audioEnv[0] = audioEnv[1] = audioEnv[2] = audioLevel = 0.f; return;
+  }
+  uint32_t now = strip.now;
+  float dt = audioLast ? (now - audioLast) * 0.001f : 0.02f;
+  if (dt <= 0.f) return;                                        // same millisecond: nothing new
+  audioLast = now;
+  cubeaudio::update(cubeDet, (const uint8_t*)um->u_data[2], *(const float*)um->u_data[0], dt);
+  audioHit[0] = cubeDet.kick.hit; audioHit[1] = cubeDet.snare.hit; audioHit[2] = cubeDet.hat.hit;
+  audioEnv[0] = cubeDet.kick.env; audioEnv[1] = cubeDet.snare.env; audioEnv[2] = cubeDet.hat.env;
+  audioLevel = cubeDet.level;
+}
 static Mod cubeMods[NUM_MODS];
 static uint8_t modBase[MT_COUNT], modWritten[MT_COUNT];
 static bool modActive[MT_COUNT];
 static bool modsDirty = false;             // config needs saving
 
 static float modValue(const Mod& m, float beats) {
-  float pos = beats / m.len + m.ph;
-  pos -= floorf(pos);
+  float pos;
+  if (m.src) {                                                  // one-shot: runs once from the hit, then holds the last point
+    pos = (beats - m.trig) / m.len;
+    if (pos >= 1.f || pos < 0.f) return m.w[m.n - 1] * (1.f / 255.f);
+  } else { pos = beats / m.len + m.ph; pos -= floorf(pos); }
   float x = pos * m.n;
   int i = int(x);
   if (i >= m.n) i = m.n - 1;
@@ -76,6 +103,7 @@ static void runMods() {
   float rel[MT_COUNT] = {0.f}, absV[MT_COUNT] = {0.f};
   for (auto& m : cubeMods) {
     if (!m.on || !m.n) { m.val = 0.f; continue; }
+    if (m.src >= 1 && m.src <= 3 && audioHit[m.src - 1]) m.trig = beats;
     m.val = modValue(m, beats);
     if (m.tgt == MT_NONE || m.tgt >= MT_COUNT) continue;
     float out = m.lo + m.val * (m.hi - m.lo);
@@ -132,6 +160,7 @@ static void applyMod(JsonObject j, int idx) {
   if (!j["t"].isNull()) { int t = j["t"]; m.tgt = (t >= 0 && t < MT_COUNT) ? t : MT_NONE; }
   if (!j["lo"].isNull()) { int v = j["lo"]; m.lo = constrain(v, -255, 255); }
   if (!j["hi"].isNull()) { int v = j["hi"]; m.hi = constrain(v, -255, 255); }
+  if (!j["src"].isNull()) { int v = j["src"]; m.src = (v >= 0 && v <= 3) ? v : 0; }
   if (!m.n) m.on = false;
 }
 // Modulators persist in /cubemods.txt, one line each: on smooth rel len ph tgt lo hi hexwave ("-" = empty)
@@ -143,7 +172,7 @@ static void saveMods() {
   for (const auto& m : cubeMods) {
     for (uint8_t k = 0; k < m.n; k++) sprintf(hex + 2 * k, "%02X", m.w[k]);
     if (!m.n) strcpy(hex, "-"); else hex[2 * m.n] = 0;
-    f.printf("%d %d %d %.4f %.4f %d %d %d %s\n", m.on, m.smooth, m.rel, m.len, m.ph, m.tgt, m.lo, m.hi, hex);
+    f.printf("%d %d %d %.4f %.4f %d %d %d %d %s\n", m.on, m.smooth, m.rel, m.len, m.ph, m.tgt, m.lo, m.hi, m.src, hex);
   }
   f.close();
 }
@@ -155,8 +184,9 @@ static void loadMods() {
     size_t n = f.readBytesUntil('\n', line, sizeof(line) - 1);
     if (!n) break;
     line[n] = 0;
-    int on, sm, rel, tgt, lo, hi; float len, ph; char hex[MOD_PTS * 2 + 2];
-    if (sscanf(line, "%d %d %d %f %f %d %d %d %128s", &on, &sm, &rel, &len, &ph, &tgt, &lo, &hi, hex) != 9) continue;
+    int on, sm, rel, tgt, lo, hi, src; float len, ph; char hex[MOD_PTS * 2 + 2];
+    if (sscanf(line, "%d %d %d %f %f %d %d %d %d %128s", &on, &sm, &rel, &len, &ph, &tgt, &lo, &hi, &src, hex) != 10) continue;
+    m.src = (src >= 0 && src <= 3) ? src : 0;
     m.n = 0;
     if (hex[0] != '-') for (size_t k = 0; k + 1 < strlen(hex) && m.n < MOD_PTS; k += 2) m.w[m.n++] = (hexNib(hex[k]) << 4) | hexNib(hex[k + 1]);
     m.on = on && m.n; m.smooth = sm; m.rel = rel;
@@ -336,6 +366,7 @@ static void fillFrame(cvm::FrameIn& f, ScriptSlot& s, const Segment& sg, uint16_
   f.bars = f.beats * 0.25f; f.bar = f.bars - floorf(f.bars);
   f.step = floorf(f.bar * 16.f); f.beatInBar = floorf(f.bar * 4.f);
   for (int i = 0; i < NUM_MODS; i++) f.mod[i] = cubeMods[i].on ? cubeMods[i].val : 0.f;
+  f.kick = audioEnv[0]; f.snare = audioEnv[1]; f.hat = audioEnv[2]; f.level = audioLevel;
   f.k[0] = sg.speed * (1.f / 255.f); f.k[1] = sg.intensity * (1.f / 255.f);
   f.k[2] = sg.custom1 * (1.f / 255.f); f.k[3] = sg.custom2 * (1.f / 255.f); f.k[4] = sg.custom3 * (1.f / 31.f);
   f.opt[0] = sg.check1; f.opt[1] = sg.check2; f.opt[2] = sg.check3;
@@ -488,6 +519,7 @@ class CubeFxUsermod : public Usermod {
     strip.addEffect(255, &mode_cube_script8, _data_CUBE_SCRIPT8);
     cubeDirty = true;
     loadMods();
+    cubeaudio::reset(cubeDet);
   }
 
   void loop() override {
@@ -504,6 +536,7 @@ class CubeFxUsermod : public Usermod {
     }
     if (!cubeScripts[TOUCH_SLOT].tried) loadScript(TOUCH_SLOT);
     if (modsSaveReq) { modsSaveReq = false; saveMods(); }       // file writes happen here, not in the JSON handler
+    runAudio();
     runMods();
     for (auto& t : cubeTouch.t)                                    // retire finished touches
       if (t.kind && t.dur && strip.now - t.t0 > t.dur) t.kind = 0;
@@ -555,6 +588,7 @@ class CubeFxUsermod : public Usermod {
     if (o[F("down")] | false) beatAnchor = strip.now;          // beat 1 is now
     if (!o[F("nudge")].isNull()) beatAnchor += int32_t(o[F("nudge")] | 0);  // ms, positive = beats later
     if (o[F("modoff")] | false) for (auto& m : cubeMods) m.on = false;
+    if (!o[F("sens")].isNull()) { float v = o[F("sens")] | 0.5f; cubeDet.sens = v < 0.f ? 0.f : (v > 1.f ? 1.f : v); }
     JsonVariant mv = o[F("mod")];
     if (mv.is<JsonObject>()) { applyMod(mv.as<JsonObject>(), -1); modsDirty = true; }
     else if (mv.is<JsonArray>()) { for (JsonObject j : mv.as<JsonArray>()) applyMod(j, -1); modsDirty = true; }
@@ -611,6 +645,9 @@ class CubeFxUsermod : public Usermod {
       j[F("pc")] = s.prog ? s.prog->errPc : 0;
       j[F("us")] = s.usAvg;
     }
+    JsonObject au = o.createNestedObject(F("audio"));
+    au[F("kick")] = cubeDet.kick.hits; au[F("snare")] = cubeDet.snare.hits; au[F("hat")] = cubeDet.hat.hits;
+    au[F("level")] = cubeDet.level; au[F("sens")] = cubeDet.sens;
     JsonArray ma = o.createNestedArray(F("mods"));
     for (const auto& m : cubeMods) { JsonObject j = ma.createNestedObject(); j[F("on")] = m.on; j[F("t")] = m.tgt; j[F("v")] = m.val; }
   }

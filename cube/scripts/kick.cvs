@@ -1,0 +1,42 @@
+; Audio test: kick flashes the accent across the whole cube, snare lights the verticals, hats sparkle the top.
+; Needs the mic enabled (Config > Usermods > AudioReactive). Dim palette glow with no audio.
+name Kick Snare Hat
+pixel:
+  in kick          ; base = accent * kick envelope
+  stl 0
+  in group         ; vertical edges (group bit 1) get the snare
+  2
+  mod
+  in snare
+  mul
+  stl 1
+  in group         ; top edges (bit 2) get the hats
+  4
+  mod
+  2
+  ge
+  in hat
+  mul
+  stl 2
+  ldl 1
+  ldl 2
+  max
+  0.08
+  max
+  ldl 0
+  gt
+  jz kickout
+  in u
+  0.5
+  mul
+  ldl 1
+  ldl 2
+  max
+  out_pal
+  end
+kickout:
+  2
+  ldl 0
+  0.08
+  max
+  out_col
