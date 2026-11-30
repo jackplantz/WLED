@@ -314,7 +314,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
      <div id="pbStops"></div>
      <div class="row2"><button class="btn cap" id="pbAdd">+ colour</button><button class="btn cap" id="pbRem">− colour</button></div>
      <div class="row2" style="margin-top:10px"><button class="btn pri cap" id="pbSave">save</button><button class="btn cap" id="pbCancel">cancel</button></div>
-     <p class="note">Tap a colour, then pick it above. 1–4 colours, blended in order.</p></div>
+     <p class="note">Tap a colour, then pick it above. 1–6 colours, blended in order.</p></div>
     <p class="note" id="palMsg"></p></div>
   </div>
  </div>
@@ -864,7 +864,7 @@ $('pals').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){const r=e.target.closes
 $('colTab').onclick=()=>{const on=!$('colp').classList.contains('on');$('colp').classList.toggle('on',on);$('colTab').setAttribute('aria-expanded',on);stage.classList.toggle('colon',on&&innerWidth>900);setTimeout(()=>{sizeStage();sizeEdit()},330);if(on){briK.draw();refreshColour()}};
 $('pbNew').onclick=()=>{const x=colourSrc();pbOn=true;pbSel=0;pbStops=[x.col[0]==='FFFFFF'?'00AEEF':x.col[0],'EC008C'];$('pbName').value='';$('pb').classList.add('on');refreshColour()};
 $('pbStops').onclick=e=>{const b=e.target.closest('[data-st]');if(b){pbSel=+b.dataset.st;refreshColour()}};
-$('pbAdd').onclick=()=>{if(pbStops.length<4){pbStops.push(pbStops[pbStops.length-1]);pbSel=pbStops.length-1;refreshColour()}};
+$('pbAdd').onclick=()=>{if(pbStops.length<6){pbStops.push(pbStops[pbStops.length-1]);pbSel=pbStops.length-1;refreshColour()}};
 $('pbRem').onclick=()=>{if(pbStops.length>1){pbStops.splice(pbSel,1);pbSel=Math.min(pbSel,pbStops.length-1);refreshColour()}};
 $('pbCancel').onclick=()=>{pbOn=false;$('pb').classList.remove('on');refreshColour()};
 $('pbSave').onclick=()=>{const p={id:'p'+uid(),name:$('pbName').value.trim()||'palette '+(show.palettes.length+1),colors:pbStops.slice()};show.palettes.push(p);pbOn=false;$('pb').classList.remove('on');setPal(p.id);saveSoon()};
@@ -885,7 +885,7 @@ $('pbSend').onclick=sendPalettes;
 // ---------- v2: shows (this device + export file + optional copy on the cube) ----------
 function checkShow(o){if(!o||o.format!=='cube-show'||!Array.isArray(o.instances))return{err:'That file is not a cube show.'};
  const sh=Object.assign(blankShow(),o),bad=[];
- sh.palettes=(Array.isArray(o.palettes)?o.palettes:[]).filter(p=>p&&p.id&&Array.isArray(p.colors)&&p.colors.length>=1&&p.colors.length<=4).map(p=>({id:String(p.id),name:String(p.name||p.id),colors:p.colors.slice(0,4).map(c=>String(c).replace('#','').toUpperCase()).map(c=>HEX.test(c)?c:'FFFFFF')}));
+ sh.palettes=(Array.isArray(o.palettes)?o.palettes:[]).filter(p=>p&&p.id&&Array.isArray(p.colors)&&p.colors.length>=1&&p.colors.length<=6).map(p=>({id:String(p.id),name:String(p.name||p.id),colors:p.colors.slice(0,4).map(c=>String(c).replace('#','').toUpperCase()).map(c=>HEX.test(c)?c:'FFFFFF')}));
  sh.instances=o.instances.filter(x=>{if(!x||(fxIdOf(x.fx)<0&&!scName(x))){bad.push(x&&x.fx||'?');return false}return true}).map(x=>{const sn=scName(x),d=sn!=null?newScriptInst(sn):newInst(fxIdOf(x.fx));   // AI: script items carry script:"Name"
   const y=Object.assign(d,x,{id:String(x.id||d.id)});if(sn!=null){y.script=sn;y.fx='Script: '+sn;y.tag=y.tag||'C7C7CC'}keysOf(y).forEach(k=>y[k]=Math.max(0,Math.min(255,+y[k]|0)));['o1','o2','o3'].forEach(k=>y[k]=!!y[k]);
   y.col=[0,1,2].map(i=>{const c=String((x.col||[])[i]||d.col[i]).replace('#','').toUpperCase();return HEX.test(c)?c:d.col[i]});
