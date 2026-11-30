@@ -26,16 +26,17 @@ with sync_playwright() as p:
     ok(any('"id":1,"frz":false' in l for l in posts()[n0:]),"connect unfreezes a frozen segment")
     ok(pg.locator("#tStart").count()==0 and pg.locator("#tEnd").count()==0,"start/end test buttons are gone")
     # ---- task 1: scripts
-    ok(pg.locator("#foldScripts").count()==1 and pg.locator("#folders [data-script]").count()==0,"scripts folder exists and is empty before upload")
+    NB=len([f for f in __import__("glob").glob("cube/scripts/*.cvm") if not f.endswith(("touch.cvm","noisebench.cvm"))])
+    ok(pg.locator("#foldScripts").count()==1 and pg.locator("#folders [data-script]").count()==NB,"scripts folder lists the %d built-in scripts before upload"%NB)
     pg.click('[data-tab="layout"]')
     names=[cvm_name("cube/scripts/rainbow.cvm"),cvm_name("cube/scripts/midtide.cvm")]
     pg.set_input_files("#scFile",["cube/scripts/rainbow.cvm","cube/scripts/midtide.cvm","cube/scripts/touch.cvm"]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
     pg.click('[data-tab="effects"]'); pg.wait_for_timeout(500)
-    rows=pg.locator("#scRows [data-script]"); ok(rows.count()==2,"EFFECTS tab lists 2 scripts (touch layer not listed)")
-    got=[rows.nth(i).get_attribute("data-script") for i in range(rows.count())]; ok(sorted(got)==sorted(names),"script names %s"%got)
-    ok(pg.locator("#folders .tile[data-script]").count()==2,"sidebar scripts folder has 2 tiles")
+    rows=pg.locator("#scRows [data-script]"); ok(rows.count()==NB,"EFFECTS tab lists %d scripts, uploads replace the built-in copies (touch layer not listed)"%NB)
+    got=[rows.nth(i).get_attribute("data-script") for i in range(rows.count())]; ok(set(names)<=set(got),"script names %s"%got)
+    ok(pg.locator("#folders .tile[data-script]").count()==NB,"sidebar scripts folder has %d tiles"%NB)
     pg.click('[data-tab="perform"]')
-    n1=len(posts()); pg.click('#folders .tile[data-script] >> nth=0'); pg.wait_for_timeout(500)
+    n1=len(posts()); pg.click('#folders .tile[data-script="%s"]'%names[0]); pg.wait_for_timeout(500)
     last=posts()[-1]; st=json.loads(last); s0=st["seg"][0]
     ok(len(posts())>n1 and s0["fx"] in (SC1,SC1+1),"live script pick sends a script fx id (%s)"%s0["fx"])
     ok(s0["frz"] is False and s0["start"]==0 and s0["stop"]==1032,"seg 0 spans the strip, not frozen")
@@ -54,9 +55,9 @@ with sync_playwright() as p:
     ok(pg.locator("#cueTiles .ctile").count()==1,"script item round-trips through import")
     # script removed from the cube -> toast on GO
     [delfile(f) for f in ("/script1.cvm","/script2.cvm","/fx_rainbow_test.cvm","/fx_midpoint_tide.cvm")]
-    pg.click('[data-tab="effects"]'); pg.wait_for_timeout(500); ok(pg.locator("#scRows [data-script]").count()==0,"list refreshes when EFFECTS opens")
-    pg.click("#goBtn"); pg.wait_for_timeout(600); tt=pg.inner_text("#toast")
-    ok("script not on the cube" in tt.lower() and it["script"].lower() in tt.lower(),"missing script toast: %s"%tt)
+    pg.click('[data-tab="effects"]'); pg.wait_for_timeout(500); ok(pg.locator("#scRows [data-script]").count()==NB,"list refreshes when EFFECTS opens; built-in copies stay listed")
+    n2=len(posts()); pg.click("#goBtn"); pg.wait_for_timeout(1200)
+    ok(any(l.startswith("UPLOAD /script") and it["script"].lower() in l.lower() for l in posts()[n2:]),"script deleted from the cube is copied back from the page on GO")
     # re-upload and play from the cue by name (slot looked up at play time)
     pg.click('[data-tab="layout"]'); pg.set_input_files("#scFile",["cube/scripts/%s.cvm"%("rainbow" if it["script"]==names[0] else "midtide")]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
     n1=len(posts()); pg.click("#goBtn"); pg.wait_for_timeout(600)

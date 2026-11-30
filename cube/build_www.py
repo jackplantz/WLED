@@ -8,13 +8,14 @@ Output (cube/www/):
            v1 and v2 share cubefx.js, three.js and the fonts.
   cube-demo.html, cube2-demo.html  everything inlined (fonts, cubefx.js, three.js), run with no controller.
 """
-import base64, gzip, os, shutil
+import base64, gzip, json, os, shutil
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "www")
 UP = os.path.join(OUT, "upload")
 FONTS = ["jura.woff", "tmrw.woff", "gmono.woff"]
 PAGES = [("cube.htm", "cube-demo.html"), ("cube2.htm", "cube2-demo.html")]
+BUNDLE_SKIP = {"noisebench"}   # speed test only, not a show effect
 
 def rd(p, mode="r"):
     with open(os.path.join(HERE, p), mode) as f:
@@ -38,8 +39,20 @@ def main():
 
     mod = rd("js/cube_mod.js")
     assert "</script" not in mod
+    # built-in scripts for v2: every cube/scripts/*.cvm except the touch layer and test-only scripts
+    bundled = {}
+    for f in sorted(os.listdir(os.path.join(HERE, "scripts"))):
+        if not f.endswith(".cvm") or f[:-4] in BUNDLE_SKIP:
+            continue
+        b = rd("scripts/" + f, "rb")
+        if b[:4] != b"CVM1" or b[5] & 1:      # not a script, or a touch layer
+            continue
+        bundled[f[:-4]] = base64.b64encode(b).decode()
     for src, demo_name in PAGES:
         page = rd(src)
+        if "/*BUNDLED_SCRIPTS*/{}" in page:
+            page = page.replace("/*BUNDLED_SCRIPTS*/{}", json.dumps(bundled))
+            print(f"bundled scripts: {', '.join(bundled)}")
         # cube_mod.js (MOD tab) is inlined into the page itself, so the cube needs no extra file
         page = page.replace('<script src="cubemod.js"></script>', "<script>\n" + mod + "\n</script>")
         gz(page.encode(), os.path.join(UP, src + ".gz"))

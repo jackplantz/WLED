@@ -997,6 +997,13 @@ const fxPath=name=>'/fx_'+(name.toLowerCase().replace(/[^a-z0-9]+/g,'_').replace
 function cvmMeta(buf){const n=buf.length;if(n<44)return null;const cl=buf[40]|(buf[41]<<8),i=44+cl;
  if(n<i+6||String.fromCharCode(buf[i],buf[i+1],buf[i+2],buf[i+3])!=='CVMM')return null;const L=buf[i+4]|(buf[i+5]<<8);
  try{return JSON.parse(new TextDecoder().decode(buf.subarray(i+6,i+6+L)))}catch(e){return null}}
+// Built-in scripts: build_www.py packs cube/scripts/*.cvm into the page, so the page lists them before it connects.
+// They go onto the cube only when needed: picking one, or the cue preload, copies it into a /scriptN.cvm slot.
+// A script of the same name in the cube's library wins (it may be newer).
+const BUNDLED=(()=>{const src=/*BUNDLED_SCRIPTS*/{};return Object.keys(src).map(f=>{const s=atob(src[f]),buf=new Uint8Array(s.length);
+ for(let i=0;i<s.length;i++)buf[i]=s.charCodeAt(i);return{name:cvmName(buf)||f,buf,meta:cvmMeta(buf)}})})();
+function bundledList(){return BUNDLED.map(b=>({name:b.name,file:null,size:b.buf.length,meta:b.meta,buf:b.buf,slot:null})).sort((a,b)=>a.name.localeCompare(b.name))}
+if(!scripts.length)scripts=bundledList();
 const scBytes={};                                  // file path + size -> bytes, so the library is read once
 async function scFetch(path,size){const k=path+'|'+size;if(scBytes[k])return scBytes[k];
  const r=await fetch(base+path,{cache:'no-store'});if(!r.ok)throw new Error(r.status);return scBytes[k]=new Uint8Array(await r.arrayBuffer())}
@@ -1011,7 +1018,7 @@ async function ensureSlot0(name,keep){
  let k=0;for(let i=1;i<=SC_SLOTS;i++)if(!(v.slots[i-1]||{}).file){k=i;break}
  if(!k){let best=Infinity;for(let i=1;i<=SC_SLOTS;i++){if(busy.has(i))continue;const t=scLru[i]||0;if(t<best){best=t;k=i}}}
  if(!k)throw new Error('no free slot');
- await scPut(`/script${k}.cvm`,await scFetch(sc.file,sc.size));
+ await scPut(`/script${k}.cvm`,sc.buf||await scFetch(sc.file,sc.size));
  scripts.forEach(z=>{if(z.slot===k)z.slot=null});sc.slot=k;scLru[k]=Date.now();scSlotName[k]=name;
  return k}   // no reload: the cube re-reads a slot's file when its effect starts, and a reload would restart what's playing
 // keep the cue's scripts loaded in the 8 slots so any cue item starts at once. More than 8: the playing one,
@@ -1129,8 +1136,9 @@ async function refreshScripts(){
    if(!sc){const fz=files.find(f=>String(f.name||'').replace(/^\//,'')===`script${i+1}.cvm`);sc={name,file:`/script${i+1}.cvm`,size:fz?fz.size:0,meta:null,slot:null};out.push(sc)}
    sc.slot=i+1});
   for(const sc of out)if(!sc.meta&&sc.file.startsWith('/script')){try{sc.meta=cvmMeta(await scFetch(sc.file,sc.size))}catch(e){}}
+  for(const b of BUNDLED)if(!out.some(z=>z.name===b.name))out.push({name:b.name,file:null,size:b.buf.length,meta:b.meta,buf:b.buf,slot:null});
   out.sort((a,b)=>a.name.localeCompare(b.name));scripts=out}catch(e){}}
- else scripts=[];
+ else scripts=bundledList();
  buildScriptFolder();buildScriptRows()}
 // AI: end
 $('folders').onclick=e=>{const f=e.target.closest('[data-fold]');if(f){const g=$('fold'+f.dataset.fold),o=f.getAttribute('aria-expanded')!=='true';f.setAttribute('aria-expanded',o);g.hidden=!o;
