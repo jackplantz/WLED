@@ -15,20 +15,6 @@
   "folder": "SIMPLE"
  },
  {
-  "name": "SODIUM",
-  "colors": [
-   "000000",
-   "FF5A00",
-   "FF8A10",
-   "FFB050"
-  ],
-  "accent": "FFFFFF",
-  "group": "classic",
-  "source": "Claude, Nov 30: classic gradient missing from the set",
-  "folder": "SIMPLE",
-  "n": 2
- },
- {
   "name": "TUNGSTEN",
   "colors": [
    "FF7A10",
@@ -40,25 +26,10 @@
   "group": "classic",
   "source": "Claude, Nov 30: classic gradient missing from the set",
   "folder": "SIMPLE",
-  "n": 3
+  "n": 2
  },
  {
-  "n": 4,
-  "name": "LUCIDA VEIL",
-  "colors": [
-   "C8D4FF",
-   "A0B4FF",
-   "7A3CFF",
-   "4A3CFF",
-   "1E50FF"
-  ],
-  "accent": "FFFFFF",
-  "group": "artist",
-  "source": "Lachlan Turczan, Lucida (reported hues of white, purple and blue)",
-  "folder": "SIMPLE"
- },
- {
-  "n": 5,
+  "n": 3,
   "name": "3D MOVIE",
   "colors": [
    "FF1020",
@@ -70,7 +41,7 @@
   "folder": "SIMPLE"
  },
  {
-  "n": 6,
+  "n": 4,
   "name": "PING",
   "colors": [
    "008C8C",
@@ -85,7 +56,7 @@
   "folder": "SIMPLE"
  },
  {
-  "n": 7,
+  "n": 5,
   "name": "ONE HOT",
   "colors": [
    "FF5080",
@@ -101,22 +72,22 @@
   "folder": "SIMPLE"
  },
  {
-  "name": "BLACKLIGHT",
+  "n": 6,
+  "name": "LUCIDA VEIL",
   "colors": [
-   "200060",
-   "5000FF",
-   "8A00FF",
-   "C000FF",
-   "FF00C0"
+   "C8D4FF",
+   "A0B4FF",
+   "7A3CFF",
+   "4A3CFF",
+   "1E50FF"
   ],
   "accent": "FFFFFF",
-  "group": "classic",
-  "source": "Claude, Nov 30: classic gradient missing from the set",
-  "folder": "COOL",
-  "n": 8
+  "group": "artist",
+  "source": "Lachlan Turczan, Lucida (reported hues of white, purple and blue)",
+  "folder": "COOL"
  },
  {
-  "n": 9,
+  "n": 7,
   "name": "CREVASSE",
   "colors": [
    "E0F8FF",
@@ -131,7 +102,7 @@
   "folder": "COOL"
  },
  {
-  "n": 10,
+  "n": 8,
   "name": "OPEN OCEAN",
   "colors": [
    "0030FF",
@@ -147,7 +118,7 @@
   "folder": "COOL"
  },
  {
-  "n": 11,
+  "n": 9,
   "name": "DEEP BLOOM",
   "colors": [
    "000000",
@@ -164,6 +135,20 @@
   "folder": "COOL"
  },
  {
+  "name": "SODIUM",
+  "colors": [
+   "000000",
+   "FF5A00",
+   "FF8A10",
+   "FFB050"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "WARM",
+  "n": 10
+ },
+ {
   "name": "FIRE",
   "colors": [
    "000000",
@@ -177,10 +162,10 @@
   "group": "classic",
   "source": "Claude, Nov 30: classic gradient missing from the set",
   "folder": "WARM",
-  "n": 12
+  "n": 11
  },
  {
-  "n": 13,
+  "n": 12,
   "name": "WHITEHOT",
   "colors": [
    "FF3A00",
@@ -195,7 +180,7 @@
   "folder": "WARM"
  },
  {
-  "n": 14,
+  "n": 13,
   "name": "ARAKEEN",
   "colors": [
    "02000A",
@@ -208,7 +193,7 @@
   "folder": "WARM"
  },
  {
-  "n": 15,
+  "n": 14,
   "name": "DOORBURN",
   "colors": [
    "300008",
@@ -238,11 +223,11 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, red, pink, mint, yellow, orange",
   "file": "a12e8456-image.png",
-  "n": 16,
+  "n": 15,
   "folder": "WARM"
  },
  {
-  "n": 17,
+  "n": 16,
   "name": "HEARTWAVE",
   "colors": [
    "000000",
@@ -258,7 +243,7 @@
   "folder": "WARM"
  },
  {
-  "n": 18,
+  "n": 17,
   "name": "GOLDEN HOUSE",
   "colors": [
    "FFB000",
@@ -274,7 +259,7 @@
   "folder": "WARM"
  },
  {
-  "n": 19,
+  "n": 18,
   "name": "EMBER FINGERS",
   "colors": [
    "000000",
@@ -304,11 +289,11 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, copper, cream, lilac, purple",
   "file": "3dbe41e6-image.png",
-  "n": 20,
+  "n": 19,
   "folder": "SUNSET"
  },
  {
-  "n": 21,
+  "n": 20,
   "name": "GLITCHSET",
   "colors": [
    "FFB000",
@@ -337,10 +322,10 @@
   "group": "classic",
   "source": "Claude, Nov 30: classic gradient missing from the set",
   "folder": "SUNSET",
-  "n": 22
+  "n": 21
  },
  {
-  "n": 23,
+  "n": 22,
   "name": "DREAM SHOCK",
   "colors": [
    "5A20FF",
@@ -368,11 +353,11 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, blue to lilac to white to orange",
   "file": "8ae256ae-image.png",
-  "n": 24,
+  "n": 23,
   "folder": "SPECTRUM"
  },
  {
-  "n": 25,
+  "n": 24,
   "name": "PRISMACOLOR",
   "colors": [
    "000000",
@@ -389,7 +374,7 @@
   "folder": "SPECTRUM"
  },
  {
-  "n": 26,
+  "n": 25,
   "name": "TECHNICOLOR WALL",
   "colors": [
    "40E0B0",
@@ -406,7 +391,7 @@
   "folder": "SPECTRUM"
  },
  {
-  "n": 27,
+  "n": 26,
   "name": "LORD KELVIN",
   "colors": [
    "1060FF",
@@ -436,11 +421,11 @@
   "group": "artist",
   "source": "Jack's reference image: Felipe Pantone, Chromadynamica Variable Color (pixel grid)",
   "file": "f74eb5f5-image.webp",
-  "n": 28,
+  "n": 27,
   "folder": "SPECTRUM"
  },
  {
-  "n": 29,
+  "n": 28,
   "name": "PANTONE",
   "colors": [
    "FF0080",
@@ -470,10 +455,10 @@
   "group": "classic",
   "source": "Claude, Nov 30: classic gradient missing from the set",
   "folder": "SPECTRUM",
-  "n": 30
+  "n": 29
  },
  {
-  "n": 31,
+  "n": 30,
   "name": "SPECTRUM LOOP",
   "colors": [
    "20A050",
@@ -490,7 +475,7 @@
   "folder": "SPECTRUM"
  },
  {
-  "n": 32,
+  "n": 31,
   "name": "PAPER CUT",
   "colors": [
    "10B060",
@@ -507,7 +492,7 @@
   "folder": "SPECTRUM"
  },
  {
-  "n": 33,
+  "n": 32,
   "name": "CMYK",
   "colors": [
    "00B4FF",
@@ -535,7 +520,7 @@
   "group": "image",
   "source": "Jack's reference image: light tunnel, green to violet to pink to red",
   "file": "e0f66c64-image.png",
-  "n": 34,
+  "n": 33,
   "folder": "LUSH"
  },
  {
@@ -552,10 +537,10 @@
   "group": "classic",
   "source": "Claude, Nov 30: classic gradient missing from the set",
   "folder": "LUSH",
-  "n": 35
+  "n": 34
  },
  {
-  "n": 36,
+  "n": 35,
   "name": "CHROME GONK",
   "colors": [
    "2050FF",
@@ -571,7 +556,7 @@
   "folder": "LUSH"
  },
  {
-  "n": 37,
+  "n": 36,
   "name": "CYBERPSYCHOSIS",
   "colors": [
    "D0FF00",
@@ -586,7 +571,7 @@
   "folder": "LUSH"
  },
  {
-  "n": 38,
+  "n": 37,
   "name": "SPICY LIME",
   "colors": [
    "8000FF",
@@ -601,7 +586,7 @@
   "folder": "LUSH"
  },
  {
-  "n": 39,
+  "n": 38,
   "name": "GLITCH MEADOW",
   "colors": [
    "E8FF40",
@@ -631,6 +616,21 @@
   "group": "classic",
   "source": "Claude, Nov 30: classic gradient missing from the set",
   "folder": "LUSH",
+  "n": 39
+ },
+ {
+  "name": "BLACKLIGHT",
+  "colors": [
+   "200060",
+   "5000FF",
+   "8A00FF",
+   "C000FF",
+   "FF00C0"
+  ],
+  "accent": "FFFFFF",
+  "group": "classic",
+  "source": "Claude, Nov 30: classic gradient missing from the set",
+  "folder": "NEON",
   "n": 40
  },
  {
