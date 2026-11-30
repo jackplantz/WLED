@@ -269,6 +269,11 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 .currow #harmBtn{flex:1;min-width:0;height:40px;min-height:0;box-sizing:border-box;white-space:nowrap;padding:0 8px}
 .wheelrow{border-top:1px solid var(--line);padding-top:12px}
 #harmBtn[aria-pressed=true]{color:var(--c);border-color:var(--c)}
+/* AI: touch effects */
+.tknobs{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;padding:10px 0 4px}
+.tknobs .tkk{display:flex;gap:14px;flex-wrap:wrap}
+.tknobs .tmore{align-self:center;font-size:11px}
+#touchFold .grid{margin-bottom:4px}
 #pb .pcard .pn{color:#fff}
 #wMarks{position:absolute;inset:0;width:176px;height:176px;pointer-events:none;overflow:visible}
 #csw{margin-bottom:4px}
@@ -399,8 +404,8 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
    <div class="sec"><h2 class="cap dim">all effects</h2><div class="list" id="fxRows"></div></div>
    <div class="sec"><h2 class="cap dim">scripts</h2><div class="list" id="scRows"></div><p class="note" id="scRowsMsg">Connect to the cube to see its scripts.</p></div>
    <div class="sec"><h2 class="cap dim">touch</h2>
-    <div class="row2"><button class="btn cap" id="touchOn" aria-pressed="true">tap lights cube</button><span></span></div>
-    <p class="note">Touch color</p><div class="sw" id="tcol"></div></div>
+    <div class="list" id="touchRows"></div><div class="tknobs" id="touchK2"></div>
+    <p class="note">Taps on the 3D cube play the selected touch effect in the palette's accent color. Tap an edge, a corner, or the middle of a face.</p></div>
   </section>
 
   <section class="pane noscroll" id="pane-mod" aria-label="Beat, audio and modulators"><div id="modHost"></div></section>
@@ -425,6 +430,8 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
   </section>
 
   <section class="pane noscroll" id="pane-layout" aria-label="Cube layout">
+   <div class="sec"><h2 class="cap dim">touch effects</h2>
+    <div class="row2"><button class="btn cap" id="touchOn" aria-pressed="true">touch effects on</button><span></span></div></div>
    <div class="sec"><h2 class="cap dim">corners</h2>
     <p class="note">The numbers are on the cube while this tab is open. 1 is the controller corner, 1–4 go clockwise round the bottom seen from above, 5–8 sit above them.</p>
     <button class="btn cap" id="wEditBtn" aria-expanded="false" aria-controls="wEdit" style="width:100%;margin-top:10px">edit wiring</button>
@@ -529,7 +536,6 @@ function scIconBody(name){const sc=scripts.find(z=>z.name===name),ic=sc&&sc.meta
 const icon=(k,sz=16)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 16 16" aria-hidden="true">${typeof k==='string'&&k.startsWith('sc:')?scIconBody(k.slice(3)):ICON[k]}</svg>`;
 const WIRE_HEX=FX.WIRE_COLOR.map(c=>c.toString(16).padStart(6,'0').toUpperCase());
 const AXES=['+X','-X','+Y','-Y','+Z','-Z'];
-const TOUCH_COLS=['00AEEF','EC008C','FFF200','FFFFFF','9B5CFF','2FD36B','FF3B30'];
 
 // ---------- layout + geometry ----------
 let L=Object.assign({lpw:172,lpe:43,gap:0,order:'123456',rev:'000000',up:4,front:2},store.get('layout',{}));
@@ -557,7 +563,7 @@ function validLayout(x){return /^[1-6]{6}$/.test(x.order)&&new Set(x.order).size
 
 // ---------- app state ----------
 let curFx=store.get('fx',5),knobs=store.get('knobs',{}),bri=store.get('bri',160),bpm=store.get('bpm',128),bpmOn=store.get('bpmOn',false);
-let touchOn=store.get('touchOn',true),tcol=store.get('tcol','00AEEF');
+let touchOn=store.get('touchOn',true);
 const touch=FX.Touch.create();
 function kv(id){if(!knobs[id]){const d=CAT[id].p.defaults;knobs[id]={sx:d.sx,ix:d.ix,c1:d.c1,c2:d.c2,o1:d.o1,o2:d.o2,o3:d.o3}}return knobs[id]}
 function params(id,k){k=k||kv(id);return{speed:k.sx,intensity:k.ix,c1:k.c1,c2:k.c2,o1:k.o1,o2:k.o2,o3:k.o3,bpm:bpmOn?bpm:0}}
@@ -649,7 +655,7 @@ function deliver(x,retried){
   toast('script not on the cube: '+x.script,3500);
   if(gone.length)sendNow({seg:segsWith({})});   // still un-stick a finished test
   return}
- if(canSend(x)){pending=null;if(typeof look().pal==='string'&&cpMap[look().pal]==null)toast('palette not on the cube yet · send it from the color panel',3500);sendNow(stateOf(x))}
+ if(canSend(x)){pending=null;if(typeof look().pal==='string'&&cpMap[look().pal]==null)toast('palette not on the cube yet · send it from the color panel',3500);sendNow(stateOf(x));syncTouch(x)}
  else toast('preview only · the cube needs the cube fx firmware for this',3500)}
 // AI: end
 function nextInst(){const c=show.cue;if(!c.length)return null;let i=c.indexOf(playId);if(i<0)i=Math.min(cueCur,c.length-1);return inst(c[(i+1)%c.length])}
@@ -687,7 +693,7 @@ async function connect(){
  base='http://'+host;store.set('ip',host);toast('connecting…');
  try{
   const j=await api('/json');info=j.info;hasCube=!!(j.state&&j.state.cube);
-  if(hasCube){const c=j.state.cube;L={lpw:c.ledsPerWire,lpe:c.ledsPerEdge,gap:c.cornerGap,order:c.order,rev:c.reversed,up:c.up,front:c.front};store.set('layout',L);fillLayout();rebuild()}
+  if(hasCube){const c=j.state.cube;cubeVm=+c.vm||0;L={lpw:c.ledsPerWire,lpe:c.ledsPerEdge,gap:c.cornerGap,order:c.order,rev:c.reversed,up:c.up,front:c.front};store.set('layout',L);fillLayout();rebuild()}
   scriptIds={};(j.effects||[]).forEach((n,id)=>{const m=/^Cube Script (\d)$/.exec(n);if(m)scriptIds[+m[1]]=id});
   wledIds={};(j.effects||[]).forEach((n,id)=>{const m=/^Cube(?: Test)?: (.*)$/.exec(n);if(m){const k=CAT.findIndex(c=>c.n===m[1]);if(k>=0)wledIds[k]=id}});
   connected=true;liveN=Math.floor((info.leds.count-1)/1024)+1;$('conn').classList.remove('on');
@@ -1290,11 +1296,11 @@ function buildFolders(){
  $('folders').innerHTML=FOLDERS.map((f,fi)=>{const isOpen=open[f.n]!=null?open[f.n]:f.open;
   return`<button class="fold cap" aria-expanded="${isOpen}" data-fold="${fi}"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>${f.n}</span><span class="n" style="color:${f.c}">${String(f.ids.length).padStart(2,'0')}</span></button>
   <div class="grid" id="fold${fi}"${isOpen?'':' hidden'}>${f.ids.map((id,k)=>{const c=CAT[id];
-   return`<button class="tile${f.ids.length%2&&k===f.ids.length-1?' odd':''}" data-fx="${id}" aria-pressed="${id===curFx}" aria-label="${esc(c.n)}"><span class="tt"><span class="tn" style="color:${c.c}">${esc(c.n)}</span><span class="ti" style="color:${c.c}">${icon(c.i)}</span></span><canvas aria-hidden="true"></canvas></button>`}).join('')}</div>`}).join('')+'<div id="scFold"></div>';
+   return`<button class="tile${f.ids.length%2&&k===f.ids.length-1?' odd':''}" data-fx="${id}" aria-pressed="${id===curFx}" aria-label="${esc(c.n)}"><span class="tt"><span class="tn" style="color:${c.c}">${esc(c.n)}</span><span class="ti" style="color:${c.c}">${icon(c.i)}</span></span><canvas aria-hidden="true"></canvas></button>`}).join('')}</div>`}).join('')+'<div id="scFold"></div><div id="touchFold"></div>';
  tiles.length=0;
  if(tileIO)tileIO.disconnect();tileIO=new IntersectionObserver(es=>es.forEach(en=>{const t=tiles.find(t=>t.el===en.target);if(t)t.vis=en.isIntersecting}));
  $('folders').querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');const t={el,cv,ctx:cv.getContext('2d'),id:+el.dataset.fx,run:FX.createRunner(geo,cfg),buf:new Uint8Array(N*3),vis:false};tiles.push(t);tileIO.observe(el)});
- buildScriptFolder();
+ buildScriptFolder();buildTouchFold();
 }
 // AI: below section was generated by an AI
 // "scripts" folder: one tile per script on the cube (from /json/info cubevm.slots, slots 1-8). Rebuilt on connect, after uploads and when EFFECTS opens.
@@ -1361,10 +1367,8 @@ var modCtl=window.CubeMod?window.CubeMod.mount($('modHost'),{send:o=>sendNow(o),
 
 // ---------- effects tab extras ----------
 async function loadPalettes(){try{const p=await api('/json/palettes');wledPals=p.map((n,id)=>({id,n:String(n)})).filter(x=>x.id>=6&&x.n&&x.n[0]!=='~');refreshColour()}catch(e){}}
-$('touchOn').onclick=()=>{touchOn=!touchOn;store.set('touchOn',touchOn);$('touchOn').setAttribute('aria-pressed',touchOn)};
-$('touchOn').setAttribute('aria-pressed',touchOn);
-$('tcol').innerHTML=TOUCH_COLS.map(c=>`<button data-c="${c}" aria-label="Touch color #${c}" aria-pressed="${c===tcol}" style="color:#${c}"><span></span></button>`).join('');
-$('tcol').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;tcol=b.dataset.c;store.set('tcol',tcol);$('tcol').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+const showTouchOn=()=>{$('touchOn').setAttribute('aria-pressed',touchOn);$('touchOn').textContent=touchOn?'touch effects on':'touch effects off'};
+$('touchOn').onclick=()=>{touchOn=!touchOn;store.set('touchOn',touchOn);showTouchOn()};showTouchOn();
 
 // ---------- presets ----------
 async function loadPresets(){try{const p=await api('/presets.json');const ids=Object.keys(p).filter(k=>k!=='0'&&p[k].n);
@@ -1499,7 +1503,13 @@ function pick(x,y){let best=null;
  for(let k=0;k<8;k++){const q=R.project(geo.cornerW[k]),d=Math.hypot(q[0]-x,q[1]-y);if(d<26&&(!best||d<best.d))best={d,corner:k}}
  if(best)return best;
  for(let e=0;e<12;e++){const a=R.project(geo.cornerW[geo.edgeA[e]]),b=R.project(geo.cornerW[geo.edgeB[e]]),vx=b[0]-a[0],vy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/(vx*vx+vy*vy||1))),d=Math.hypot(a[0]+t*vx-x,a[1]+t*vy-y);
-  if(d<24&&(!best||d<best.d))best={d,edge:e}}return best}
+  if(d<24&&(!best||d<best.d))best={d,edge:e,pos:t}}
+ if(best)return best;
+ // AI: the middle of a face (within a third of its size from its centre); the face nearest the viewer wins
+ for(let f=0;f<6;f++){const bit=4>>(f>>1),side=f&1,ks=[0,1,2,3,4,5,6,7].filter(k=>((k&bit)!==0)===!!side);
+  const c=[0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4),q=R.project(c),r=Math.max(...ks.map(k=>{const p=R.project(geo.cornerW[k]);return Math.hypot(p[0]-q[0],p[1]-q[1])}));
+  const d=Math.hypot(q[0]-x,q[1]-y);if(d<r*0.34&&(!best||(q[2]||0)<best.z))best={d,face:f,z:q[2]||0}}
+ return best}
 let drag=null;
 stage.addEventListener('pointerdown',e=>{if(e.target.tagName!=='CANVAS'||(ed&&e.target.id!=='ecv'))return;drag={x:e.clientX,y:e.clientY,az,el,t:performance.now()};e.target.setPointerCapture(e.pointerId)});
 stage.addEventListener('pointermove',e=>{if(!drag)return;az=drag.az+(e.clientX-drag.x)*.008;el=Math.max(-.2,Math.min(1.25,drag.el+(e.clientY-drag.y)*.006))});
@@ -1510,14 +1520,80 @@ stage.addEventListener('pointerup',e=>{if(!drag)return;const moved=Math.hypot(e.
  const b=$('cv').getBoundingClientRect(),h=pick(e.clientX-b.left,e.clientY-b.top);if(h)tapped(h)});
 // AI: end
 stage.addEventListener('pointercancel',()=>{drag=null});
+// AI: below section was generated by an AI
+// ---------- touch effects (Jack, Nov 30) ----------
+// Each instance (cue item, live look, preview) carries touch:{fx,k:[4 knobs 0..255]}; GO applies it with the effect.
+// On the cube a touch effect is the touch-layer script /touch.cvm (GLOW = no file: the built-in glow). Knobs go to the
+// firmware's touch knobs {cube:{tk:[...]}} (firmware v3). Previews use FX.TouchFX when the page library has it.
+const TOUCH_SCRIPTS=/*TOUCH_SCRIPTS*/{};
+const TOUCH_FX=[
+ {id:'glow',name:'Glow',file:null,c:'#FFFFFF',knobs:['size','fade','—','—'],dur:[1200,1500,1200]},
+ {id:'rings',name:'Rings',file:'touch',c:'#00AEEF',knobs:['width','speed','—','—'],dur:[1200,1500,1200]},
+ {id:'lightning',name:'Lightning',file:'touch_lightning',c:'#FFF200',knobs:['reach','speed','branches','flicker'],dur:[1500,1500,1500]},
+ {id:'sparkle',name:'Sparkle',file:'touch_sparkle',c:'#EC008C',knobs:['spread','density','twinkle','fade'],dur:[2000,2000,2000]},
+ {id:'wave',name:'Wave',file:'touch_wave',c:'#2FD36B',knobs:['laps','speed','width','decay'],dur:[3000,3000,3000]}];
+const FACE_N=['left','right','front','back','bottom','top'];
+let cubeVm=0,cubeTouchFx=null,cubeTk='128,128,128,128',touchMore=store.get('v2.touchMore',false);
+const touchDef=id=>TOUCH_FX.find(t=>t.id===id)||TOUCH_FX[0];
+(()=>{const L=FX.TouchFX&&FX.TouchFX.list;if(L)L.forEach(m=>{const d=TOUCH_FX.find(t=>t.id===m.id);if(d&&Array.isArray(m.knobs))d.knobs=m.knobs.slice(0,4)})})();
+// a new instance starts with the last touch effect picked, so changing effects on LIVE keeps the touch effect
+function tOf(x){const last=store.get('v2.touchLast',{fx:'glow',k:[128,128,128,128]});if(!x)return last;
+ if(!x.touch||!Array.isArray(x.touch.k))x.touch={fx:(x.touch&&x.touch.fx)||last.fx,k:last.k.slice()};return x.touch}
+function faceEdges(f){const bit=4>>(f>>1),side=f&1,out=[];for(let e=0;e<12;e++){const a=geo.edgeA[e],b=geo.edgeB[e];if((a&bit)===(b&bit)&&((a&bit)!==0)===!!side)out.push(e)}return out}
+function touchPreview(t,s,out,now){const k=t.k.map(v=>v/255);if(FX.TouchFX&&FX.TouchFX.apply)FX.TouchFX.apply(t.fx,s,geo,out,now,k);else FX.Touch.apply(s,geo,out,now)}
+// sidebar tile: a dark cube with a tap every 1.6 s somewhere new, in the tile's own color
+function touchTile(tl,now){tl.buf.fill(0);if(!tl.ts){tl.ts=FX.Touch.create();tl.last=0}
+ if(now-tl.last>1600){tl.last=now;const r=Math.random(),d=touchDef(tl.touch);
+  if(r<0.5)FX.Touch.add(tl.ts,1,Math.random()*12|0,parseInt(d.c.slice(1),16),d.dur[0],now,Math.random(),Math.random());
+  else if(r<0.8)FX.Touch.add(tl.ts,2,Math.random()*8|0,parseInt(d.c.slice(1),16),d.dur[1],now,0,Math.random());
+  else FX.Touch.add(tl.ts,3,Math.random()*6|0,parseInt(d.c.slice(1),16),d.dur[2],now,0,Math.random())}
+ touchPreview({fx:tl.touch,k:[128,128,128,128]},tl.ts,tl.buf,now)}
+// which instance a touch pick edits: the open cue item, else what the 3D view shows (preview or live)
+const touchTarget=()=>ed||curInst();
+function pickTouch(id){const x=touchTarget(),t=tOf(x);t.fx=id;store.set('v2.touchLast',{fx:t.fx,k:t.k.slice()});if(inShow(x))saveSoon();if(!ed&&mode==='live')syncTouch(x);else if(ed&&ed===playInst())syncTouch(ed);buildCueSoon();markTouch()}
+function setTouchK(i,v){const x=touchTarget(),t=tOf(x);t.k[i]=v;store.set('v2.touchLast',{fx:t.fx,k:t.k.slice()});if(inShow(x))saveSoon();
+ if((!ed&&mode==='live')||(ed&&ed===playInst())){cubeTk=t.k.join();sendSoon({cube:{tk:t.k.slice()}})}touchKnobs.forEach(k=>k.draw())}
+// put an instance's touch effect on the cube: swap /touch.cvm only when it changes (a reload restarts playing scripts)
+async function syncTouch(x){if(!connected||!hasCube)return;const t=tOf(x),d=touchDef(t.fx);
+ if(cubeTouchFx!==t.fx){try{
+   if(!d.file)await fetch(base+'/edit?func=delete&path='+encodeURIComponent('/touch.cvm')).catch(()=>{});
+   else{const b64=TOUCH_SCRIPTS[d.file];if(!b64){toast('touch effect not in this page build: '+d.name);return}
+    const s=atob(b64),buf=new Uint8Array(s.length);for(let i=0;i<s.length;i++)buf[i]=s.charCodeAt(i);await scPut('/touch.cvm',buf)}
+   cubeTouchFx=t.fx;sendNow({cube:{reload:true}})}catch(e){toast('could not change the touch effect');return}}
+ if(cubeTk!==t.k.join()){cubeTk=t.k.join();sendNow({cube:{tk:t.k.slice()}})}}
+function touchRowsHTML(cls){const cur=tOf(touchTarget()).fx;return TOUCH_FX.map(d=>cls==='li'
+ ?`<button class="li" data-touch="${d.id}" aria-pressed="${d.id===cur}"><span class="tn" style="color:${d.c}">${esc(d.name)}</span><span class="k cap">${esc(d.knobs.filter(k=>k!=='—').join(' · '))}</span></button>`
+ :`<button class="tile" data-touch="${d.id}" aria-pressed="${d.id===cur}" aria-label="Touch effect ${esc(d.name)}"><span class="tt"><span class="tn" style="color:${d.c}">${esc(d.name.toUpperCase())}</span></span><canvas aria-hidden="true"></canvas></button>`).join('')}
+function buildTouchFold(){const open=store.get('folders',{}),isOpen=open.touch!=null?open.touch:true;
+ $('touchFold').innerHTML=`<button class="fold cap" aria-expanded="${isOpen}" data-tfold="1"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor" stroke-width="1"/></svg><span>touch</span><span class="n">${String(TOUCH_FX.length).padStart(2,'0')}</span></button><div class="grid" id="foldT"${isOpen?'':' hidden'}>${touchRowsHTML('tile')}</div><div class="tknobs" id="touchK"${isOpen?'':' hidden'}></div>`;
+ $('touchFold').querySelectorAll('.tile').forEach(el=>{const cv=el.querySelector('canvas');const t={el,cv,ctx:cv.getContext('2d'),touch:el.dataset.touch,buf:new Uint8Array(N*3),vis:false};tiles.push(t);if(tileIO)tileIO.observe(el)});
+ makeTouchKnobs()}
+let touchKnobs=[];
+function makeTouchKnobs(){touchKnobs=['touchK','touchK2'].filter(id=>$(id)).map(id=>{const el0=$(id);el0.innerHTML='<div class="tkk"></div>';const el=el0.firstChild;
+  const k=Knobs(el,()=>{const t=tOf(touchTarget()),d=touchDef(t.fx),n=touchMore?4:2;return t.k.slice(0,n).map((v,i)=>({key:'t'+i,label:d.knobs[i]==='—'?'—':d.knobs[i],v,col:d.c}))},(key,v)=>setTouchK(+key.slice(1),v));k.draw();
+  if(!el0.querySelector('.tmore')){const b=document.createElement('button');b.className='btn cap tmore';b.textContent=touchMore?'less':'more';b.onclick=()=>{touchMore=!touchMore;store.set('v2.touchMore',touchMore);touchKnobs.forEach(z=>z.draw());document.querySelectorAll('.tmore').forEach(z=>z.textContent=touchMore?'less':'more')};el0.appendChild(b)}
+  return k})}
+function markTouch(){const cur=tOf(touchTarget()).fx;document.querySelectorAll('[data-touch]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.touch===cur));touchKnobs.forEach(k=>k.draw())}
+$('touchRows').innerHTML=touchRowsHTML('li');makeTouchKnobs();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-touch]');if(b){pickTouch(b.dataset.touch);return}
+ const f=e.target.closest('[data-tfold]');if(f){const g=$('foldT'),k=$('touchK'),o=g.hidden;g.hidden=!o;k.hidden=!o;f.setAttribute('aria-expanded',o);const st=store.get('folders',{});st.touch=o;store.set('folders',st)}});
+// AI: end
+// test hook: screen points for a face centre and a point along an edge (canvas pixels)
+window.__touch={face(f){const bit=4>>(f>>1),side=f&1,ks=[0,1,2,3,4,5,6,7].filter(k=>((k&bit)!==0)===!!side);return R.project([0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4))},
+ edge(e,t){const a=R.project(geo.cornerW[geo.edgeA[e]]),b=R.project(geo.cornerW[geo.edgeB[e]]);return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]},pick:(x,y)=>pick(x,y)};
 function tapped(h){
- if(h.edge!=null){selEdge=h.edge;$('hint').textContent=edgeText(h.edge).replace(/\.$/,'').toLowerCase()}else $('hint').textContent=`corner ${cname(h.corner)}`;
+ if(h.edge!=null){selEdge=h.edge;$('hint').textContent=edgeText(h.edge).replace(/\.$/,'').toLowerCase()}else $('hint').textContent=h.face!=null?`face ${FACE_N[h.face]}`:`corner ${cname(h.corner)}`;
  if(testMode==='edge'&&h.edge!=null){stopTest();T.edge();return}
- if(!touchOn){if(curTab!=='test'&&curTab!=='layout')toast('tap lights is off · turn it on in the effects tab');return}const col=parseInt(tcol,16),now=performance.now()|0;
- if(h.edge!=null)FX.Touch.add(touch,1,h.edge,col,1200,now);else FX.Touch.add(touch,2,h.corner,col,1500,now);
+ if(!touchOn){if(curTab!=='test'&&curTab!=='layout')toast('touch effects are off · turn them on in settings');return}
+ // AI: touches play the selected touch effect in the accent color of what's playing (or of the palette being edited)
+ const tc=(pbOn?pbAcc:((x=>x&&x.ownCol?x.col:look().col)(curInst())[2]))||'FFFFFF',col=parseInt(tc,16),now=performance.now()|0,tf=touchDef(tOf(curInst()).fx),seed=Math.random();
+ const kind=h.edge!=null?1:h.corner!=null?2:3,id=h.edge!=null?h.edge:h.corner!=null?h.corner:h.face,dur=tf.dur[kind-1],pos=h.edge!=null?h.pos:0;
+ FX.Touch.add(touch,kind,id,col,dur,now,pos,seed);
  if(!connected)return;
- if(hasCube)sendNow({cube:{touch:h.edge!=null?{e:h.edge,col:tcol,dur:1200}:{c:h.corner,col:tcol,dur:1500}}});
- else if(h.edge!=null){if(!saved)startTest();const on=!painted.has(h.edge);on?painted.add(h.edge):painted.delete(h.edge);sendNow({seg:[{id:0,i:runs(i=>geo.edge[i]===h.edge,()=>on?tcol:'000000')}]})}
+ if(hasCube){let msg;if(kind===1)msg={e:id,p:+pos.toFixed(3),col:tc,dur};else if(kind===2)msg={c:id,col:tc,dur};
+  else msg=cubeVm>=3?{f:id,col:tc,dur}:faceEdges(id).map(e=>({e,col:tc,dur}));   // older firmware: a face = its 4 edges
+  sendNow({cube:{touch:msg}})}
+ else if(h.edge!=null){if(!saved)startTest();const on=!painted.has(h.edge);on?painted.add(h.edge):painted.delete(h.edge);sendNow({seg:[{id:0,i:runs(i=>geo.edge[i]===h.edge,()=>on?tc:'000000')}]})}
 }
 
 // ---------- frame loop ----------
@@ -1545,7 +1621,7 @@ function frame(t){
  else if(connected&&live&&liveBuf&&mode==='live'&&performance.now()-liveAt<3000)fillLive();
  else{const pi=curInst();renderInst(runner,pi,mode==='preview',now,buf);   // main cube = live look, or the preview instance
  const k=bri/255;if(k<1)for(let i=0;i<buf.length;i++)buf[i]*=k}
- if(!(connected&&live&&liveBuf&&hasCube))FX.Touch.apply(touch,geo,buf,now);
+ if(!(connected&&live&&liveBuf&&hasCube))touchPreview(tOf(curInst()),touch,buf,now);
  if(R&&!ed){R.draw(buf);placeCorners()}
  else if(R&&t-lastBg>120){lastBg=t;R.draw(buf)}     // main cube keeps running (slower) behind the edit view
  if(ed&&ER&&erun){if(isScript(ed))paintScript(ebuf,ed);else erun.render(fxIdOf(ed.fx),P(ed),now,ebuf);const k=bri/255;if(k<1)for(let i=0;i<ebuf.length;i++)ebuf[i]*=k;ER.draw(ebuf)}
@@ -1568,7 +1644,7 @@ function frame(t){
   for(let n=0;n<2;n++){const tl=tiles[tileIdx=(tileIdx+1)%tiles.length];if(!tl.vis||tl.el.style.display==='none')continue;
    const w=tl.cv.clientWidth,h=tl.cv.clientHeight,d=Math.min(devicePixelRatio||1,2);if(w<10||h<10)continue;
    if(tl.cv.width!==Math.round(w*d)){tl.cv.width=Math.round(w*d);tl.cv.height=Math.round(h*d)}tl.ctx.setTransform(d,0,0,d,0,0);
-   if(tl.script!=null)paintScript(tl.buf,{ownCol:false});else tl.run.render(tl.id,params(tl.id),now,tl.buf);const tb=tl.buf;for(let i=0;i<tb.length;i++){const v=tb[i];tb[i]=v<4?0:Math.min(255,40+v*1.5)}draw2D(tl.ctx,w,h,tl.buf,{scale:.27,oy:.5,dx:0,K:8,lw:1.5});if(tl.script!=null)miniNote(tl.ctx,w,h)}}
+   if(tl.touch)touchTile(tl,now);else if(tl.script!=null)paintScript(tl.buf,{ownCol:false});else tl.run.render(tl.id,params(tl.id),now,tl.buf);const tb=tl.buf;for(let i=0;i<tb.length;i++){const v=tb[i];tb[i]=v<4?0:Math.min(255,40+v*1.5)}draw2D(tl.ctx,w,h,tl.buf,{scale:.27,oy:.5,dx:0,K:8,lw:1.5});if(tl.script!=null)miniNote(tl.ctx,w,h)}}
  requestAnimationFrame(frame);
 }
 

@@ -1006,17 +1006,23 @@ template <class C> static void fxWalsh(C& c, const Geo& g, const Config&) {
 }
 
 // ---------- touch overlay ----------
-struct Touch { uint32_t t0; uint16_t dur; uint8_t kind, id; uint32_t col; };  // kind 1 = edge, 2 = corner, 0 = free
+// kind 1 = edge, 2 = corner, 3 = face (id 0..5, axis*2+side), 0 = free. pos 0..65535 = 0..1 along an edge touch (edgeA to edgeB); seed = random per touch.
+struct Touch { uint32_t t0; uint16_t dur; uint8_t kind, id; uint32_t col; uint16_t pos, seed; };
 static constexpr int MAX_TOUCH = 12;
 struct TouchState { Touch t[MAX_TOUCH]; uint8_t next = 0; };
 
-static inline void addTouch(TouchState& s, uint8_t kind, uint8_t id, uint32_t col, uint16_t dur, uint32_t now) {
+static inline void addTouch(TouchState& s, uint8_t kind, uint8_t id, uint32_t col, uint16_t dur, uint32_t now, uint16_t pos = 32768) {
   Touch& t = s.t[s.next]; s.next = (s.next + 1) % MAX_TOUCH;
   t.t0 = now ? now : 1; t.kind = kind; t.id = id; t.col = col; t.dur = dur;
+  t.pos = kind == 1 ? pos : 0;
+  t.seed = uint16_t((uint16_t(CUBE_RAND8()) << 8) | CUBE_RAND8());
 }
 
+// Touch knob k (0..3) as 0..1 for the touch-layer script (4 global touch knobs, 0..255 each).
+static inline float touchKnob(const uint8_t tk[4], uint8_t k) { return k < 4 ? tk[k] * (1.f / 255.f) : 0.f; }
+
 // Returns the colour to add on top of the running effect for one LED (0 = nothing).
-// Edge touches glow on that edge; corner touches send a pulse out along the edges. dur 0 = hold until cleared.
+// Edge touches glow on that edge; face touches light the face's 4 edges; corner touches send a pulse out along the edges. dur 0 = hold until cleared.
 static inline uint32_t touchColor(const TouchState& s, const Geo& g, const Led& L, uint32_t now) {
   uint32_t out = 0;
   for (int k = 0; k < MAX_TOUCH; k++) {
@@ -1027,6 +1033,7 @@ static inline uint32_t touchColor(const TouchState& s, const Geo& g, const Led& 
     if (life <= 0.f) continue;
     float e = 0.f;
     if (t.kind == 1 && L.edge == t.id) e = life;
+    else if (t.kind == 3 && t.id < 6 && edgeOnFace(g, L.edge, t.id)) e = life;
     else if (t.kind == 2) {
       float r = age / 260.f;                                          // edges per 260 ms
       float d = graphDist(g, L, t.id);

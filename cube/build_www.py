@@ -48,11 +48,21 @@ def main():
         if b[:4] != b"CVM1" or b[5] & 1:      # not a script, or a touch layer
             continue
         bundled[f[:-4]] = base64.b64encode(b).decode()
+    # touch-layer scripts (the TOUCH effects list): touch.cvm (rings) and touch_*.cvm
+    touchs = {}
+    for f in sorted(os.listdir(os.path.join(HERE, "scripts"))):
+        if f.endswith(".cvm") and (f == "touch.cvm" or f.startswith("touch_")):
+            b = rd("scripts/" + f, "rb")
+            if b[:4] == b"CVM1" and b[5] & 1:
+                touchs[f[:-4]] = base64.b64encode(b).decode()
     for src, demo_name in PAGES:
         page = rd(src)
         if "/*PALETTE_LIBRARY*/[]" in page:
             lib = json.load(open(os.path.join(HERE, "palettes", "library.json")))
             page = page.replace("/*PALETTE_LIBRARY*/[]", json.dumps(lib, separators=(",", ":")))
+        if "/*TOUCH_SCRIPTS*/{}" in page:
+            page = page.replace("/*TOUCH_SCRIPTS*/{}", json.dumps(touchs))
+            print(f"touch scripts: {', '.join(touchs)}")
         if "/*BUNDLED_SCRIPTS*/{}" in page:
             page = page.replace("/*BUNDLED_SCRIPTS*/{}", json.dumps(bundled))
             print(f"bundled scripts: {', '.join(bundled)}")

@@ -26,7 +26,7 @@ with sync_playwright() as p:
     ok(any('"id":1,"frz":false' in l for l in posts()[n0:]),"connect unfreezes a frozen segment")
     ok(pg.locator("#tStart").count()==0 and pg.locator("#tEnd").count()==0,"start/end test buttons are gone")
     # ---- task 1: scripts
-    NB=len([f for f in __import__("glob").glob("cube/scripts/*.cvm") if not f.endswith(("touch.cvm","noisebench.cvm"))])
+    NB=len([f for f in __import__("glob").glob("cube/scripts/*.cvm") if not f.endswith("noisebench.cvm") and not __import__("os").path.basename(f).startswith("touch")])
     ok(pg.locator("#foldScripts").count()==1 and pg.locator("#folders [data-script]").count()==NB,"scripts folder lists the %d built-in scripts before upload"%NB)
     pg.click('[data-tab="layout"]')
     names=[cvm_name("cube/scripts/rainbow.cvm"),cvm_name("cube/scripts/midtide.cvm")]
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     # re-upload and play from the cue by name (slot looked up at play time)
     pg.click('[data-tab="layout"]'); pg.set_input_files("#scFile",["cube/scripts/%s.cvm"%("rainbow" if it["script"]==names[0] else "midtide")]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
     n1=len(posts()); pg.click("#goBtn"); pg.wait_for_timeout(600)
-    ok(len(posts())>n1 and json.loads(posts()[-1])["seg"][0]["fx"]==SC1,"cue script plays by name from its current slot")
+    sp=[json.loads(l) for l in posts()[n1:] if l.startswith("{") and '"seg"' in l]; ok(len(sp)>0 and sp[-1]["seg"][0]["fx"]==SC1,"cue script plays by name from its current slot")
     # ---- task 2: PREVIEW
     pg.click('[data-tab="perform"]')
     pg.click("#previewTile"); pg.wait_for_timeout(300)

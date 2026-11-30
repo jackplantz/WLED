@@ -207,9 +207,9 @@ static void testInputs() {
   eq("IN 56", evalSec(B().in(56), false, f, testPix(), H), 0.01f);
   eq("IN 63", evalSec(B().in(63), true, f, testPix(), H), 0.08f);
   // touch
-  f.touch[3] = {1, 2, 9, 0.5f, 0.75f, 0.1f, 0.2f, 0.3f, 4};
-  static const float tw[9] = {1, 2, 9, 0.5f, 0.75f, 0.1f, 0.2f, 0.3f, 4};
-  for (int fld = 0; fld < 9; fld++) {
+  f.touch[3] = {1, 2, 9, 0.5f, 0.75f, 0.1f, 0.2f, 0.3f, 4, 0.42f, 0.7f};
+  static const float tw[11] = {1, 2, 9, 0.5f, 0.75f, 0.1f, 0.2f, 0.3f, 4, 0.42f, 0.7f};
+  for (int fld = 0; fld < 11; fld++) {
     snprintf(n, sizeof n, "TCH field %d", fld);
     eq(n, evalSec(B().push(3).op(TCH).u8((uint8_t)fld), false, f, testPix(), H), tw[fld]);
     eq(n, evalSec(B().push(3).op(TCH).u8((uint8_t)fld), true, f, testPix(), H), tw[fld]);
@@ -350,7 +350,9 @@ static void testLoadErrors() {
   eqi("IN 55", loadErr(makeImg(B().in(55).v, {})), E_INPUT);
   eqi("IN 31 ok", loadErr(makeImg(B().in(31).op(DROP).v, {})), E_OK);
   eqi("IN 51 ok", loadErr(makeImg(B().in(51).op(DROP).v, {})), E_OK);
-  eqi("TCH 9", loadErr(makeImg(B().push(0).op(TCH).u8(9).v, {})), E_OPERAND);
+  eqi("TCH 9 ok", loadErr(makeImg(B().push(0).op(TCH).u8(9).op(DROP).v, {})), E_OK);
+  eqi("TCH 10 ok", loadErr(makeImg(B().push(0).op(TCH).u8(10).op(DROP).v, {})), E_OK);
+  eqi("TCH 11", loadErr(makeImg(B().push(0).op(TCH).u8(11).v, {})), E_OPERAND);
   eqi("TCH 8 ok", loadErr(makeImg(B().push(0).op(TCH).u8(8).op(DROP).v, {})), E_OK);
   eqi("OUT in frame", loadErr(makeImg(B().op(OUT_RGB).v, {}), &pc), E_OUT_IN_FRAME);
   eqi("OUT_COL in frame", loadErr(makeImg(B().op(OUT_COL).v, {})), E_OUT_IN_FRAME);

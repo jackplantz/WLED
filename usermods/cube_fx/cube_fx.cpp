@@ -19,6 +19,7 @@
 static cube::Config cubeCfg;
 static cube::Geo*   cubeGeo = nullptr;     // allocated once in setup()
 static cube::TouchState cubeTouch;
+static uint8_t cubeTouchK[4] = {128, 128, 128, 128};   // global touch knobs 0..255, feed the touch-layer script's k[0..3]
 static uint16_t     cubeBpm = 0;           // tapped BPM from the UI, 0 = use the speed slider
 
 // ---------- beat clock ----------
@@ -39,7 +40,7 @@ static void beatRetime(float bpm, float rate) {
 // Each plays a waveform (up to 64 points sent by the control page) against the beat clock and drives one target.
 // out = lo + value * (hi - lo); "rel" adds out to the user's knob value, otherwise out replaces it.
 static constexpr uint8_t NUM_MODS = 8, MOD_PTS = 64;
-enum : uint8_t { MT_NONE = 0, MT_SX, MT_IX, MT_C1, MT_C2, MT_C3, MT_BRI, MT_COUNT };
+enum : uint8_t { MT_NONE = 0, MT_SX, MT_IX, MT_C1, MT_C2, MT_C3, MT_BRI, MT_TK1, MT_TK2, MT_TK3, MT_TK4, MT_COUNT };   // 7..10 = touch knobs 1..4
 struct Mod {
   bool on = false, smooth = true, rel = false;
   uint8_t n = 0, tgt = MT_NONE;
@@ -125,6 +126,17 @@ static void runMods() {
     uint8_t out = uint8_t(v < 0.f ? 0.f : (v > hiV ? hiV : v) + 0.5f);
     setSegParam(sg, t, out);
     modWritten[t] = segParam(sg, t); modActive[t] = true;
+  }
+  for (uint8_t t = MT_TK1; t <= MT_TK4; t++) {                 // touch knobs: same rules as the segment knobs
+    uint8_t& cur = cubeTouchK[t - MT_TK1];
+    if (!any[t]) {
+      if (modActive[t]) { if (cur == modWritten[t]) cur = modBase[t]; modActive[t] = false; }
+      continue;
+    }
+    if (!modActive[t] || cur != modWritten[t]) modBase[t] = cur;  // the user set tk: that's the new base
+    float v = (hasAbs[t] ? absV[t] : float(modBase[t])) + rel[t];
+    cur = uint8_t(v < 0.f ? 0.f : (v > 255.f ? 255.f : v) + 0.5f);
+    modWritten[t] = cur; modActive[t] = true;
   }
   if (any[MT_BRI] && bri) {
     float f = (hasAbs[MT_BRI] ? absV[MT_BRI] : 255.f) + rel[MT_BRI];
@@ -367,9 +379,14 @@ static void fillFrame(cvm::FrameIn& f, ScriptSlot& s, const Segment& sg, uint16_
   f.step = floorf(f.bar * 16.f); f.beatInBar = floorf(f.bar * 4.f);
   for (int i = 0; i < NUM_MODS; i++) f.mod[i] = cubeMods[i].on ? cubeMods[i].val : 0.f;
   f.kick = audioEnv[0]; f.snare = audioEnv[1]; f.hat = audioEnv[2]; f.level = audioLevel;
-  f.k[0] = sg.speed * (1.f / 255.f); f.k[1] = sg.intensity * (1.f / 255.f);
-  f.k[2] = sg.custom1 * (1.f / 255.f); f.k[3] = sg.custom2 * (1.f / 255.f); f.k[4] = sg.custom3 * (1.f / 31.f);
-  f.opt[0] = sg.check1; f.opt[1] = sg.check2; f.opt[2] = sg.check3;
+  if (&s == &cubeScripts[TOUCH_SLOT]) {                           // touch layer: the 4 global touch knobs
+    for (uint8_t k = 0; k < 4; k++) f.k[k] = cube::touchKnob(cubeTouchK, k);
+    f.k[4] = 0.f; f.opt[0] = f.opt[1] = f.opt[2] = 0.f;
+  } else {
+    f.k[0] = sg.speed * (1.f / 255.f); f.k[1] = sg.intensity * (1.f / 255.f);
+    f.k[2] = sg.custom1 * (1.f / 255.f); f.k[3] = sg.custom2 * (1.f / 255.f); f.k[4] = sg.custom3 * (1.f / 31.f);
+    f.opt[0] = sg.check1; f.opt[1] = sg.check2; f.opt[2] = sg.check3;
+  }
   f.count = count; f.frame = float(s.frames++);
   uint8_t bands[16];
   f.hasAudio = 0.f; memset(f.audio, 0, sizeof(f.audio));
@@ -386,6 +403,7 @@ static void fillFrame(cvm::FrameIn& f, ScriptSlot& s, const Segment& sg, uint16_
     o.active = on; o.kind = on ? t.kind : 0; o.id = t.id; o.age = age * 0.001f; o.life = on ? life : 0.f;
     o.r = ((t.col >> 16) & 255) * (1.f / 255.f); o.g = ((t.col >> 8) & 255) * (1.f / 255.f); o.b = (t.col & 255) * (1.f / 255.f);
     o.dur = t.dur * 0.001f;
+    o.pos = (on && t.kind == 1) ? t.pos * (1.f / 65535.f) : 0.f; o.seed = t.seed * (1.f / 65535.f);
   }
 }
 
@@ -598,9 +616,17 @@ class CubeFxUsermod : public Usermod {
     auto touchOne = [&](JsonObject t) {
       uint32_t col = parseColor(t[F("col")], 0xFFFFFF);
       uint16_t dur = t[F("dur")] | 1200;
-      if (!t[F("e")].isNull()) { int e = t[F("e")]; if (e >= 0 && e < cube::NUM_EDGES) cube::addTouch(cubeTouch, 1, e, col, dur, strip.now); }
+      float p = 0.5f;                                              // optional position along the edge, 0..1
+      if (!t[F("p")].isNull()) { p = t[F("p")] | 0.5f; p = p < 0.f ? 0.f : (p > 1.f ? 1.f : p); }
+      if (!t[F("e")].isNull()) { int e = t[F("e")]; if (e >= 0 && e < cube::NUM_EDGES) cube::addTouch(cubeTouch, 1, e, col, dur, strip.now, uint16_t(p * 65535.f + 0.5f)); }
       if (!t[F("c")].isNull()) { int k = t[F("c")]; if (k >= 0 && k < 8) cube::addTouch(cubeTouch, 2, k, col, dur, strip.now); }
+      if (!t[F("f")].isNull()) { int k = t[F("f")]; if (k >= 0 && k < 6) cube::addTouch(cubeTouch, 3, k, col, dur, strip.now); }
     };
+    JsonVariant tkv = o[F("tk")];                                  // touch knobs: {"tk":[a,b,c,d]}, shorter arrays set the first n
+    if (tkv.is<JsonArray>()) {
+      uint8_t n = 0;
+      for (JsonVariant e : tkv.as<JsonArray>()) { if (n >= 4) break; int v = e | 128; cubeTouchK[n++] = v < 0 ? 0 : (v > 255 ? 255 : v); }
+    }
     JsonVariant tv = o[F("touch")];
     if (tv.is<JsonObject>()) touchOne(tv.as<JsonObject>());
     else if (tv.is<JsonArray>()) for (JsonObject t : tv.as<JsonArray>()) touchOne(t);
@@ -625,7 +651,9 @@ class CubeFxUsermod : public Usermod {
     flagString(buf);  o[F("reversed")] = buf;
     o[F("bpm")] = cubeBpm;
     o[F("ok")]  = cubeGeo && cubeGeo->orientationOk;
-    o[F("vm")]  = 2;                                              // script inputs level: 2 = beat clock, trails, modulators
+    o[F("vm")]  = 3;                                              // script inputs level: 3 = touch pos/seed/face, touch knobs
+    JsonArray tka = o.createNestedArray(F("tk"));
+    for (uint8_t k = 0; k < 4; k++) tka.add(cubeTouchK[k]);
     o[F("beat")] = beatsAt(strip.now);
     o[F("rate")] = beatRate;
   }
