@@ -18,10 +18,10 @@ with sync_playwright() as p:
     pg.fill('#eName','strobe red fast');pg.dispatch_event('#eName','change')
     # colour panel while editing: accent red, new palette
     pg.click('#colTab');pg.wait_for_timeout(400)
-    pg.click('#slots [data-s="0"]');pg.click('#csw [data-c="FF0000"]')
-    pg.click('#pbNew');pg.click('#pbStops [data-st="1"]');pg.click('#csw [data-c="FFE000"]');pg.click('#pbAdd');pg.click('#csw [data-c="C000FF"]')
+    pg.click('#pbAcc');pg.click('#csw [data-c="FF0000"]')
+    pg.click('#pbStops [data-st="1"]');pg.click('#csw [data-c="FFE000"]');pg.click('#pbRem');pg.click('#pbStops .plus');pg.click('#csw [data-c="C000FF"]')
     pg.fill('#pbName','sunset');pg.click('#pbSave');pg.wait_for_timeout(200)
-    print("target:",pg.inner_text('#cTarget'),"| palettes:",pg.locator('#pals .palrow').count(),"| msg:",pg.inner_text('#palMsg'))
+    print("palettes:",pg.locator('#pals .pcard').count(),"| msg:",pg.inner_text('#palMsg'))
     pg.screenshot(path="/tmp/v2_edit_colour.png")
     pg.click('#liveTile');pg.wait_for_timeout(300)
     # a second instance of the same effect, then another effect

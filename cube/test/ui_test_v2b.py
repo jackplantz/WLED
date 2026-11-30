@@ -69,7 +69,7 @@ with sync_playwright() as p:
     n1=len(posts())
     pg.click('#folders [data-fx="9"]'); pg.wait_for_timeout(200)
     k=pg.locator("#knobs .knob").nth(0); bb=k.bounding_box(); pg.mouse.move(bb["x"]+30,bb["y"]+30); pg.mouse.down(); pg.mouse.move(bb["x"]+30,bb["y"]-30,steps=5); pg.mouse.up()
-    pg.click("#colTab"); pg.wait_for_timeout(400); pg.click('#slots [data-s="0"]'); pg.click('#csw [data-c="FF0000"]'); pg.wait_for_timeout(300); pg.click("#colHd")
+    pg.click("#colTab"); pg.wait_for_timeout(400); pg.click('#pbAcc'); pg.click('#csw [data-c="FF0000"]'); pg.wait_for_timeout(300); pg.click("#colHd")
     pg.wait_for_timeout(300); ok(len(posts())==n1,"preview effect/knob/colour changes send nothing")
     kv=k.get_attribute("aria-valuenow")
     cb=pg.locator("#cv").bounding_box()
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     ok(pg.locator("#cueTiles .ctile").count()==c0+1 and pg.get_attribute("#previewTile","aria-pressed")=="true","add to cue keeps PREVIEW selected")
     pg.click("#pvSend"); pg.wait_for_timeout(500)
     sent=json.loads(posts()[-1])["seg"][0]
-    ok(pg.get_attribute("#liveTile","aria-pressed")=="true" and sent["col"][0]==[255,0,0] and str(sent["sx"])==kv,"send live: LIVE selected and cube got the previewed colour and knob (sx=%s)"%sent["sx"])
+    ok(pg.get_attribute("#liveTile","aria-pressed")=="true" and sent["col"][2]==[255,0,0] and str(sent["sx"])==kv,"send live: LIVE selected and cube got the previewed colour and knob (sx=%s)"%sent["sx"])
     # ---- task 5: taps on every tab while LIVE
     def taps(tab,touch=False):
         pg.click('[data-tab="%s"]'%tab); pg.wait_for_timeout(200); a=len(posts())

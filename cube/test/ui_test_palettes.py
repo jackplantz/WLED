@@ -24,7 +24,7 @@ with sync_playwright() as p:
   row=pg.locator('#pals .pcard[data-pal^="lib-"]')
   ok(row.count()==1,"palette added to the show list")
   ok(row.locator('[data-pdel]').count()==0,"library palette has no delete x")
-  pg.click('#pbNew');pg.fill('#pbName','mine');pg.click('#pbSave');pg.wait_for_timeout(300)
+  pg.click('#pbEdit');pg.fill('#pbName','mine');pg.click('#pbSave');pg.wait_for_timeout(800)
   mine=pg.locator('#pals .pcard[data-pal]:not([data-pal^="lib-"])').filter(has_text='MINE')
   ok(mine.count()==1 and mine.locator('[data-pdel]').count()==1,"palette made on the page has a delete x")
   pg.click('#pbSend');pg.wait_for_timeout(1500)
