@@ -114,5 +114,101 @@ inline void update(Detector& d, const uint8_t bands[16], float volume0to255, flo
   }
 }
 
+
+// ---------- tempo from kick onsets ----------
+// Collects kick onset times and estimates the beat tempo (70..180 BPM) from the last ~16 s: every pair of onsets votes for the
+// tempi whose beat period divides their distance (distance = m beats, m = 1..4, weight 1/m), the votes go into a 0.5 BPM
+// histogram, the strongest smoothed bin wins and is refined to the weighted mean of its votes. Slow / fast readings fold into the
+// range by those same votes (kicks on every 2nd beat vote for twice their tempo) plus an octave guard (a peak below 90 BPM yields
+// to its double when that scores >= 60 % of it). Confidence = share of consecutive onsets that sit a whole number of beats apart
+// (within 10 %), scaled by how many onsets there are; 0 when the last onset is older than 4 s.
+struct Tempo {
+  static constexpr int MAXON = 64;
+  static constexpr uint32_t WINDOW_MS = 16000;
+  static constexpr int NB = 221;               // bins 70.0 .. 180.0 BPM in 0.5 BPM steps
+  uint32_t t[MAXON] = {0};
+  uint8_t head = 0, n = 0;                     // head = index of the oldest onset
+  float bpm = 0.0f;                            // last estimate (kept while the music stops)
+  float conf = 0.0f;                           // 0..1
+  uint32_t lastEst = 0;                        // time of the last estimate (ms)
+};
+
+inline void tempoReset(Tempo& T) { T = Tempo(); }
+
+inline void tempoOnset(Tempo& T, uint32_t ms) {
+  if (T.n > 0) {                                           // ignore anything closer than 0.2 s to the previous onset
+    uint32_t last = T.t[(T.head + T.n - 1) & (Tempo::MAXON - 1)];
+    if (ms - last < 200u) return;
+  }
+  if (T.n < Tempo::MAXON) { T.t[(T.head + T.n) & (Tempo::MAXON - 1)] = ms; T.n++; }
+  else { T.t[T.head] = ms; T.head = uint8_t((T.head + 1) & (Tempo::MAXON - 1)); }
+}
+
+// Re-estimates now (call every ~0.5 s). Updates T.bpm / T.conf.
+inline void tempoEstimate(Tempo& T, uint32_t nowMs) {
+  T.lastEst = nowMs;
+  float ts[Tempo::MAXON]; int n = 0;
+  for (int i = 0; i < T.n; i++) {
+    uint32_t age = nowMs - T.t[(T.head + i) & (Tempo::MAXON - 1)];
+    if (age <= Tempo::WINDOW_MS) ts[n++] = -float(age) * 0.001f;     // seconds before now, ascending
+  }
+  if (n < 5 || -ts[n - 1] > 4.0f) { T.conf = 0.0f; return; }
+  static float hist[Tempo::NB], hsum[Tempo::NB];
+  for (int b = 0; b < Tempo::NB; b++) { hist[b] = 0.0f; hsum[b] = 0.0f; }
+  for (int i = 0; i < n; i++)
+    for (int j = i + 1; j < n; j++) {
+      float d = ts[j] - ts[i];
+      if (d > 8.0f) break;
+      for (int m = 1; m <= 4; m++) {
+        float bpm = 60.0f * m / d;
+        if (bpm < 70.0f || bpm > 180.0f) continue;
+        float w = 1.0f / m, x = (bpm - 70.0f) * 2.0f;
+        int b0 = int(x);
+        for (int b = b0 - 2; b <= b0 + 3; b++) {              // triangular spread over +-1.5 BPM
+          if (b < 0 || b >= Tempo::NB) continue;
+          float dx = x - float(b); if (dx < 0) dx = -dx;
+          float k = 1.0f - dx / 3.0f; if (k <= 0.0f) continue;
+          hist[b] += w * k; hsum[b] += w * k * bpm;
+        }
+      }
+    }
+  // prior: tempi near 125 BPM are likelier than the extremes (half a log2-unit wide), which settles grids that fit two octaves equally
+  for (int b = 0; b < Tempo::NB; b++) {
+    float x = (70.0f + b * 0.5f) * (1.0f / 125.0f), lg = 2.0f * (x - 1.0f) / (x + 1.0f) * 1.4427f;   // log2(x), series 2(x-1)/(x+1)
+    float z = lg * (1.0f / 0.55f);
+    float pr = expDecay(0.5f * z * z);                                 // ~exp(-z^2/2)
+    hist[b] *= pr; hsum[b] *= pr;
+  }
+  int best = 0;
+  for (int b = 1; b < Tempo::NB; b++) if (hist[b] > hist[best]) best = b;
+  if (hist[best] <= 0.0f) { T.conf = 0.0f; return; }
+  float cand = 70.0f + best * 0.5f;
+  if (cand < 90.0f) {                                          // octave guard: prefer the double when it is nearly as strong
+    int b2 = int((cand * 2.0f - 70.0f) * 2.0f + 0.5f);
+    if (b2 < Tempo::NB) { float m2 = hist[b2]; for (int q = -2; q <= 2; q++) if (b2 + q >= 0 && b2 + q < Tempo::NB && hist[b2 + q] > m2) m2 = hist[b2 + q];
+      if (m2 >= 0.6f * hist[best]) { best = b2; for (int q = -2; q <= 2; q++) if (b2 + q >= 0 && b2 + q < Tempo::NB && hist[b2 + q] > hist[best]) best = b2 + q; } }
+  }
+  float sumW = 0.0f, sumB = 0.0f;
+  for (int b = best - 3; b <= best + 3; b++) if (b >= 0 && b < Tempo::NB) { sumW += hist[b]; sumB += hsum[b]; }
+  float bpm = sumW > 0.0f ? sumB / sumW : 70.0f + best * 0.5f;
+  float P = 60.0f / bpm; int aligned = 0, total = 0;
+  for (int i = 1; i < n; i++) {
+    float r = (ts[i] - ts[i - 1]) / P; int k = int(r + 0.5f); if (k < 1) k = 1;      // whole beats apart ...
+    float e = r - float(k); if (e < 0) e = -e;
+    float h = r * 2.0f; int kh = int(h + 0.5f); float eh = (h - float(kh)) * 0.5f; if (eh < 0) eh = -eh;   // ... or on the half-beat grid
+    total++; if (e < 0.10f || (kh >= 1 && eh < 0.07f)) aligned++;
+  }
+  float cf = total ? float(aligned) / float(total) : 0.0f;
+  float cn = (float(n) - 3.0f) * (1.0f / 7.0f); cn = cn < 0.0f ? 0.0f : (cn > 1.0f ? 1.0f : cn);
+  T.bpm = bpm; T.conf = cf * cn;
+}
+
+// Feeds the detector's kick hit and re-estimates every 500 ms. Returns true when a new estimate was made this call.
+inline bool tempoUpdate(Tempo& T, bool kickHit, uint32_t nowMs) {
+  if (kickHit) tempoOnset(T, nowMs);
+  if (nowMs - T.lastEst >= 500u) { tempoEstimate(T, nowMs); return true; }
+  return false;
+}
+
 }  // namespace cubeaudio
 // AI: end

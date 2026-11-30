@@ -1,0 +1,23 @@
+Effect parity + tempo test kit (show effects of cube_core.h vs their JS twins in cube/js/cube_fx.js)
+
+  bash cube/test/fx/run_all.sh      generate scenarios, build + run the C++ side, compare with the JS side (<= 4/255), run the BPM test
+
+Files
+  gen_scenarios.js  writes the scenario list: for every effect in CubeFX.effects (so new effects are picked up automatically) 13 runs:
+                    defaults, defaults with audio, all knobs low, all knobs + options high, mid knobs with a palette, late start (25 min in),
+                    accent off, slow pulse (15 BPM), very fast pulse (960 = 120 BPM x rate 8), and a sweep over the mode knob c1.
+                    Line: fx <id> <sx> <ix> <c1> <c2> <c3> <o1> <o2> <o3> <usePal> <pulse bpm> <acc> <audio> <t0 ms> <label>
+  fx_run.cpp        C++ runner: compiles cube_core.h with a mock context (MockCtx = the members WledCtx provides: now, call, knobs, options,
+                    bpm = show pulse, beats = beat clock position in pulses, accOn, step/aux0/aux1/data, set, pal, accent, audio) on the real
+                    cube geometry, 40 fps for 8 s per scenario, writes every 10th frame. Add new effects to the FX table (marker //@@NEW).
+  parity.js         JS runner: same scenarios through CubeFX.createRunner(...).render(...), prints per effect the worst and mean channel
+                    difference and the average level (a dead effect would show 0). Exit code 1 if any effect is above the tolerance (TOL, default 4).
+  bpm_test.cpp      unit test of the tempo estimator (cubeaudio::Tempo in cube_audio.h): steady 120, 128 with jitter, 150, half / double-time
+                    traps, off-beat extras, tempo change, silence, random clicks, and the full chain kick detector -> tempo on synthetic bands.
+
+Notes
+  * Both sides use the same stand-ins for sin16, noise8 and rand8 (xorshift32 seeded per scenario), the same test palette (rgb(i, 255-i, 3i))
+    and accent colour 0x40C0FF, and the same fake spectrum for Root EQ (audio = 1), so frames must agree up to float rounding.
+  * Float rounding matters where a colour index feeds the palette ramp (about 5/255 per index step in the blue channel of the Roots ramp):
+    keep the JS twin float-exact (Math.fround at every step) in expressions that end in colorAt(idx).
+  * The older cube/js/test/sim_ref.cpp + compare.js (default settings only, tolerance 8) still works.
