@@ -39,6 +39,7 @@ static uint8_t simNoise8(uint16_t x, uint16_t y, uint16_t z) {          // stand
 #define CUBE_RAND8()       simRand8()
 #define CUBE_SQRTF(x)      std::sqrt(x)
 #include "cube_core.h"
+#include "cube_fx_emma.h"
 
 static const uint32_t ACCENT = 0x40C0FF;                                // accent colour used by every scenario (JS: p.accent)
 static uint32_t testPal(uint8_t i) { return cube::rgb(i, uint8_t(255 - i), uint8_t(i * 3)); }   // palette used when usePal = 1
@@ -71,6 +72,7 @@ static FxFn FX[] = {
   FXS(fxPlaneSweep), FXS(fxRootLightning), FXS(fxCornerPulse), FXS(fxInterference), FXS(fxNoiseField), FXS(fxBpmStrobe),
   FXS(fxWaveguide), FXS(fxSynchrony), FXS(fxEdgeModes), FXS(fxFaceWalk), FXS(fxRootEq), FXS(fxNeurons), FXS(fxFaceStrobe),
   FXS(fxSubtractive), FXS(fxSyncRoll), FXS(fxPendulumWave), FXS(fxWalsh),
+FXS(fxMidTide), FXS(fxFlamePosts), FXS(fxCornerBurst), FXS(fxRubik),
 //@@NEW
 };
 
