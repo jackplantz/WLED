@@ -2,6 +2,13 @@
 ; Knob 1 = flicker speed, knob 2 = flame height, knob 3 = how far the flames creep up over time, knob 4 = base glow.
 ; Option 1 = palette colours instead of fire colours, option 2 = embers on the top edges too.
 name Flame Posts
+color #FF3B30
+icon M4 14C2 11 4 9 4 7C5 9 6 10 5 14
+icon M8 14C6 10 8 6 8 3C10 7 10 10 9 14
+icon M12 14C10 11 12 9 12 7C13 9 14 10 13 14
+knobs flicker, height, creep, base glow
+options palette colours, top embers
+desc Flames flicker up the posts over red embers.
 frame:
   in t             ; g0 = flicker time
   0.6

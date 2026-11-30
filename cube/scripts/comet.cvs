@@ -1,6 +1,12 @@
 ; Trails test: a bright dot runs along every edge once per beat and leaves a fading tail (uses last frame's colour).
 ; Knob 1 = tail length.
 name Comet Trails
+color #9B5CFF
+icon M13 4.5A1.5 1.5 0 1 1 10 4.5A1.5 1.5 0 1 1 13 4.5Z
+icon M2 12L9.5 5.5
+icon M5 13L10.5 7.5
+knobs tail
+desc Dots run along every edge with fading tails.
 frame:
   0.75             ; g0 = fade per frame = 0.75 + 0.23 * k1
   in k1

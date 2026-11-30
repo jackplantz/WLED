@@ -2,6 +2,16 @@
 ; Knob 1 = travel time (part of the beat), knob 2 = front width, knob 3 = tail, knob 4 = bursts per beat (1 or 2 at top).
 ; Option 1 = flash where the fronts meet. Accent colour = meeting flash, palette = fronts.
 name Corner Burst
+color #EC008C
+icon M1 5V11
+icon M15 5V11
+icon M1 8H6
+icon M10 8H15
+icon M4 6L6 8L4 10
+icon M12 6L10 8L12 10
+knobs travel, width, tail, bursts
+options flash on meet
+desc All corners burst on the beat; fronts meet mid-edge.
 frame:
   in beats         ; l0 = burst phase 0..1 (double rate when knob 4 is high)
   in k4

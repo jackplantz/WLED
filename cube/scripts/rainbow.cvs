@@ -1,5 +1,11 @@
 ; Slot 1 test: rainbow drifting through the cube. Knob 1 = speed.
 name Rainbow Test
+color #00AEEF
+icon M2 13A6 6 0 0 1 14 13
+icon M4.5 13A3.5 3.5 0 0 1 11.5 13
+icon M7 13A1 1 0 0 1 9 13
+knobs speed
+desc Rainbow drifting through the cube.
 pixel:
   in x
   0.5

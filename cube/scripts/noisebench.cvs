@@ -1,5 +1,11 @@
 ; Speed test: 3D noise drifting upward, coloured by the palette. Knob 1 = flow speed.
 name Noise Bench
+color #9B5CFF
+icon M8 14A6 6 0 1 1 8 2A6 6 0 1 1 8 14Z
+icon M8 8L11 5
+icon M6 1H10
+knobs flow
+desc Speed test: noise drifting upward.
 pixel:
   in x
   2

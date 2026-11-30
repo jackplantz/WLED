@@ -27,6 +27,8 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers(); self.wfile.write(b); return
         if p=="/json": return self._j({"state":state,"info":{"ver":"16.0.0","name":"Cube","release":"Dig-Octa-32-8L","leds":{"count":1032},"cpalcount":sum(1 for k in FILES if k.startswith("/palette")),"cpalmax":129},"effects":effects,"palettes":["Default","Party"]})
         if p=="/json/state": return self._j(state)
+        if p.startswith("/edit?func=list"):
+            return self._j([{"name":k.lstrip("/"),"type":"file","size":len(v)} for k,v in FILES.items()])
         if p.startswith("/edit?func=delete"):
             import urllib.parse as up; q=up.parse_qs(p.split("?",1)[1]); FILES.pop(q.get("path",[""])[0],None); return self._j({"ok":True})
         if p=="/json/info":
@@ -34,7 +36,7 @@ class H(BaseHTTPRequestHandler):
                 b=FILES.get(path)
                 if not b: return {"file":False,"ok":False,"name":"","err":"not loaded","pc":0,"us":0}
                 return {"file":True,"ok":b[:4]==b"CVM1","name":b[8:32].split(b"\0")[0].decode(errors="replace"),"err":"ok","pc":0,"us":4200}
-            return self._j({"ver":"16.0.0","release":"Dig-Octa-32-8L","leds":{"count":1032},"cpalcount":sum(1 for k in FILES if k.startswith("/palette")),"cpalmax":129,"cubevm":{"v":1,"slots":[slot("/script%d.cvm"%(i+1)) for i in range(8)]+[slot("/touch.cvm")]}})
+            return self._j({"ver":"16.0.0","release":"Dig-Octa-32-8L","leds":{"count":1032},"cpalcount":sum(1 for k in FILES if k.startswith("/palette")),"cpalmax":129,"fs":{"u":300,"t":983},"cubevm":{"v":1,"slots":[slot("/script%d.cvm"%(i+1)) for i in range(8)]+[slot("/touch.cvm")]}})
         if p=="/json/fxdata": return self._j(fxdata)
         if p=="/json/palettes": return self._j(["Default","Party","Ocean"])
         if p=="/presets.json": return self._j({"0":{},"1":{"n":"Roots"},"2":{"n":"Chill"}})

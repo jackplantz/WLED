@@ -5,6 +5,10 @@
 #
 # Syntax (one instruction per line, ';' or '#' starts a comment):
 #   name  My Effect          (up to 24 bytes)
+#   icon  M2 8H14 M8 2V14    (SVG path data on a 16x16 grid, drawn as 1px lines like the page icons; repeat for more paths)
+#   color #FF3B30            (name and icon colour in the page)
+#   knobs speed, height, ... (names for knobs 1-5)   options a, b, c (names for options 1-3)   desc one line
+# Page metadata is appended after the code as b'CVMM' + u16 length + JSON. The firmware ignores bytes after the code.
 #   touch                    (marks a touch-layer script)
 #   frame:                   start of the "before each frame" section
 #   pixel:                   start of the "for each LED" section
@@ -13,7 +17,7 @@
 #   in x       tch life      ldg 3  stg 3  ldl 0  stl 0
 #   jmp loop   jz done
 #   add sub mul ... out_hsv  (mnemonics are the opcode names in cube_vm.h, any case)
-import struct, sys
+import json, struct, sys
 
 OPS = {
   'end': 0x00, 'push': 0x01, 'dup': 0x02, 'drop': 0x03, 'swap': 0x04, 'over': 0x05,
@@ -43,6 +47,7 @@ def num(s):
 
 def assemble(text):
   name, flags = b'', 0
+  meta = {}
   sections = {'frame': [], 'pixel': []}
   cur = None
   for ln, raw in enumerate(text.splitlines(), 1):
@@ -51,6 +56,11 @@ def assemble(text):
     low = line.lower()
     if low.startswith('name '): name = line[5:].strip().encode()[:24]; continue
     if low == 'touch': flags |= 1; continue
+    if low.startswith('icon '): meta.setdefault('icon', []).append(raw.split(';')[0].strip()[5:].strip()); continue
+    if low.startswith('color'): meta['color'] = raw.split(';')[0].strip()[6:].strip(); continue
+    if low.startswith('knobs '): meta['knobs'] = [x.strip() for x in line[6:].split(',')][:5]; continue
+    if low.startswith('options '): meta['options'] = [x.strip() for x in line[8:].split(',')][:3]; continue
+    if low.startswith('desc '): meta['desc'] = line[5:].strip(); continue
     if low in ('frame:', 'pixel:'): cur = low[:-1]; continue
     if cur is None: raise SyntaxError('line %d: instruction before frame:/pixel:' % ln)
     sections[cur].append((ln, line))
@@ -96,7 +106,11 @@ def assemble(text):
   hdr = b'CVM1' + bytes([1, flags, 64, 0]) + name.ljust(24, b'\0')
   hdr += struct.pack('<HHHHHH', 0, len(fr), len(fr), len(px), len(code), 0)
   assert len(hdr) == 44
-  return hdr + code
+  out = hdr + code
+  if meta:
+    js = json.dumps(meta, separators=(',', ':')).encode()
+    out += b'CVMM' + struct.pack('<H', len(js)) + js
+  return out
 
 if __name__ == '__main__':
   src = sys.argv[1]

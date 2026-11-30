@@ -2,6 +2,14 @@
 ; Knob 1 speed, 2 band width, 3 trail, 4 bands per edge. Option 1 = inward instead of outward.
 ; v2: per-frame values computed once in the frame section, no pow or divide per LED (about 2x faster).
 name Midpoint Tide
+color #00AEEF
+icon M2 8H14
+icon M8 6V10
+icon M4 6L2 8L4 10
+icon M12 6L14 8L12 10
+knobs speed, band width, trail, bands
+options inward
+desc Bands run between each edge's middle and its corners.
 frame:
   in k1         ; g0 = travel = t * (0.2 + 2*k1), negated when inward
   2

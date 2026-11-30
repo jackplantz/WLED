@@ -39,8 +39,8 @@ with sync_playwright() as p:
     last=posts()[-1]; st=json.loads(last); s0=st["seg"][0]
     ok(len(posts())>n1 and s0["fx"] in (SC1,SC1+1),"live script pick sends a script fx id (%s)"%s0["fx"])
     ok(s0["frz"] is False and s0["start"]==0 and s0["stop"]==1032,"seg 0 spans the strip, not frozen")
-    labs=[x.strip().lower() for x in pg.locator("#knobs .kl").all_inner_texts()]; ok(labs==["knob 1","knob 2","knob 3","knob 4","knob 5"],"knob labels %s"%labs)
-    opts=[x.strip().lower() for x in pg.locator("#opts .opt").all_inner_texts()]; ok(opts==["option 1","option 2","option 3"],"option labels %s"%opts)
+    labs=[x.strip().lower() for x in pg.locator("#knobs .kl").all_inner_texts()]; ok(len(labs)==5 and labs[0]!="knob 1","knob labels come from the script %s"%labs)
+    opts=[x.strip().lower() for x in pg.locator("#opts .opt").all_inner_texts()]; ok(len(opts)==3,"option labels %s"%opts)
     ok(pg.is_visible("#scNote"),"plays-on-cube note visible")
     pg.click("#addCue"); pg.wait_for_timeout(200)
     tile=pg.locator("#cueTiles .ctile").first; scname=tile.get_attribute("aria-label")
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.set_input_files("#shImport",d.value.path()); pg.wait_for_timeout(400)
     ok(pg.locator("#cueTiles .ctile").count()==1,"script item round-trips through import")
     # script removed from the cube -> toast on GO
-    delfile("/script1.cvm"); delfile("/script2.cvm")
+    [delfile(f) for f in ("/script1.cvm","/script2.cvm","/fx_rainbow_test.cvm","/fx_midpoint_tide.cvm")]
     pg.click('[data-tab="effects"]'); pg.wait_for_timeout(500); ok(pg.locator("#scRows [data-script]").count()==0,"list refreshes when EFFECTS opens")
     pg.click("#goBtn"); pg.wait_for_timeout(600); tt=pg.inner_text("#toast")
     ok("script not on the cube" in tt.lower() and it["script"].lower() in tt.lower(),"missing script toast: %s"%tt)

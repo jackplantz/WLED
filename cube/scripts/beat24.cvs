@@ -1,6 +1,13 @@
 ; Beat test: the whole cube flashes the accent on beats 2 and 4 and fades over the beat; dim palette glow otherwise.
 ; Tap a BPM and press downbeat on the page: flashes should land on 2 and 4. Knob 1 = flash decay.
 name Beat 2 and 4
+color #2FD36B
+icon M3 13V11
+icon M6.5 13V4
+icon M10 13V11
+icon M13.5 13V4
+knobs decay
+desc Flashes on beats 2 and 4 of the tapped tempo.
 frame:
   in beatinbar     ; g0 = 1 on beats 2 and 4 (beat in bar 1 or 3)
   1
