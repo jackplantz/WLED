@@ -33,11 +33,14 @@ with sync_playwright() as p:
   drag('.lfo-jack.out[data-out="0"]','#knobs .lfo-jack.in >> nth=0');pg.wait_for_timeout(800)
   c=json.loads(cfg());ok(c['pt']==[[0,1]],"cable LFO 1 -> first effect knob %s"%c['pt'])
   ok(pg.locator('#knobs .knob >> nth=0 >> .kb').count()==1,"modulated knob shows the grey set pointer")
+  ok(pg.locator('#knobs .knob >> nth=0 >> .kr').count()==2,"and two range lines")
+  st=pg.locator('#knobs .knob >> nth=0 >> .kr >> nth=0').get_attribute('stroke');ok(st and st.lower()==pg.evaluate("CubeLFOUI.COLS[lfoDebug.inst().lfo.l[0].c]").lower(),"range lines in the cable's color %s"%st)
   v0=pg.inner_text('#knobs .knob >> nth=0 >> .kv');pg.wait_for_timeout(400);ok(pg.inner_text('#knobs .knob >> nth=0 >> .kv')==v0,"its number stays the set value")
   cp=cubeposts(a);ok(any(x.get('pt')==[[0,1]] and len(x.get('lfo',[]))==1 for x in cp),"live edits are sent to the cube %s"%cp[-1:])
   # pulse into the LFO's FREQ, self-patch AMP
   drag('.lfo-jack.out[data-out="6"]','.lfo-jack.in[data-in="16"]');drag('.lfo-jack.out[data-out="0"]','.lfo-jack.in[data-in="32"]')
   c=json.loads(cfg());ok(sorted(map(tuple,c['pt']))==[(0,1),(0,32),(6,16)],"pulse -> FREQ and self-patch into AMP %s"%c['pt'])
+  ok(pg.locator('[data-kn="r0"] svg line[opacity=".4"]').count()==2 and pg.locator('[data-kn="a0"] svg line[opacity=".4"]').count()==2,"range lines on modulated FREQ and AMP knobs")
   ok(pg.locator('.lfo-wires path[stroke-dasharray]').count()>=1,"the self-patch is dashed")
   # undo removes the last cable, redo brings it back
   pg.click('#undoB');pg.wait_for_timeout(400);c=json.loads(cfg());ok(len(c['pt'])==2,"undo removes the last cable %s"%c['pt'])
@@ -71,9 +74,16 @@ with sync_playwright() as p:
   a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
   cp=[x for x in cubeposts(a) if 'lfo' in x];ok(cp and len(cp[-1]['lfo'])==5 and cp[-1]['pt']==[[6,20]],"playing the cue item sends its LFOs %s"%cp[-1:])
   ok(rows()==5,"the stack shows the playing item's LFOs")
+  # an item without its own LFOs keeps the running LFOs but drops cables into effect knobs, and isn't changed
+  drag('.lfo-jack.out[data-out="0"]','#knobs .lfo-jack.in >> nth=0');c=json.loads(cfg());ok([0,1] in c['pt'],"cable into an effect knob on item 1")
   a=len(posts());pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(700)
-  cp=[x for x in cubeposts(a) if 'lfo' in x];ok(cp and cp[-1]['lfo']==[] and cp[-1]['pt']==[],"an item without LFOs turns them off %s"%cp[-1:])
-  ok(rows()==0,"and the stack is empty for it")
+  cp=[x for x in cubeposts(a) if 'lfo' in x];ok(cp and len(cp[-1]['lfo'])==5 and cp[-1]['pt']==[[6,20]],"item 2 keeps the LFOs, effect-knob cable dropped %s"%cp[-1:])
+  ok(rows()==5 and cfg()=='null',"the stack still shows them and item 2 isn't changed")
+  a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
+  cp=[x for x in cubeposts(a) if 'lfo' in x];ok(cp and [0,1] in cp[-1]['pt'],"back on item 1 its own cables come back %s"%cp[-1:])
+  # switching effect in the editor keeps the LFOs and removes the effect-knob cables
+  pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(600);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(500)
+  c=json.loads(cfg());ok(len(c['l'])==5 and c['pt']==[[6,20]],"switching effect keeps LFOs, drops effect cables %s"%c['pt'])
   ok(not errs,"no page errors %s"%errs[:3])
   print("ALL OK" if not fails else "%d FAIL"%fails)
   b.close()

@@ -1550,16 +1550,22 @@ var modCtl=window.CubeMod?window.CubeMod.mount($('modHost'),{send:o=>sendNow(o),
 // sent to the cube with the item ({cube:{lfo,pls,pt}}; an item without LFOs sends empty lists = engine off).
 const LFO_DST={sx:1,ix:2,c1:3,c2:4,c3:5};
 const lfoInst=()=>ed||curInst();
-const lfoPay=x=>window.CubeLFOUI&&x&&x.lfo?CubeLFOUI.toPayload(x.lfo):{lfo:[],pt:[]};
-let lfoSeen=null,lfoJson='';
+// LFOs carry over between effects (Jack, Nov 30): an item with its own LFOs brings them; any other item keeps the running LFOs
+// but drops the cables into effect knobs (cables between LFOs stay). Carried LFOs are written into an item only when it's edited.
+const lfoHas=c=>!!(c&&c.l&&c.l.length);
+const lfoStrip=c=>c?Object.assign({},c,{pt:(c.pt||[]).filter(w=>w[1]>=16)}):null;
+const lfoFor=x=>x&&lfoHas(x.lfo)?x.lfo:lfoStrip(lfoUI?lfoUI.get():null);
+const lfoPay=x=>window.CubeLFOUI?CubeLFOUI.toPayload(lfoFor(x)):{lfo:[],pt:[]};
+let lfoSeen=null,lfoSeenFx=null,lfoJson='';
 function lfoTargets(){const out=[];for(const [el,x] of [[$('knobs'),curInst()],[$('eknobs'),ed]]){if(!x)continue;const l=instKnobs(x);
   el.querySelectorAll('.knob').forEach(k=>{const it=l[+k.dataset.k];if(it&&LFO_DST[it.key])out.push({el:k,dst:LFO_DST[it.key],name:it.label})})}return out}
 // modulated knob faces: the arc and pointer move with the cables, a grey pointer shows the set value, the number stays the set value
 function lfoFaces(){if(!lfoUI)return;const x=lfoInst();
  for(const [el,y] of [[$('knobs'),curInst()],[$('eknobs'),ed]]){if(!y)continue;const l=instKnobs(y);
   el.querySelectorAll('.knob').forEach(k=>{const it=l[+k.dataset.k];if(!it)return;const d=LFO_DST[it.key],col=y===x&&d?lfoUI.patched(d):null,kb=k.querySelector('.kb');
-   if(!col){if(kb){kb.remove();const a=arcPath(it.v);k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=k.dataset.col0||k.style.color}return}
-   if(!kb){k.dataset.col0=k.style.color;const b=arcPath(it.v),svg=k.querySelector('svg');svg.insertAdjacentHTML('beforeend',`<line class="kb" x1="${b.c}" y1="${b.c}" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>`)}
+   if(!col){if(kb){kb.remove();k.querySelectorAll('.kr').forEach(e=>e.remove());const a=arcPath(it.v);k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=k.dataset.col0||k.style.color}return}
+   if(!kb){k.dataset.col0=k.style.color;const b=arcPath(it.v),svg=k.querySelector('svg');svg.insertAdjacentHTML('afterbegin',`<line class="kr" x1="${b.c}" y1="${b.c}" stroke-width="1" stroke-linecap="round" opacity=".4"/><line class="kr" x1="${b.c}" y1="${b.c}" stroke-width="1" stroke-linecap="round" opacity=".4"/>`);svg.insertAdjacentHTML('beforeend',`<line class="kb" x1="${b.c}" y1="${b.c}" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>`)}
+   const A=lfoUI.range(d);k.querySelectorAll('.kr').forEach((e,n)=>{const q=arcPath(Math.max(0,Math.min(255,it.v+(n?1:-1)*127*A.a)));e.setAttribute('x2',q.kx);e.setAttribute('y2',q.ky);e.setAttribute('stroke',col)});
    const v=Math.max(0,Math.min(255,Math.round(it.v+lfoUI.offset(d)))),a=arcPath(v),b=arcPath(it.v),g=k.querySelector('.kb'),c=b.c,ang=Math.atan2(b.ky-c,b.kx-c);
    g.setAttribute('x2',c+19*Math.cos(ang));g.setAttribute('y2',c+19*Math.sin(ang));k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=col})}}
 // the effect knobs with the cables applied, for the page's own previews of the item the stack edits
@@ -1577,7 +1583,11 @@ function lfoLayout(){const t=performance.now();if(t-lfoLT<250)return;lfoLT=t;con
  if($('stage').style.getPropertyValue('--lfo-gw')!==w+'px'){$('stage').style.setProperty('--lfo-gw',w+'px');lfoUI&&lfoUI.size()}}
 var lfoUI=window.CubeLFOUI?CubeLFOUI.mount({stage:$('stage'),stack:$('lfoStack'),pulse:$('lfoPulse'),targets:lfoTargets,
  beats:()=>performance.now()*bpm/60000,rate:()=>rateOf(lfoInst()),undo:window.Undo,
- tick(){lfoLayout();const x=lfoInst(),j=JSON.stringify(x&&x.lfo||null);if(x!==lfoSeen||j!==lfoJson){lfoSeen=x;lfoJson=j;lfoUI&&lfoUI.load(x&&x.lfo)}lfoFaces()},
+ tick(){lfoLayout();const x=lfoInst();if(!lfoUI)return;
+  if(x!==lfoSeen){lfoSeen=x;lfoSeenFx=x&&x.fx;lfoJson=JSON.stringify(x&&x.lfo||null);lfoUI.load(lfoFor(x))}
+  else if(x&&x.fx!==lfoSeenFx){lfoSeenFx=x.fx;if(x.lfo){x.lfo=lfoStrip(x.lfo);touched(x)}lfoJson=JSON.stringify(x.lfo||null);lfoUI.load(lfoFor(x))}
+  else{const j=JSON.stringify(x&&x.lfo||null);if(j!==lfoJson){lfoJson=j;if(x&&x.lfo)lfoUI.load(x.lfo)}}
+  lfoFaces()},
  change(cfg,final){lfoLT=0;const x=lfoInst();if(!x)return;x.lfo=cfg;lfoJson=JSON.stringify(cfg);touched(x);liveSend(x,{cube:lfoPay(x)})}}):null;
 window.lfoDebug={ui:lfoUI,inst:()=>lfoInst()};   // for the UI tests
 // the page's knobs are redrawn often: put the input dots back after each redraw

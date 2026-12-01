@@ -53,11 +53,13 @@
   function validDst(c, d) { return (d >= 1 && d <= 5) || (d >= 16 && d < 16 + c.l.length) || (d >= 32 && d < 32 + c.l.length) }
 
   // knob face like the page's knobs (52 px, thin arc); base = grey pointer at the set value when a cable moves it
-  function face(fr, col, base) {
+  // rng = [lo, hi, color]: faint lines at the lowest and highest point the cable can move the knob to
+  function face(fr, col, base, rng) {
     const R = 22, c = 26, a0 = Math.PI * .75, P = a => [c + R * Math.cos(a), c + R * Math.sin(a)], a1 = a0 + Math.PI * 1.5 * Math.max(0, Math.min(1, fr));
     const s = P(a0), e = P(a1), end = P(a0 + Math.PI * 1.5), f = n => n.toFixed(1);
     let h = `<svg width="52" height="52" aria-hidden="true"><path d="M${f(s[0])} ${f(s[1])}A${R} ${R} 0 1 1 ${f(end[0])} ${f(end[1])}" fill="none" stroke="#3A3A40" stroke-width="1" stroke-linecap="round"/>`;
     if (fr > .003) h += `<path d="M${f(s[0])} ${f(s[1])}A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${f(e[0])} ${f(e[1])}" fill="none" stroke="${col}" stroke-width="1.2" stroke-linecap="round"/>`;
+    if (rng) for (const v of [rng[0], rng[1]]) { const b = a0 + Math.PI * 1.5 * Math.max(0, Math.min(1, v)); h += `<line x1="${c}" y1="${c}" x2="${f(c + R * Math.cos(b))}" y2="${f(c + R * Math.sin(b))}" stroke="${rng[2]}" stroke-width="1" stroke-linecap="round" opacity=".4"/>` }
     if (base != null) { const b = a0 + Math.PI * 1.5 * base; h += `<line x1="${c}" y1="${c}" x2="${f(c + (R - 3) * Math.cos(b))}" y2="${f(c + (R - 3) * Math.sin(b))}" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>` }
     return h + `<line x1="${c}" y1="${c}" x2="${f(e[0])}" y2="${f(e[1])}" stroke="${col}" stroke-width="1" stroke-linecap="round"/></svg>`;
   }
@@ -121,6 +123,8 @@
     const offset = d => eng ? (E.knobOffset ? E.knobOffset(eng, d) : eng.knobOffset(d)) : 0;
     const srcCol = s => s === PULSE ? '#fff' : COLS[cfg.l[s] ? cfg.l[s].c : 0];
     const hasIn = d => cfg.pt.some(w => w[1] === d);
+    // the cable into an input: its color and how far it can swing (the source's amp right now, 0..1)
+    const range = d => { const w = cfg.pt.find(z => z[1] === d); return w ? { a: w[0] === PULSE ? cfg.p.a : effAmp(w[0]), col: srcCol(w[0]) } : null };
 
     function emit(final) { engSet(); o.change && o.change(clone(cfg), final) }
     const snap = () => o.undo && o.undo.snap(), commit = () => o.undo && o.undo.commit();
@@ -180,15 +184,15 @@
     }
     function paint(el) {
       const k = el.dataset.kn, kd = el.querySelector('.kd'), kv = el.querySelector('.kv');
-      let fr, txt, col = '#fff', base = null;
+      let fr, txt, col = '#fff', base = null, rng = null;
       if (k === 'pa') { fr = cfg.p.a; txt = Math.round(cfg.p.a * 100) + '%' }
       else {
         const i = +k.slice(1), l = cfg.l[i]; if (!l) return; col = COLS[l.c];
-        if (k[0] === 'r') { const e = effRate(i); fr = e / 12; txt = LBL[l.r]; if (hasIn(16 + i)) base = l.r / 12; el.setAttribute('aria-valuetext', LBL[l.r]) }
-        else { fr = effAmp(i); txt = Math.round(l.a * 100) + '%'; if (hasIn(32 + i)) base = l.a; el.setAttribute('aria-valuetext', txt) }
+        if (k[0] === 'r') { const e = effRate(i); fr = e / 12; txt = LBL[l.r]; if (hasIn(16 + i)) { base = l.r / 12; const A = range(16 + i); rng = [(l.r - 6 * A.a) / 12, (l.r + 6 * A.a) / 12, A.col] } el.setAttribute('aria-valuetext', LBL[l.r]) }
+        else { fr = effAmp(i); txt = Math.round(l.a * 100) + '%'; if (hasIn(32 + i)) { base = l.a; const A = range(32 + i); rng = [l.a - .5 * A.a, l.a + .5 * A.a, A.col] } el.setAttribute('aria-valuetext', txt) }
       }
-      const key = fr.toFixed(3) + col + base + txt;
-      if (el._k !== key) { el._k = key; kd.innerHTML = face(fr, col, base); kv.textContent = txt }
+      const key = fr.toFixed(3) + col + base + txt + (rng ? rng[0].toFixed(3) + rng[1].toFixed(3) : '');
+      if (el._k !== key) { el._k = key; kd.innerHTML = face(fr, col, base, rng); kv.textContent = txt }
     }
     function graphs() {
       const d = G.devicePixelRatio || 1;
@@ -302,6 +306,7 @@
     build(); engSet(); G.requestAnimationFrame(frame);
     return {
       load, get: () => clone(cfg), payload, refresh, offset, size,
+      range,
       patched: d => { const w = cfg.pt.find(z => z[1] === d); return w ? srcCol(w[0]) : null },
       active: () => cfg.l.length > 0 || cfg.pt.length > 0,
     };
