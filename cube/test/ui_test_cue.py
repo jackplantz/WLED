@@ -53,13 +53,10 @@ with sync_playwright() as p:
   pg.click('#cutB');pg.wait_for_timeout(100);ok(pg.get_attribute('#cutB','aria-checked')=='true',"CUT selects again")
   # edit icon: opens the editor, sends nothing, does not play
   a=len(posts());sw0=sw()
-  ok(pg.is_visible('#cueTiles .ctile >> nth=1 >> .ci-e'),"edit icon is visible on a cue square")
-  bb=pg.locator('#cueTiles .ctile >> nth=1').bounding_box();eb=pg.locator('#cueTiles .ctile >> nth=1 >> .ci-e').bounding_box();pb=pg.locator('#cueTiles .ctile >> nth=1 >> .ic-col').bounding_box()
-  ok(eb['y']>bb['y']+bb['height']/2 and eb['x']>bb['x'] and eb['x']+eb['width']<=pb['x']+1,"edit icon sits in the bottom row, left of the color icon, no overlap")
-  pg.click('#cueTiles .ctile >> nth=1 >> .ci-e');pg.wait_for_timeout(700)
-  ok(pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.input_value('#eName')==n0[1],"edit icon opens that item in the editor")
-  ok(not states(a),"opening the editor does not play or send")
-  ok(sw()==sw0+1,"swipe runs when the view switches to a cue item")
+  ok(pg.locator('#cueTiles .ci-e').count()==0,"no edit pencil on cue cards (Dec 1): double-click opens the editor")
+  pg.dblclick('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(700)
+  ok(pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.input_value('#eName')==n0[1],"double-click opens that item in the editor")
+  ok(sw()>=sw0+1,"swipe runs when the view switches to a cue item");sw0=sw()-1   # (the first click of a double-click plays it on LIVE)
   # swipe: live <-> preview, not on the same view
   pg.click('#liveTile');pg.wait_for_timeout(500);ok(sw()==sw0+2 and pg.get_attribute('#liveTile','aria-pressed')=='true',"swipe when going from the editor back to LIVE")
   pg.click('#liveTile');pg.wait_for_timeout(400);ok(sw()==sw0+2,"no swipe when re-clicking the same view")
@@ -90,7 +87,7 @@ with sync_playwright() as p:
   pg.keyboard.press('Control+Shift+z');pg.wait_for_timeout(300);ok(k.get_attribute('aria-valuenow')==v1,"Ctrl+Shift+Z redoes")
   pg.keyboard.press('Meta+z');pg.wait_for_timeout(300);ok(k.get_attribute('aria-valuenow')==v0,"Cmd+Z undoes")
   # undo in a text field is the field's own
-  pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(600);pg.click('#eName');pg.keyboard.type('zzz');pg.keyboard.press('Control+z');pg.wait_for_timeout(100)
+  pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600);pg.click('#eName');pg.keyboard.type('zzz');pg.keyboard.press('Control+z');pg.wait_for_timeout(100)
   ok(pg.input_value('#eName')==n0[0]+'zz',"Ctrl+Z while typing is left to the text field (%s)"%pg.input_value('#eName'))
   pg.click('#eClose');pg.wait_for_timeout(300)
   # cue reorder by drag, then undo / redo
@@ -98,7 +95,7 @@ with sync_playwright() as p:
   n1=names();ok(len(n1)==3,"cue survives the reload %s"%n1)
   t0=pg.locator('#cueTiles .ctile >> nth=0').bounding_box();t1=pg.locator('#cueTiles .ctile >> nth=2').bounding_box()
   pg.mouse.move(t0['x']+t0['width']/2,t0['y']+t0['height']/2);pg.mouse.down();pg.mouse.move(t1['x']+t1['width']-5,t1['y']+40,steps=12);pg.mouse.up();pg.wait_for_timeout(400)
-  n2=names();ok(n2==[n1[1],n1[2],n1[0]],"dragging the first square to the end reorders %s"%n2)
+  n2=names();ok(n2==[n1[2],n1[1],n1[0]],"dragging the first pad onto the third swaps them %s"%n2)
   ok(not states(len(posts())) and pg.inner_text('#actName').strip().lower()!='' ,"a drag is not a click: nothing plays")
   ok(ub()==(False,True),"reorder is one undo step")
   pg.click('#undoB');pg.wait_for_timeout(400);ok(names()==n1,"undo restores the cue order %s"%names())
@@ -108,7 +105,7 @@ with sync_playwright() as p:
   pg.click('#cueTiles .ctile >> nth=1 >> .ci-x');pg.wait_for_timeout(300);ok(len(names())==2,"x removes a square")
   pg.click('#undoB');pg.wait_for_timeout(400);ok(names()==n1,"undo brings the removed item back %s"%names())
   # cue item knob edit in the editor is one step, name too
-  pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(600)
+  pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600)
   ek=pg.locator('#eknobs .knob').nth(0);e0=ek.get_attribute('aria-valuenow');bb=ek.bounding_box()
   pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-25,steps=5);pg.mouse.up();pg.wait_for_timeout(300)
   e1=ek.get_attribute('aria-valuenow');pg.click('#undoB');pg.wait_for_timeout(300)

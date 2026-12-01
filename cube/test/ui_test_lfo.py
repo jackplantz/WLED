@@ -82,7 +82,7 @@ with sync_playwright() as p:
   a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
   cp=[x for x in cubeposts(a) if 'lfo' in x];ok(cp and [0,1] in cp[-1]['pt'],"back on item 1 its own cables come back %s"%cp[-1:])
   # switching effect in the editor keeps the LFOs and removes the effect-knob cables
-  pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(600);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(500)
+  pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(500)
   c=json.loads(cfg());ok(len(c['l'])==5 and c['pt']==[[6,20]],"switching effect keeps LFOs, drops effect cables %s"%c['pt'])
   ok(not errs,"no page errors %s"%errs[:3])
   print("ALL OK" if not fails else "%d FAIL"%fails)

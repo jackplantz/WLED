@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/v2_home.png")
     # library tile -> zoom edit view, drag a knob, add to cue
     pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(300);print("live:",pg.inner_text('#actName'))
-    pg.click('#aCue');pg.wait_for_timeout(200);pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(700)
+    pg.click('#aCue');pg.wait_for_timeout(200);pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
     print("editing:",pg.evaluate("document.getElementById('stage').classList.contains('editing')"),pg.input_value('#eName'))
     k=pg.locator('#eknobs .knob').nth(0);bb=k.bounding_box()
     pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-20,steps=5);pg.mouse.up()
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.click('#pbSend');pg.wait_for_timeout(800);print("after send:",pg.inner_text('#palMsg'))
     pg.wait_for_timeout(1500);pg.screenshot(path="/tmp/v2_cue.png")
     # open a cue tile with its pencil, then GO from the editor
-    pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(600);pg.click('#eGo');pg.wait_for_timeout(300);print("editor go:",pg.inner_text('#actName'));pg.keyboard.press('Escape')
+    pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600);pg.click('#eGo');pg.wait_for_timeout(300);print("editor go:",pg.inner_text('#actName'));pg.keyboard.press('Escape')
     # shows
     pg.click('[data-tab="presets"]');pg.fill('#showName','test night');pg.click('#shSave');pg.wait_for_timeout(200)
     with pg.expect_download() as d: pg.click('#shExport')

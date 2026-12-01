@@ -14,12 +14,13 @@ with sync_playwright() as p:
   pg.goto(B+'/cube2.htm?ctl=1'); pg.wait_for_timeout(2500)
   pg.click('[data-tab=layout]')
   files=[f for f in sorted(glob.glob('cube/scripts/*.cvm')) if not f.endswith('touch.cvm')]
-  pg.set_input_files('#scFile',files); pg.click('#scLoad'); pg.wait_for_timeout(4000)
+  pg.set_input_files('#scFile',files); pg.click('#scLoad'); pg.wait_for_timeout(9000)
   pg.click('[data-tab=perform]'); pg.wait_for_timeout(400)
   names=pg.eval_on_selector_all('#folders .tile[data-script]','e=>e.map(x=>x.dataset.script)')
   ok(len(names)==9,"9 scripts in the library: %s"%names)
   for n in names: pg.click(f'#folders .tile[data-script="{n}"]'); pg.wait_for_timeout(500); pg.click('#aCue'); pg.wait_for_timeout(150)
-  ok(pg.locator('#cueTiles .ctile').count()==9,"9 cue items")
+  pg.click('#cueExp'); pg.wait_for_timeout(500)   # the cue is the SMC-PAD: open it to see all 16 pads
+  ok(pg.locator('#padPanel .ctile').count()==9,"9 cue items")
   slot_of={}                                   # slot -> script name, from the uploads seen in posts.log
   def scan(lines):
     for l in lines:
@@ -27,7 +28,7 @@ with sync_playwright() as p:
       if m: slot_of[int(m.group(1))]=m.group(2).strip()
   scan(posts())
   for step in range(18):
-    n0=len(posts()); pg.click('#cueTiles .ctile >> nth=%d'%(step%9)); pg.wait_for_timeout(1800)
+    n0=len(posts()); pg.click('#padPanel .ctile >> nth=%d'%(step%9)); pg.wait_for_timeout(1800)
     new=posts()[n0:]; name=pg.inner_text('#actName').strip()
     before=[l for l in new]; fxs=[json.loads(l)['seg'][0]['fx'] for l in new if l.startswith('{') and '"seg"' in l and '"fx"' in l]
     # uploads that happened before the fx post belong to GO (a miss); after it, to the preload

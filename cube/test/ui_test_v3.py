@@ -20,13 +20,14 @@ with sync_playwright() as p:
   def drag(sel,tx,ty):
     pg.locator(sel).scroll_into_view_if_needed();bb=pg.locator(sel).bounding_box()
     pg.mouse.move(bb['x']+40,bb['y']+40);pg.mouse.down();pg.mouse.move(tx,ty,steps=12);pg.mouse.up();pg.wait_for_timeout(300)
-  drag('#folders [data-fx="9"]',st['x']+st['width']-300,st['y']+60);drag('#folders [data-fx="13"]',st['x']+st['width']-300,st['y']+60)
+  pad=lambda n:pg.locator(f'#cueTiles .mpad[data-pad="pA{n}"]').bounding_box()
+  p13=pad(13);drag('#folders [data-fx="9"]',p13['x']+p13['width']/2,p13['y']+p13['height']/2);p14=pad(14);drag('#folders [data-fx="13"]',p14['x']+p14['width']/2,p14['y']+p14['height']/2)
   names=lambda:[pg.get_attribute(f'#cueTiles .ctile >> nth={i}','aria-label') for i in range(pg.locator('#cueTiles .ctile').count())]
-  ok(names()==['bpm strobe','face walk'],"drag adds effects to the end of the cue %s"%names())
-  c0=pg.locator('#cueTiles .ctile >> nth=0').bounding_box();drag('#foldCu .tile >> nth=0',c0['x']+5,c0['y']+40)
-  ok(names()[0].startswith('synchrony'),"a custom effect dropped at the front %s"%names())
+  ok(names()==['bpm strobe','face walk'],"drag effects onto pads 13 and 14 %s"%names())
+  c0=pg.locator('#cueTiles .ctile >> nth=0').bounding_box();drag('#foldCu .tile >> nth=0',c0['x']+c0['width']/2,c0['y']+40)
+  ok(names()[0].startswith('synchrony') and names()[1]=='face walk',"a custom effect dropped on pad 13 replaces it %s"%names())
   # timing per item: step the second item to 1/8 (rate 2), playing the squares sends each item's rate
-  pg.click('#cueTiles .ctile >> nth=1 >> .ci-e');pg.wait_for_timeout(500);pg.focus('#rateK .knob');pg.keyboard.press('ArrowUp');pg.keyboard.press('ArrowUp');pg.click('#eClose');pg.wait_for_timeout(300)
+  pg.dblclick('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(500);pg.focus('#rateK .knob');pg.keyboard.press('ArrowUp');pg.keyboard.press('ArrowUp');pg.click('#eClose');pg.wait_for_timeout(300)
   a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(500);pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(600)
   rates=[c['rate'] for c in cubeposts(a) if 'rate' in c]
   ok(rates[:2]==[1,2],"playing a cue square sends its timing %s"%rates)

@@ -100,7 +100,7 @@ with sync_playwright() as p:
     nm=lambda: [t.get_attribute("aria-label") for t in pg.locator("#cueTiles .ctile").all()]
     names3=nm(); ok(len(names3)==3,"3 cue items %s"%names3)
     ok(pg.locator("#cueTiles .ctile .ci-top .ti").count()==3 and pg.locator("#cueTiles .ctile .pg .colic").count()==3,"cue squares: icon top left, color icon bottom right")
-    pg.click("#cueTiles .ctile >> nth=1 >> .ci-e"); pg.wait_for_timeout(600); pg.click("#eDel"); pg.wait_for_timeout(300)
+    pg.dblclick("#cueTiles .ctile >> nth=1"); pg.wait_for_timeout(600); pg.click("#eDel"); pg.wait_for_timeout(300)
     left=nm(); ok(left==[names3[0],names3[2]],"delete in edit view removes the middle item (single click) %s"%left)
     ok(not pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.get_attribute("#liveTile","aria-pressed")=="true","back to LIVE after delete")
     seq=[]
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     ok(seq==[left[0],left[1],left[0]],"clicking a cue square plays that item %s"%seq)
     ok(pg.locator("#cueTiles .ctile.play").get_attribute("aria-label")==left[0] and pg.locator("#cueTiles .ctile.play").count()==1,"play marker (white) on the playing square")
     # edit one, return to LIVE
-    pg.click("#cueTiles .ctile >> nth=1 >> .ci-e"); pg.wait_for_timeout(600)
+    pg.dblclick("#cueTiles .ctile >> nth=1"); pg.wait_for_timeout(600)
     k=pg.locator("#eknobs .knob").nth(0); bb=k.bounding_box(); pg.mouse.move(bb["x"]+30,bb["y"]+30); pg.mouse.down(); pg.mouse.move(bb["x"]+30,bb["y"]-25,steps=4); pg.mouse.up()
     pg.click("#eClose"); pg.wait_for_timeout(300); ok(pg.get_attribute("#liveTile","aria-pressed")=="true","edit then close returns to LIVE")
     # x button: remove the playing item; GO continues with the one after it
@@ -119,7 +119,7 @@ with sync_playwright() as p:
     pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(300); ok(pg.inner_text("#actName").strip().lower()==left[1],"the remaining item plays on click")
     pg.click("#cueTiles .ctile >> nth=0 >> .ci-x"); pg.wait_for_timeout(300); ok(nm()==[],"empty cue after removing the last item")
     # duplicate keeps order / add to cue of an item already in the cue is disabled
-    pg.click('#folders [data-fx="9"]'); pg.click("#aCue"); pg.click("#cueTiles .ctile >> nth=0 >> .ci-e"); pg.wait_for_timeout(500)
+    pg.click('#folders [data-fx="9"]'); pg.click("#aCue"); pg.dblclick("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(500)
     ok(pg.is_disabled("#eCue"),"add to cue disabled for an item already in the cue"); pg.click("#eDup"); pg.wait_for_timeout(300); pg.click("#eClose"); pg.wait_for_timeout(200)
     ok(len(nm())==2,"duplicate adds one tile")
     # ---- task 4: TEST tab session
