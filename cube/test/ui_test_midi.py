@@ -85,6 +85,12 @@ with sync_playwright() as p:
   a=len(posts());m=pg.evaluate("new Promise(r=>{midiDebug.feed([0x99,%d,127]);let m=0;const t=setInterval(()=>{m=Math.max(m,Math.abs(midiDebug.offset('bri')))},10);setTimeout(()=>{clearInterval(t);r(m)},450)})"%NOTE[12])
   ok(m>20,"pad 12 pulses master (swell peak %.0f)"%m);pg.wait_for_timeout(300)
   ok(any('"bri"' in l for l in posts()[a:]),"master pulse goes to the cube")
+  # a pad pulse on an LFO knob (AMP of LFO 1): the cube gets a temporarily higher amp
+  pg.click('.lfo-tb[data-a=add]',force=True);pg.wait_for_timeout(400)
+  wire('pA11','#lfoStack .lfo-kn[data-kn="a0"]')
+  a=len(posts());pg.evaluate("midiDebug.feed([0x99,%d,127])"%NOTE[11]);pg.wait_for_timeout(500)
+  amps=[json.loads(l)['cube']['lfo'][0]['a'] for l in posts()[a:] if '"lfo"' in l and json.loads(l).get('cube',{}).get('lfo')]
+  ok(amps and max(amps)>60,"pad 11 pulses LFO 1's AMP on the cube %s"%amps[:6])
   # bank B: touch corners by default
   pg.click('#padPanel [data-bank="p"]');pg.wait_for_timeout(300)
   ok('front top left' in pg.inner_text('#padPanel .mpad[data-pad="pB13"]').lower() and 'back bottom right' in pg.inner_text('#padPanel .mpad[data-pad="pB7"]').lower(),"bank B: pads tap the cube corners")

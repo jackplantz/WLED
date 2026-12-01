@@ -91,6 +91,7 @@
 .lfo-kn:focus-visible{outline:1px solid var(--c,#00AEEF);outline-offset:2px;border-radius:8px}
 .lfo-g{position:relative;width:var(--lfo-gw,280px);height:var(--sq,105px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000}
 .lfo-g canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:11px}
+.lfo-row .lfo-g canvas{width:calc(100% - 26px);border-radius:11px 0 0 11px}
 .lfo-g .gl{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.12em}
 .lfo-step{position:relative;width:var(--sq,105px);height:var(--sq,105px);flex:none;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);border:1px solid var(--line,#3A3A40);border-radius:12px;overflow:hidden;background:#000}
 .lfo-step.sel{border-color:#fff}
