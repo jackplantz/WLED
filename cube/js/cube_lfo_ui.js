@@ -261,6 +261,8 @@
     st.addEventListener('pointerdown', e => {
       // cables sit on top of everything; a jack under the pointer still wins over a cable crossing it
       const under = doc.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList && el.classList.contains('lfo-jack'));
+      // a button under a cable also wins: press it instead of grabbing the cable
+      if (!under && e.target.closest('.lfo-wires')) { const b = doc.elementsFromPoint(e.clientX, e.clientY).find(el => el.tagName === 'BUTTON' && !el.disabled); if (b) { e.preventDefault(); e.stopPropagation(); b.click(); return } }
       const hw = under ? null : e.target.closest('.lfo-wires [data-w]'); sel = hw ? hw.dataset.w : null; if (hw) { e.preventDefault(); e.stopPropagation(); return }
       const tgt = under || e.target;
       const ob = tgt.closest('.lfo-jack.out');

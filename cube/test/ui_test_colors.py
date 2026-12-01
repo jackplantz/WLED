@@ -102,7 +102,7 @@ with sync_playwright() as p:
   # cue: add an item with this scheme, then change the look's scheme: cue icon keeps its own folder color
   pg.evaluate("localStorage.getItem('cube.v2.show')")
   tile=pg.locator('#folders .tile[data-fx]').first;cue=pg.locator('#cueTiles')
-  box=tile.bounding_box();sb=pg.locator('#strip').bounding_box()
+  box=tile.bounding_box();sb=pg.locator('#cueTiles .mpad[data-pad="pA13"]').bounding_box()
   pg.mouse.move(box['x']+30,box['y']+30);pg.mouse.down();pg.mouse.move(box['x']+40,box['y']+40,steps=3);pg.mouse.move(sb['x']+sb['width']/2,sb['y']+sb['height']/2,steps=8);pg.mouse.up();pg.wait_for_timeout(600)
   ok(pg.locator('#cueTiles .ctile').count()>=1,"item added to the cue")
   pg.click('#colTab') if pg.locator('#colp.on').count()==0 else None;pg.wait_for_timeout(300)

@@ -78,7 +78,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var
 #lfoStack{position:absolute;left:16px;bottom:130px;pointer-events:none;z-index:6}
 #lfoStack>*{pointer-events:auto}
 #lfoPulse{display:flex;align-items:flex-end;gap:12px}
-#lfoStack .lfo-head{display:flex;align-items:flex-end;gap:16px;margin-bottom:10px}#lfoStack .lfo-head .lfo-tools{margin-bottom:0}#lfoStack .lfo-mk{width:var(--sq);display:flex;justify-content:center}
+#lfoStack .lfo-head{position:relative;z-index:32;display:flex;align-items:flex-end;gap:16px;margin-bottom:10px}#lfoStack .lfo-head .lfo-tools{margin-bottom:0}#lfoStack .lfo-mk{width:var(--sq);display:flex;justify-content:center}
 #tempo{z-index:6}
 #stage.editing #lfoStack{z-index:30}
 #tempo .bwrap #bpmK{position:absolute;right:3px;bottom:3px;z-index:2;transform:scale(.5);transform-origin:right bottom}

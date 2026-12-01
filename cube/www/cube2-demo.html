@@ -78,7 +78,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var
 #lfoStack{position:absolute;left:16px;bottom:130px;pointer-events:none;z-index:6}
 #lfoStack>*{pointer-events:auto}
 #lfoPulse{display:flex;align-items:flex-end;gap:12px}
-#lfoStack .lfo-head{display:flex;align-items:flex-end;gap:16px;margin-bottom:10px}#lfoStack .lfo-head .lfo-tools{margin-bottom:0}#lfoStack .lfo-mk{width:var(--sq);display:flex;justify-content:center}
+#lfoStack .lfo-head{position:relative;z-index:32;display:flex;align-items:flex-end;gap:16px;margin-bottom:10px}#lfoStack .lfo-head .lfo-tools{margin-bottom:0}#lfoStack .lfo-mk{width:var(--sq);display:flex;justify-content:center}
 #tempo{z-index:6}
 #stage.editing #lfoStack{z-index:30}
 #tempo .bwrap #bpmK{position:absolute;right:3px;bottom:3px;z-index:2;transform:scale(.5);transform-origin:right bottom}
@@ -3015,6 +3015,8 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
     st.addEventListener('pointerdown', e => {
       // cables sit on top of everything; a jack under the pointer still wins over a cable crossing it
       const under = doc.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList && el.classList.contains('lfo-jack'));
+      // a button under a cable also wins: press it instead of grabbing the cable
+      if (!under && e.target.closest('.lfo-wires')) { const b = doc.elementsFromPoint(e.clientX, e.clientY).find(el => el.tagName === 'BUTTON' && !el.disabled); if (b) { e.preventDefault(); e.stopPropagation(); b.click(); return } }
       const hw = under ? null : e.target.closest('.lfo-wires [data-w]'); sel = hw ? hw.dataset.w : null; if (hw) { e.preventDefault(); e.stopPropagation(); return }
       const tgt = under || e.target;
       const ob = tgt.closest('.lfo-jack.out');

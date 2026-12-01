@@ -67,7 +67,7 @@ with sync_playwright() as p:
   cp=[x for x in cubeposts(a2) if 'seq' in x];ok(cp and cp[-1]['seq'][3]==0 and cp[-1]['seq'][0]==127,"steps go to the cube as seq %s"%(cp[-1:] and cp[-1]['seq'][:4]))
   pg.mouse.click(700,300);pg.wait_for_timeout(100)
   # up to 6
-  for i in range(5): pg.click('.lfo-tb[data-a=add]')
+  for i in range(5): pg.click('.lfo-tb[data-a=add]',force=True);pg.wait_for_timeout(60)
   ok(rows()==6 and pg.is_disabled('.lfo-tb[data-a=add]'),"six LFOs, + LFO greys out")
   c=json.loads(cfg());ok(sorted(x['c'] for x in c['l'])==[0,1,2,3,4,5],"six different colors")
   ok(sorted(map(tuple,c['pt']))==[(5,37),(6,21)],"cables follow their LFO when rows are added above %s"%c['pt'])
