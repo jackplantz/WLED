@@ -56,7 +56,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
     let wires = store.get('kwires', null);
     if (!Array.isArray(wires)) wires = Object.entries(o.defaults || {}).map(([s, t]) => ({ s, t }));
     for (const [s, t] of Object.entries(o.defaults || {})) if (o.locked && o.locked(s) && !wires.some(w => w.s === s)) wires.push({ s, t });   // locked cables always exist
-    if (!store.get('defv', 0)) { for (const [s, t] of Object.entries(o.defaults || {})) if (!wires.some(w => w.s === s)) wires.push({ s, t }); store.set('defv', 2) }   // new defaults reach saved setups once
+    if (store.get('defv', 0) < 3) { for (const [s, t] of Object.entries(o.defaults || {})) if (!wires.some(w => w.s === s)) wires.push({ s, t }); store.set('defv', 3) }   // new defaults reach saved setups once
     let access = null, sel = null, drag = null, tgtEl = null;
     const last = {}, flash = {}, held = {}, pulses = [], turn = {}, hits = {};
     const wsvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); wsvg.id = 'midiWires'; wsvg.setAttribute('aria-hidden', 'true'); doc.body.appendChild(wsvg);

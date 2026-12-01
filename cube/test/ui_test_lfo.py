@@ -23,7 +23,7 @@ with sync_playwright() as p:
     A=pg.locator(a).first.bounding_box();B_=pg.locator(bsel).first.bounding_box()
     pg.mouse.move(A['x']+A['width']/2,A['y']+A['height']/2);pg.mouse.down();pg.mouse.move(B_['x']+B_['width']/2,B_['y']+B_['height']/2,steps=8);pg.mouse.up();pg.wait_for_timeout(300)
   ok(rows()==0 and pg.locator('#lfoPulse .lfo-g').count()==1,"no LFOs at first, pulse graph in the tempo row")
-  ok(pg.locator('#bpmK').evaluate("e=>e.parentNode.classList.contains('bwrap')"),"BPM knob sits in the BPM square")
+  ok(pg.locator('#bpmK').evaluate("e=>e.parentNode.id==='bpmBox'"),"BPM knob sits in the BPM square")
   ok(pg.locator('#knobs .lfo-jack.in').count()>=3,"effect knobs have input dots")
   a=len(posts())
   pg.click('.lfo-tb[data-a=add]');pg.wait_for_timeout(300)
@@ -57,6 +57,15 @@ with sync_playwright() as p:
   pg.focus('[data-kn="r0"]');pg.keyboard.press('ArrowUp');c=json.loads(cfg());ok(c['l'][0]['r']==7,"arrow up steps FREQ to 1/4T")
   # pulse shape and amp
   pg.click('#lfoPulse [data-ps="1"]');pg.focus('[data-kn="pa"]');pg.keyboard.press('ArrowDown');c=json.loads(cfg());ok(c['p']['s']==1 and c['p']['a']<1,"pulse shape gate and amp down %s"%c['p'])
+  # 16-step square: click steps, pads enter steps with velocity while it's selected, sent as seq
+  ok(pg.locator('#lfoPulse .lfo-step .lfo-sc').count()==16 and pg.locator('#lfoPulse .lfo-vsl').count()==1,"16-step square and vertical amp slider in the pulse row")
+  ok(pg.locator('#lfoStack .lfo-head #rateK').count()==1,"TIMING sits on top of the LFO stack")
+  pg.click('#lfoPulse .lfo-sc[data-step="0"]');pg.wait_for_timeout(200);c=json.loads(cfg());ok(c['q'][0]==127 and sum(1 for v in c['q'] if v)==1,"click step 1 on")
+  ok(pg.evaluate("midiDebug&&1")==1,"midi ready")
+  pg.evaluate("midiDebug.feed([0x99,39,64])");pg.wait_for_timeout(200);c=json.loads(cfg());ok(c['q'][3]==64,"while selected, pad 4 enters step 4 with its velocity %s"%c['q'][:4])
+  a2=len(posts());pg.click('#lfoPulse .lfo-sc[data-step="3"]');pg.wait_for_timeout(500)
+  cp=[x for x in cubeposts(a2) if 'seq' in x];ok(cp and cp[-1]['seq'][3]==0 and cp[-1]['seq'][0]==127,"steps go to the cube as seq %s"%(cp[-1:] and cp[-1]['seq'][:4]))
+  pg.mouse.click(700,300);pg.wait_for_timeout(100)
   # up to 6
   for i in range(5): pg.click('.lfo-tb[data-a=add]')
   ok(rows()==6 and pg.is_disabled('.lfo-tb[data-a=add]'),"six LFOs, + LFO greys out")

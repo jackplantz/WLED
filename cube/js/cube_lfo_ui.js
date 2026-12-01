@@ -34,8 +34,8 @@
     (p, k) => Math.pow(p, 1 + 6 * k), (p, k) => { const w = .2 + .8 * k; return p < w ? Math.sin(Math.PI * p / w) : 0 }];
   const MAX = 6, PULSE = 6;
   // the cube's JSON for a config (a and k in 0..100); null / empty = engine off
-  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100) }, pt: c.pt.map(w => w.slice()) } }
-  const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1 }, pt: [], col: false });
+  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100) }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
+  const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1 }, pt: [], q: [], col: false });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   function norm(c) {
@@ -44,6 +44,7 @@
     if (Array.isArray(c.l)) o.l = c.l.slice(0, MAX).map((x, i) => ({ w: clampI(x.w, 0, 6, 0), r: clampI(x.r, 0, 12, 6), a: clampF(x.a, 0, 1, .6), c: clampI(x.c, 0, 5, i) }));
     if (c.p) o.p = { s: clampI(c.p.s, 0, 4, 0), k: clampF(c.p.k, 0, 1, .5), a: clampF(c.p.a, 0, 1, 1) };
     if (Array.isArray(c.pt)) o.pt = c.pt.filter(w => Array.isArray(w) && validSrc(o, w[0]) && validDst(o, w[1])).slice(0, 32).map(w => [w[0] | 0, w[1] | 0]);
+    if (Array.isArray(c.q) && c.q.some(v => v > 0)) o.q = Array.from({ length: 16 }, (_, i) => clampI(c.q[i], 0, 127, 0));
     o.col = !!c.col;
     return o;
   }
@@ -72,19 +73,29 @@
 .lfo-tb:hover{border-color:#8E8E93}
 #midiB[aria-pressed=true]{border-color:#fff}.lfo-tb[disabled]{opacity:.35;cursor:default}
 .lfo-rows{display:flex;flex-direction:column;gap:10px}
-.lfo-row{display:flex;gap:var(--lfo-gap,16px);align-items:center;height:var(--lfo-rh,98px)}
+.lfo-row{display:flex;gap:var(--lfo-gap,16px);align-items:center;height:var(--lfo-rh,105px)}
 .lfo-tight .lfo-row .kl{display:none}
-.lfo-row .lfo-g{height:var(--lfo-rh,98px)}
-.lfo-sq{position:relative;width:98px;height:var(--lfo-rh,98px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:4px;padding:6px}
+.lfo-row .lfo-g{height:var(--lfo-rh,105px)}
+.lfo-sq{position:relative;width:var(--sq,105px);height:var(--lfo-rh,98px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:4px;padding:6px}
 .lfo-sq button{border:1px solid transparent;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#8E8E93;background:none}
 .lfo-sq button:hover{color:#fff}.lfo-sq button[aria-pressed=true]{border-color:currentColor}
 .lfo-kn{position:relative;width:60px;display:flex;flex-direction:column;align-items:center;gap:0;flex:none;cursor:ns-resize;touch-action:none}
 .lfo-kn .kv{font-family:Jura,sans-serif;font-weight:300;font-size:17px;line-height:1.1}
 .lfo-kn .kl{font-size:10px;letter-spacing:.12em;color:#8E8E93;text-transform:uppercase}
 .lfo-kn:focus-visible{outline:1px solid var(--c,#00AEEF);outline-offset:2px;border-radius:8px}
-.lfo-g{position:relative;width:var(--lfo-gw,280px);height:98px;border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000}
+.lfo-g{position:relative;width:var(--lfo-gw,280px);height:var(--sq,105px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000}
 .lfo-g canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:11px}
 .lfo-g .gl{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.12em}
+.lfo-step{position:relative;width:var(--sq,105px);height:var(--sq,105px);flex:none;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);border:1px solid var(--line,#3A3A40);border-radius:12px;overflow:hidden;background:#000}
+.lfo-step.sel{border-color:#fff}
+.lfo-sc{position:relative;border:0;border-right:1px solid #1C1C20;border-bottom:1px solid #1C1C20;background:none;padding:0;cursor:pointer;display:flex;align-items:flex-end}
+.lfo-sc:nth-child(4n){border-right:0}.lfo-sc:nth-child(n+13){border-bottom:0}
+.lfo-sc i{display:block;width:100%;background:#fff;opacity:.85}
+.lfo-sc.cur{box-shadow:inset 0 0 0 1.5px var(--y,#FFF200)}
+.lfo-sc:hover{background:#111}
+.lfo-vsl{width:22px !important;height:var(--sq,105px);flex:none;position:relative;cursor:ns-resize}
+.lfo-vsl .vl{position:absolute;left:10.5px;top:5px;bottom:5px;width:1px;background:#fff}
+.lfo-vsl .vd{position:absolute;left:6px;width:10px;height:10px;margin-bottom:-5px;border-radius:50%;background:#fff}
 .lfo-psh{position:absolute;left:6px;right:12px;top:6px;display:flex;gap:4px;align-items:center;z-index:1}
 .lfo-psh button{width:30px;height:22px;border:1px solid transparent;border-radius:6px;color:#8E8E93;display:flex;align-items:center;justify-content:center;background:#000}
 .lfo-psh button:hover{color:#fff}.lfo-psh button[aria-pressed=true]{border-color:#fff;color:#fff}
@@ -144,13 +155,21 @@
       }).join('');
       rows.innerHTML = h;
       const outs = [{ s: PULSE, col: '#fff' }].concat(cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;
-      o.pulse.innerHTML = `<div class="lfo-kn" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amplitude"><div class="kd"></div><span class="kv"></span><span class="kl">amp</span></div>
+      o.pulse.innerHTML = `${stepHTML()}<div class="lfo-kn lfo-vsl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><i class="vl"></i><i class="vd"></i></div>
         <div class="lfo-g" data-g="p"><canvas></canvas><div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"></div>
         ${outs.map((x, i) => `<button class="lfo-jack out" data-out="${x.s}" style="color:${x.col};${m > 1 ? `top:${(t0 + i * sp + (sp < 18 ? 2 : 0)).toFixed(1)}px;` : ''}${sp < 18 ? 'width:12px;height:12px;right:-22px' : ''}" aria-label="${x.s === PULSE ? 'Pulse' : 'LFO'} output"></button>`).join('')}</div>`;
       const add = q('[data-a=add]'), cb = q('[data-a=col]');
       add.disabled = n >= MAX; cb.style.display = n ? '' : 'none'; cb.setAttribute('aria-pressed', cfg.col); cb.querySelector('span').textContent = cfg.col ? 'expand' : 'collapse';
       refresh(); size();
     }
+    // 16-step square (Jack, Dec 1): laid out like the SMC-PAD (step 1 = bottom left), click a step on/off; while the square is
+    // selected the controller's pads enter steps with their velocity as the height
+    let stepSel = false;
+    function stepHTML() {
+      const rows = [13, 9, 5, 1];
+      return `<div class="lfo-step${stepSel ? ' sel' : ''}" role="grid" tabindex="0" aria-label="16-step pulse pattern${stepSel ? ', pads enter steps' : ''}">${rows.map(r => [r, r + 1, r + 2, r + 3].map(n => { const v = cfg.q[n - 1] || 0; return `<button class="lfo-sc" data-step="${n - 1}" aria-label="Step ${n}${v ? ', height ' + v : ', off'}" aria-pressed="${v > 0}"><i style="height:${(v / 127 * 100).toFixed(0)}%"></i></button>` }).join('')).join('')}</div>`;
+    }
+    function setStep(i, v) { if (!cfg.q.length) cfg.q = Array(16).fill(0); cfg.q[i] = Math.max(0, Math.min(127, v | 0)); if (!cfg.q.some(x => x > 0)) cfg.q = []; const sq = o.pulse.querySelector('.lfo-step'); if (sq) sq.outerHTML = stepHTML(); emit(true) }
     // input jacks on the page's effect knobs (they redraw their knobs, so this runs again after they do)
     function refresh() {
       for (const t of (o.targets ? o.targets() : [])) {
@@ -163,7 +182,7 @@
     function size() { o.stage.querySelectorAll('.lfo-g canvas').forEach(c => { const r = c.getBoundingClientRect(), d = G.devicePixelRatio || 1; c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d) }) }
 
     // ---- per frame
-    let lastB = null;
+    let lastB = null, curStep = -1, shownStep = -2;
     function frame() {
       if (o.tick) o.tick();
       if (eng) {
@@ -171,10 +190,14 @@
         if (E.step) E.step(eng, b, rt); else eng.step(b, rt);
         if (lastB === null || b !== lastB) {
           cfg.l.forEach((l, i) => { (hist[i] = hist[i] || []).push(out(i)); if (hist[i].length > H) hist[i].shift() });
-          const ph = ((b * rt) % 1 + 1) % 1; phist.push(PSH[cfg.p.s](ph, cfg.p.k)); if (phist.length > H) phist.shift();
+          let ph = ((b * rt) % 1 + 1) % 1, pv;
+          if (cfg.q.length) { const c4 = b * rt * 4, si = ((Math.floor(c4) % 16) + 16) % 16, h = cfg.q[si] / 127, p4 = c4 - Math.floor(c4); pv = h ? (cfg.p.s === 2 ? 1 - (1 - PSH[2](p4, cfg.p.k)) * h : PSH[cfg.p.s](p4, cfg.p.k) * h) : (cfg.p.s === 2 ? 1 : 0); curStep = si }
+          else { pv = PSH[cfg.p.s](ph, cfg.p.k); curStep = -1 }
+          phist.push(pv); if (phist.length > H) phist.shift();
         }
         lastB = b;
       }
+      if (curStep !== shownStep) { shownStep = curStep; o.pulse.querySelectorAll('.lfo-sc').forEach(c => c.classList.toggle('cur', +c.dataset.step === curStep)) }
       faces(); graphs(); wires();
       G.requestAnimationFrame(frame);
     }
@@ -184,6 +207,7 @@
       o.stack.parentNode && st.querySelectorAll('.lfo-jack.in').forEach(j => { const w = cfg.pt.find(z => z[1] === +j.dataset.in); j.style.borderColor = w ? srcCol(w[0]) : ''; j.classList.toggle('hot', !!(drag && drag.over === j)) });
     }
     function paint(el) {
+      if (el.classList.contains('lfo-vsl')) { const d = el.querySelector('.vd'); d.style.bottom = `calc(5px + ${cfg.p.a.toFixed(3)} * (100% - 10px))`; el.setAttribute('aria-valuenow', Math.round(cfg.p.a * 100)); return }
       const k = el.dataset.kn, kd = el.querySelector('.kd'), kv = el.querySelector('.kv');
       let fr, txt, col = '#fff', base = null, rng = null;
       if (k === 'pa') { fr = cfg.p.a; txt = Math.round(cfg.p.a * 100) + '%' }
@@ -261,7 +285,7 @@
     });
     function turn(el, dy, s) {
       const k = el.dataset.kn;
-      if (k === 'pa') cfg.p.a = Math.max(0, Math.min(1, cfg.p.a + dy / 150));
+      if (k === 'pa') cfg.p.a = Math.max(0, Math.min(1, cfg.p.a + dy / (el.classList.contains('lfo-vsl') ? Math.max(40, el.offsetHeight - 10) : 150)));
       else { const i = +k.slice(1), l = cfg.l[i]; if (!l) return;
         if (k[0] === 'r') { s.acc += dy; const n = Math.trunc(s.acc / 12); if (!n) return; s.acc -= n * 12; l.r = Math.max(0, Math.min(12, l.r + n)) }
         else l.a = Math.max(0, Math.min(1, l.a + dy / 150)) }
@@ -277,6 +301,9 @@
     o.pulse.addEventListener('pointerdown', e => { if (e.target.hasAttribute && e.target.hasAttribute('data-pk')) snap() });
     o.pulse.addEventListener('input', onInput);
     o.pulse.addEventListener('change', e => { if (e.target.hasAttribute && e.target.hasAttribute('data-pk')) { emit(true); commit() } });
+    o.pulse.addEventListener('click', e => { const sc = e.target.closest('[data-step]'); if (sc) { snap(); const i = +sc.dataset.step; setStep(i, (cfg.q[i] || 0) > 0 ? 0 : 127); commit(); return } });
+    o.pulse.addEventListener('pointerdown', e => { const sq = e.target.closest('.lfo-step'); if (sq && !stepSel) { stepSel = true; sq.classList.add('sel') } }, true);
+    doc.addEventListener('pointerdown', e => { if (stepSel && !e.target.closest('.lfo-step') && !e.target.closest('#cueExp,.mpad,#padPanel')) { stepSel = false; const sq = o.pulse.querySelector('.lfo-step'); if (sq) sq.classList.remove('sel') } }, true);
     o.pulse.addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; snap(); cfg.p.s = +b.dataset.ps; build(); emit(true); commit() });
     rows.addEventListener('click', e => {
       const b = e.target.closest('[data-w]');
@@ -306,7 +333,7 @@
 
     build(); engSet(); G.requestAnimationFrame(frame);
     return {
-      load, get: () => clone(cfg), payload, refresh, offset, size,
+      load, get: () => clone(cfg), payload, refresh, offset, size, setStep, stepSel: () => stepSel, curStep: () => curStep,
       range,
       patched: d => { const w = cfg.pt.find(z => z[1] === d); return w ? srcCol(w[0]) : null },
       active: () => cfg.l.length > 0 || cfg.pt.length > 0,
