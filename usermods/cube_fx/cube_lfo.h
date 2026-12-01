@@ -16,7 +16,7 @@ struct LfoEngine {
   // beats per cycle for rate index 0..12: 8/1 4/1 2/1 1/1 1/2 1/2T 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32
   static const double* div() { static const double d[NUM_RATES] = {32, 16, 8, 4, 2, 4.0 / 3, 1, 2.0 / 3, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125}; return d; }
 
-  struct Lfo { uint8_t w = 0, r = 6; double a = 0.6, ph = 0, out = 0; };
+  struct Lfo { uint8_t w = 0, r = 6; double a = 0.6, ph = 0, out = 0, o = 1.0; };   // o = output level 0..1 (post-fader, after AMP and its cables)
   Lfo l[MAX_LFO];
   uint8_t n = 0;                                   // active LFO count; 0 = engine off
   uint8_t ps = 0; double pk = 0.5, pa = 1.0, pOut = 0;
@@ -49,9 +49,10 @@ struct LfoEngine {
     n = c;
     if (!active()) { started = false; pOut = 0; hueSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; }
   }
-  void setLfo(uint8_t i, uint8_t w, uint8_t r, double a) {
+  void setLfo(uint8_t i, uint8_t w, uint8_t r, double a, double o = 1.0) {
     if (i >= MAX_LFO) return;
     l[i].w = w < NUM_WAVES ? w : 0; l[i].r = r < NUM_RATES ? r : NUM_RATES - 1; l[i].a = a < 0 ? 0 : (a > 1 ? 1 : a);
+    l[i].o = o < 0 ? 0 : (o > 1 ? 1 : o);
   }
   void setHue(int h) { hue = uint8_t(h < 0 ? 0 : (h > 255 ? 255 : h)); }
   void setSwing(double w) { pw = w < 0 ? 0 : (w > 1 ? 1 : w); }
@@ -129,7 +130,7 @@ struct LfoEngine {
       l[i].ph += dB * pulseRate / div()[idx];
     }
     // 3. new outputs
-    for (uint8_t i = 0; i < n; i++) l[i].out = wave(l[i].w, l[i].ph, i) * eAmpV[i];
+    for (uint8_t i = 0; i < n; i++) l[i].out = wave(l[i].w, l[i].ph, i) * eAmpV[i] * l[i].o;
     ePa = clamp(pa + pm * 0.5, 0, 1);
     double pv;
     // Swing: steps come in pairs [even, odd] of 2 step lengths (step = 1 pulse cycle without a sequence, 1/4 cycle with one). The odd step starts

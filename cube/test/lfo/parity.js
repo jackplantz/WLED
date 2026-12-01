@@ -14,6 +14,7 @@ while (p < tok.length) {
   if (w === 'RESET') { e = new L.Engine(); scen++; }
   else if (w === 'count') e.setCount(num());
   else if (w === 'lfo') { var i = num(), wv = num(), r = num(), a = num(); e.setLfo(i, wv, r, a); }
+  else if (w === 'lvl') { var li = num(), lo = num(), L0 = e.l[li]; e.setLfo(li, L0.w, L0.r, L0.a, lo); }
   else if (w === 'pulse') { var s = num(), k = num(), a2 = num(); e.setPulse(s, k, a2); }
   else if (w === 'seq') { var sm = num(), sv = []; for (var j2 = 0; j2 < sm; j2++) sv.push(num()); e.setSeq(sv); }
   else if (w === 'swing') e.setSwing(num());

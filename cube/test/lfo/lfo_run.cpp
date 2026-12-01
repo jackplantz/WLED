@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
     if (!strcmp(w, "RESET")) { delete e; e = new cube::LfoEngine(); }
     else if (!strcmp(w, "count")) { int n; if (fscanf(in, "%d", &n) != 1) return 3; e->setCount(uint8_t(n)); }
     else if (!strcmp(w, "lfo")) { int i, wv, r; double a; if (fscanf(in, "%d %d %d %lf", &i, &wv, &r, &a) != 4) return 3; e->setLfo(uint8_t(i), uint8_t(wv), uint8_t(r), a); }
+    else if (!strcmp(w, "lvl")) { int i; double o; if (fscanf(in, "%d %lf", &i, &o) != 2) return 3; if (i >= 0 && i < cube::LfoEngine::MAX_LFO) { cube::LfoEngine::Lfo& L = e->l[i]; e->setLfo(uint8_t(i), L.w, L.r, L.a, o); } }   // output level only
     else if (!strcmp(w, "pulse")) { int s; double k, a; if (fscanf(in, "%d %lf %lf", &s, &k, &a) != 3) return 3; e->setPulse(uint8_t(s), k, a); }
     else if (!strcmp(w, "swing")) { double sw; if (fscanf(in, "%lf", &sw) != 1) return 3; e->setSwing(sw); }
     else if (!strcmp(w, "hue")) { int h; if (fscanf(in, "%d", &h) != 1) return 3; e->setHue(h); }
