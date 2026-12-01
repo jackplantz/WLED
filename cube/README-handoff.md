@@ -5,7 +5,7 @@
 - `vendor/` — Three.js r160 (MIT) and the fonts Jura 300, Tomorrow Thin, Geist Mono 200 (OFL), subset to Latin, with licences.
 - `cube-old.htm` — the previous functional page, kept for reference.
 - `js/cube_fx.js` — JavaScript port of `usermods/cube_fx/cube_core.h` (geometry + 10 effects). Global `CubeFX`.
-  Parity test: `cd cube/js/test && g++ -O2 -std=c++17 -include algorithm -include cstdint -o sim_ref sim_ref.cpp && ./sim_ref ref_frames.bin && node compare.js`
+  Parity test: `cd cube/js/parity_ref && g++ -O2 -std=c++17 -include algorithm -include cstdint -o sim_ref sim_ref.cpp && ./sim_ref ref_frames.bin && node compare.js`
 - `design/WebWorkbenchV4Caps.dc.html` — locked UI design (Browser A v4, all-caps titles). Rendered reference.
   `design/*.py` are the generators that produced it (`workbench_v4.py` + helpers; `tube.py` = tube-rendered cube SVG).
 - `design/preview.tpl.html`, `build_preview.py` — old 2D canvas effects preview (2D renderer reference).

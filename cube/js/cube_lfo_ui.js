@@ -34,14 +34,14 @@
     (p, k) => Math.pow(p, 1 + 6 * k), (p, k) => { const w = .2 + .8 * k; return p < w ? Math.sin(Math.PI * p / w) : 0 }];
   const MAX = 6, PULSE = 6;
   // the cube's JSON for a config (a and k in 0..100); null / empty = engine off
-  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100), w: Math.round(c.p.w * 100) }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
+  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100), o: Math.round((x.o == null ? 1 : x.o) * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100), w: Math.round(c.p.w * 100) }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
   const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1, w: 0 }, pt: [], q: [], col: false });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   function norm(c) {
     const o = blank();
     if (!c || typeof c !== 'object') return o;
-    if (Array.isArray(c.l)) o.l = c.l.slice(0, MAX).map((x, i) => ({ w: clampI(x.w, 0, 6, 0), r: clampI(x.r, 0, 12, 6), a: clampF(x.a, 0, 1, .6), c: clampI(x.c, 0, 5, i) }));
+    if (Array.isArray(c.l)) o.l = c.l.slice(0, MAX).map((x, i) => ({ w: clampI(x.w, 0, 6, 0), r: clampI(x.r, 0, 12, 6), a: clampF(x.a, 0, 1, .6), o: clampF(x.o, 0, 1, 1), c: clampI(x.c, 0, 5, i) }));
     if (c.p) o.p = { s: clampI(c.p.s, 0, 4, 0), k: clampF(c.p.k, 0, 1, .5), a: clampF(c.p.a, 0, 1, 1), w: clampF(c.p.w, 0, 1, 0) };
     if (Array.isArray(c.pt)) o.pt = c.pt.filter(w => Array.isArray(w) && validSrc(o, w[0]) && validDst(o, w[1])).slice(0, 32).map(w => [w[0] | 0, w[1] | 0]);
     if (Array.isArray(c.q) && c.q.some(v => v > 0)) o.q = Array.from({ length: 16 }, (_, i) => clampI(c.q[i], 0, 127, 0));
@@ -102,6 +102,7 @@
 .lfo-vsl{width:22px !important;height:var(--sq,105px);flex:none;position:relative;cursor:ns-resize}
 .lfo-vsl .vl{position:absolute;left:10.5px;top:5px;bottom:5px;width:1px;background:#fff}
 .lfo-vsl .vd{position:absolute;left:6px;width:10px;height:10px;margin-bottom:-5px;border-radius:50%;background:#fff}
+.lfo-lvl{position:absolute !important;right:4px;top:6px;bottom:6px;height:auto !important;z-index:2}.lfo-lvl .vl{background:var(--vc,#fff);opacity:.5}.lfo-lvl .vd{background:var(--vc,#fff)}
 .lfo-psh{position:absolute;left:6px;right:12px;top:6px;display:flex;gap:4px;align-items:center;z-index:1}
 .lfo-psh button{width:30px;height:22px;border:1px solid transparent;border-radius:6px;color:#8E8E93;display:flex;align-items:center;justify-content:center;background:#000}
 .lfo-psh button:hover{color:#fff}.lfo-psh button[aria-pressed=true]{border-color:#fff;color:#fff}
@@ -134,7 +135,16 @@
     const rows = o.stack.querySelector('.lfo-rows'), q = s => o.stack.querySelector(s);
 
     const engSet = () => { if (!E) return; if (!eng) eng = E.create ? E.create() : new E.Engine(); E.configure ? E.configure(eng, payload()) : eng.set(payload()) };
-    function payload() { return toPayload(cfg) }
+    // ext: short-lived offsets from the SMC-PAD (pad pulses on LFO knobs), {r0|a0|o0: -1..1}; they ride on top of cfg and are never saved
+    let ext = {}, extJ = '{}';
+    function payload() {
+      if (extJ === '{}') return toPayload(cfg);
+      const c = clone(cfg);
+      for (const [k, v] of Object.entries(ext)) { const l = c.l[+k.slice(1)]; if (!l) continue;
+        if (k[0] === 'r') l.r = Math.max(0, Math.min(12, Math.round(l.r + v * 12))); else if (k[0] === 'a') l.a = Math.max(0, Math.min(1, l.a + v)); else if (k[0] === 'o') l.o = Math.max(0, Math.min(1, (l.o ?? 1) + v)) }
+      return toPayload(c)
+    }
+    function setExt(o) { const j = JSON.stringify(o || {}); if (j === extJ) return false; ext = o || {}; extJ = j; engSet(); return true }
     const out = s => eng ? (E.out ? E.out(eng, s) : eng.out(s)) : 0;
     const effRate = i => eng ? (E.rateIdx ? E.rateIdx(eng, i) : eng.rateIdx(i)) : cfg.l[i].r;
     const effAmp = i => eng ? (E.amp ? E.amp(eng, i) : eng.amp(i)) : cfg.l[i].a;
@@ -156,7 +166,7 @@
         <div class="lfo-sq" role="group" aria-label="LFO wave">${SHAPES.map(([nm, w, d]) => { const on = l.w === w || (w === 2 && l.w === 3); return `<button data-w="${w}" aria-pressed="${on}" aria-label="${w === 2 ? (l.w === 3 ? 'saw down, tap for saw up' : 'saw up, tap again for saw down') : nm}" style="${on ? 'color:' + col : ''}">${icon(w === 2 && l.w === 3 ? SAWD : d)}</button>` }).join('')}</div>
         <div class="lfo-kn" data-kn="r${i}" tabindex="0" role="slider" aria-label="LFO frequency"><button class="lfo-jack in" data-in="${16 + i}" aria-label="Frequency input"></button><div class="kd"></div><span class="kv"></span><span class="kl">freq</span></div>
         <div class="lfo-kn" data-kn="a${i}" tabindex="0" role="slider" aria-label="LFO amplitude"><button class="lfo-jack in" data-in="${32 + i}" aria-label="Amplitude input"></button><div class="kd"></div><span class="kv"></span><span class="kl">amp</span></div>
-        <div class="lfo-g" data-g="${i}"><canvas></canvas><span class="gl" style="color:${col}">LFO ${n - i}</span><button class="lfo-jack out" data-out="${i}" style="color:${col}" aria-label="LFO output"></button></div>
+        <div class="lfo-g" data-g="${i}"><canvas></canvas><span class="gl" style="color:${col}">LFO ${n - i}</span><div class="lfo-kn lfo-vsl lfo-lvl" data-kn="o${i}" tabindex="0" role="slider" aria-label="LFO output level" aria-valuemin="0" aria-valuemax="100" style="--vc:${col}"><i class="vl"></i><i class="vd"></i></div><button class="lfo-jack out" data-out="${i}" style="color:${col}" aria-label="LFO output"></button></div>
         <button class="lfo-x" data-del="${i}" aria-label="Remove LFO">×</button></div>`
       }).join('');
       rows.innerHTML = h;
@@ -213,7 +223,7 @@
       o.stack.parentNode && st.querySelectorAll('.lfo-jack.in').forEach(j => { const w = cfg.pt.find(z => z[1] === +j.dataset.in); j.style.borderColor = w ? srcCol(w[0]) : ''; j.classList.toggle('hot', !!(drag && drag.over === j)) });
     }
     function paint(el) {
-      if (el.classList.contains('lfo-vsl')) { const d = el.querySelector('.vd'); d.style.bottom = `calc(5px + ${cfg.p.a.toFixed(3)} * (100% - 10px))`; el.setAttribute('aria-valuenow', Math.round(cfg.p.a * 100)); return }
+      if (el.classList.contains('lfo-vsl')) { const kk = el.dataset.kn, lv = kk === 'pa' ? cfg.p.a : ((cfg.l[+kk.slice(1)] || {}).o ?? 1), d = el.querySelector('.vd'); d.style.bottom = `calc(5px + ${lv.toFixed(3)} * (100% - 10px))`; el.setAttribute('aria-valuenow', Math.round(lv * 100)); return }
       const k = el.dataset.kn, kd = el.querySelector('.kd'), kv = el.querySelector('.kv');
       let fr, txt, col = '#fff', base = null, rng = null;
       if (k === 'pa') { fr = cfg.p.a; txt = Math.round(cfg.p.a * 100) + '%' }
@@ -296,6 +306,7 @@
       const k = el.dataset.kn;
       if (k === 'pa') cfg.p.a = Math.max(0, Math.min(1, cfg.p.a + dy / (el.classList.contains('lfo-vsl') ? Math.max(40, el.offsetHeight - 10) : 150)));
       else if (k === 'sw') cfg.p.w = Math.max(0, Math.min(1, cfg.p.w + dy / 150));
+      else if (k[0] === 'o') { const l = cfg.l[+k.slice(1)]; if (l) l.o = Math.max(0, Math.min(1, (l.o ?? 1) + dy / Math.max(30, el.offsetHeight - 10))) }
       else { const i = +k.slice(1), l = cfg.l[i]; if (!l) return;
         if (k[0] === 'r') { s.acc += dy; const n = Math.trunc(s.acc / 12); if (!n) return; s.acc -= n * 12; l.r = Math.max(0, Math.min(12, l.r + n)) }
         else l.a = Math.max(0, Math.min(1, l.a + dy / 150)) }
@@ -345,6 +356,7 @@
     return {
       load, get: () => clone(cfg), payload, refresh, offset, size, setStep, stepSel: () => stepSel, curStep: () => curStep,
       range,
+      setExt, lfoCount: () => cfg.l.length,
       hueEff: b => { if (eng && eng.hueEff) { if (eng.setHue) eng.setHue(b | 0); return eng.hueEff() } return (b | 0) & 255 },   // base hue + cables into the color wheel (dst 48)
       patched: d => { const w = cfg.pt.find(z => z[1] === d); return w ? srcCol(w[0]) : null },
       active: () => cfg.l.length > 0 || cfg.pt.length > 0,

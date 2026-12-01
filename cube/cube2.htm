@@ -508,6 +508,9 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
  #padPanel .pside{grid-area:2/10/5/11;gap:6px}
  #padPanel .mside{max-height:none}
  #stage.padshow #ctl{visibility:hidden}   /* the drawing's knobs mirror them */
+ #tempo{transition:bottom .42s cubic-bezier(.16,1,.3,1)}#lfoStack{transition:bottom .25s}
+ #stage.padopen #lfoStack .lfo-mk{display:none}   /* TIMING is on the pad's knob 3 while it's open */
+ #stage.padopen #tempo{bottom:calc(var(--strip) + 18px + 3 * (var(--strip) - 29px))}   /* tempo row and LFO stack ride up above the open pad so their knobs can still be wired */
  #side{transition:margin-bottom .42s cubic-bezier(.16,1,.3,1)}
  body.padopen #side{margin-bottom:calc(var(--strip) + 3 * (var(--strip) - 29px));overflow:hidden}   /* the sidebar still stops at the strip's line */
 }
@@ -1952,7 +1955,10 @@ let midiPushT=0,midiWas={};
 function midiPush(){const t=performance.now();if(t-midiPushT<40||!midiOn())return;midiPushT=t;const x=lfoInst();
  if(x&&x===playInst()){const seg={};for(const k of ['sx','ix','c1','c2','c3']){const m=midiOff(k),on=Math.abs(m)>.5;if(on||midiWas[k]){const v=Math.max(0,Math.min(255,Math.round((x[k]||0)+(on?m:0))));seg[k]=k==='c3'?v>>3:v}midiWas[k]=on}
   if(Object.keys(seg).length)liveSend(x,{seg:Object.assign({id:0},seg)})}
- const mb=midi.offset('bri'),bon=Math.abs(mb)>.5;if(bon||midiWas.bri)sendSoon({bri:Math.max(0,Math.min(255,Math.round(bri+(bon?mb:0))))});midiWas.bri=bon}
+ const mb=midi.offset('bri'),bon=Math.abs(mb)>.5;if(bon||midiWas.bri)sendSoon({bri:Math.max(0,Math.min(255,Math.round(bri+(bon?mb:0))))});midiWas.bri=bon
+ // AI: pad pulses on LFO knobs ride on top of the stack (never saved) and go to the cube as the lfo list only
+ if(lfoUI&&lfoUI.setExt){const e={};for(let i=0;i<lfoUI.lfoCount();i++)for(const c of 'rao'){const m=midi.offset('lkn:'+c+i);if(Math.abs(m)>.5)e[c+i]=m/255}
+  if(lfoUI.setExt(e)&&x&&x===playInst()&&connected&&hasCube)sendSoon({cube:{lfo:lfoUI.payload().lfo}})}}
 // place the stack just above the tempo row, and size the graphs to the room left of the effect knobs
 let lfoLT=0;
 function lfoLayout(){const t=performance.now();if(t-lfoLT<250)return;lfoLT=t;const S=$('stage').getBoundingClientRect(),T=$('tempo').getBoundingClientRect();if(!T.height)return;
@@ -2036,12 +2042,12 @@ function padAct(id,vel){slotsInit();const v=show.slots[id];if(!v)return;
  else if(v.k==='btn'){const el=midi&&midi.find(v.t);if(el)el.click()}
  else if(v.k==='pulse'){if(midi)midi.pulse(pulseKey(v.t),v.a==null?.5:v.a,vel,v.s|0)}
  else if(v.k==='touch')tapCorner(v.c)}
-const pulseKey=t=>t.t==='ekn'?'ekn:'+t.v:t.t==='bri'?'bri':JSON.stringify(t);
+const pulseKey=t=>t.t==='ekn'?'ekn:'+t.v:t.t==='bri'?'bri':t.t==='lkn'?'lkn:'+t.v:JSON.stringify(t);
 // a cube corner by where it is on screen: the 4 nearest are the front, then top/bottom and left/right as you see them
 function tapCorner(c){if(!R||!geo)return;const P=[...Array(8)].map((_,k)=>{const q=R.project(geo.cornerW[k]);return{k,x:q[0],y:q[1],z:q[2]||0}});
  P.sort((a,b)=>a.z-b.z);const pick=(set,top,left)=>{const s=set.slice().sort((a,b)=>a.y-b.y),row=top?s.slice(0,2):s.slice(2);row.sort((a,b)=>a.x-b.x);return(left?row[0]:row[1]).k};
  const set=c[0]==='f'?P.slice(0,4):P.slice(4);tapped({corner:pick(set,c[1]==='t',c[2]==='l')})}
-function padKeyOf(el){const k=el.closest('.knob');
+function padKeyOf(el){const k=el.closest('.knob');const lk=el.closest('#lfoStack .lfo-kn');if(lk&&/^[rao]\d$/.test(lk.dataset.kn||''))return{t:'lkn',v:lk.dataset.kn};   // LFO FREQ / AMP / output level
  for(const box of [$('knobs'),$('eknobs')])if(k&&box.contains(k))return{t:'ekn',v:visKnobs(box).indexOf(k)};
  if(k&&$('briK').contains(k))return{t:'bri'};if(k&&$('hueKn').contains(k))return{t:'hue'};if(el.closest('.lfo-kn[data-kn=sw]'))return{t:'swing'};if(k&&$('rateK').contains(k))return{t:'rate'};if(el.closest('#phaseSl'))return{t:'phase'};
  const op=el.closest('.opt');if(op)for(const box of [$('opts'),$('eopts')])if(box.contains(op)){const l=visOpts(box);return{t:'opt',v:l.length-1-l.indexOf(op)}}   // effect buttons by position from the right
@@ -2053,10 +2059,10 @@ const visKnobs=box=>[...box.querySelectorAll('.knob')].map(k=>{const r=k.getBoun
 function padFind(k){if(k.t==='ekn')return visKnobs(ed?$('eknobs'):$('knobs'))[k.v]||null;
  if(k.t==='tkn')return $('touchK')?$('touchK').querySelectorAll('.knob')[k.v]||null:null;
  if(k.t==='bri')return $('briK').querySelector('.knob');
- if(k.t==='rate')return $('rateK').querySelector('.knob');if(k.t==='hue')return $('hueKn').querySelector('.knob');if(k.t==='swing')return $('lfoPulse').querySelector('.lfo-kn[data-kn=sw]');if(k.t==='phase')return $('phaseSl');
+ if(k.t==='lkn')return $('lfoStack').querySelector(`.lfo-kn[data-kn="${k.v}"]`);if(k.t==='rate')return $('rateK').querySelector('.knob');if(k.t==='hue')return $('hueKn').querySelector('.knob');if(k.t==='swing')return $('lfoPulse').querySelector('.lfo-kn[data-kn=sw]');if(k.t==='phase')return $('phaseSl');
  if(k.t==='opt'){const l=visOpts(ed?$('eopts'):$('opts'));return l[l.length-1-k.v]||null}
  if(k.t==='cue'){const s=cueSlotOf(k.v);return s?document.querySelector(`.mpad[data-pad="${s}"]`):null}return undefined}
-const PULSABLE=t=>t&&(t.t==='ekn'||t.t==='bri');
+const PULSABLE=t=>t&&(t.t==='ekn'||t.t==='bri'||t.t==='lkn');
 var midi=window.CubeMIDI?CubeMIDI.mount({root:$('stage'),open:()=>padOpen,anchor:()=>$('cueExp'),colors:MIDI_COL,defaults:Object.assign({},KNOB_DEF,KNOB_FREE,BTN_DEF),locked:id=>!!KNOB_DEF[id],
  keyOf:padKeyOf,find:padFind,pad:(id,vel)=>{if(lfoUI&&lfoUI.stepSel()){Undo.snap();lfoUI.setStep(+id.slice(2)-1,Math.max(1,Math.round(vel*127)));Undo.commit();return}padAct(id,vel);if(id[1]!==padBank&&padOpen){padBank=id[1];buildPadPanel()}},
  bank:id=>{const b=id[1];if(id[0]==='p'&&b!==padBank){padBank=b;buildPadPanel()}else if(id[0]==='k'&&b!==knobBank){knobBank=b;buildPadPanel()}},
