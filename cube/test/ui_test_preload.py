@@ -12,7 +12,7 @@ def ok(c,m):
 with sync_playwright() as p:
   b=p.chromium.launch(); pg=b.new_page(viewport={'width':1400,'height':900}); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
   pg.goto(B+'/cube2.htm?ctl=1'); pg.wait_for_timeout(2500)
-  pg.click('[data-tab=layout]')
+  pg.click('[data-tab=presets]')
   files=[f for f in sorted(glob.glob('cube/scripts/*.cvm')) if not f.endswith('touch.cvm')]
   pg.set_input_files('#scFile',files); pg.click('#scLoad'); pg.wait_for_timeout(9000)
   pg.click('[data-tab=perform]'); pg.wait_for_timeout(400)

@@ -28,7 +28,7 @@ with sync_playwright() as p:
     # ---- task 1: scripts
     NB=len([f for f in __import__("glob").glob("cube/scripts/*.cvm") if __import__("os").path.basename(f)[:-4] not in ("noisebench","midtide","flame","burst","rubik") and not __import__("os").path.basename(f).startswith("touch")])
     ok(pg.locator("#foldScripts").count()==1 and pg.locator("#folders [data-script]").count()==NB,"scripts folder lists the %d built-in scripts before upload"%NB)
-    pg.click('[data-tab="layout"]')
+    pg.click('[data-tab="presets"]')
     names=[cvm_name("cube/scripts/rainbow.cvm"),cvm_name("cube/scripts/midtide.cvm")]
     pg.set_input_files("#scFile",["cube/scripts/rainbow.cvm","cube/scripts/midtide.cvm","cube/scripts/touch.cvm"]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
     pg.click('[data-tab="perform"]'); pg.wait_for_timeout(500)
@@ -54,11 +54,11 @@ with sync_playwright() as p:
     ok(pg.locator("#cueTiles .ctile").count()==1,"script item round-trips through import")
     # script removed from the cube -> toast on GO
     [delfile(f) for f in ("/script1.cvm","/script2.cvm","/fx_rainbow_test.cvm","/fx_midpoint_tide.cvm")]
-    pg.click('[data-tab="mod"]'); pg.click('[data-tab="perform"]'); pg.wait_for_timeout(800); ok(pg.locator("#folders .tile[data-script]").count()==NB,"list refreshes when PERFORM opens; built-in copies stay listed")
+    pg.click('[data-tab="presets"]'); pg.click('[data-tab="perform"]'); pg.wait_for_timeout(800); ok(pg.locator("#folders .tile[data-script]").count()==NB,"list refreshes when PERFORM opens; built-in copies stay listed")
     n2=len(posts()); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(1200)
     ok(any(l.startswith("UPLOAD /script") and it["script"].lower() in l.lower() for l in posts()[n2:]),"script deleted from the cube is copied back from the page when its cue square is clicked")
     # re-upload and play from the cue by name (slot looked up at play time)
-    pg.click('[data-tab="layout"]'); pg.set_input_files("#scFile",["cube/scripts/%s.cvm"%("rainbow" if it["script"]==names[0] else "midtide")]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
+    pg.click('[data-tab="presets"]'); pg.set_input_files("#scFile",["cube/scripts/%s.cvm"%("rainbow" if it["script"]==names[0] else "midtide")]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
     n1=len(posts()); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(600)
     sp=[json.loads(l) for l in posts()[n1:] if l.startswith("{") and '"seg"' in l]; ok(len(sp)>0 and sp[-1]["seg"][0]["fx"]==SC1,"cue script plays by name from its current slot")
     # ---- task 2: PREVIEW
@@ -88,9 +88,9 @@ with sync_playwright() as p:
                 x,y=cb["x"]+cb["width"]/2+dx,cb["y"]+cb["height"]/2+dy
                 pg.mouse.click(x,y)
         pg.wait_for_timeout(200); return sum('"touch"' in l for l in posts()[a:])
-    for tab in ["perform","mod","presets"]: ok(taps(tab)>0,"tap-to-light works with %s tab open"%tab)
+    for tab in ["perform","layout","presets"]: ok(taps(tab)>0,"tap-to-light works with %s tab open"%tab)
     tctx=b.new_context(viewport={"width":1440,"height":900},has_touch=True); tp=tctx.new_page(); tp.goto(URL); tp.wait_for_timeout(2500)
-    tp.click('[data-tab="mod"]'); tb=tp.locator("#cv").bounding_box(); a=len(posts())
+    tp.click('[data-tab="layout"]'); tb=tp.locator("#cv").bounding_box(); a=len(posts())
     for dx in range(-120,121,40):
         for dy in range(-120,121,40): tp.touchscreen.tap(tb["x"]+tb["width"]/2+dx,tb["y"]+tb["height"]/2+dy)
     tp.wait_for_timeout(300); ok(sum('"touch"' in l for l in posts()[a:])>0,"touch-screen taps work with MOD open"); tctx.close()

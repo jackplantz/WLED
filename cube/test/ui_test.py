@@ -24,7 +24,7 @@ with sync_playwright() as p:
     pg.click('[data-tab="test"]');pg.click('[data-test="wires"]');pg.wait_for_timeout(800);pg.screenshot(path="/tmp/m_wires.png")
     pg.click('[data-test="walk"]');pg.wait_for_timeout(300);print("walk:",pg.inner_text('#testInfo'))
     pg.click('#tEnd');pg.wait_for_timeout(300)
-    pg.click('[data-tab="layout"]');pg.fill('#order','213456');pg.click('#laySend');pg.wait_for_timeout(300);print("layout:",pg.inner_text('#layMsg'))
+    pg.click('[data-tab="test"]');pg.click('#wEditBtn');pg.click('.adv summary');pg.fill('#order','213456');pg.click('[data-tab="layout"]');pg.click('#laySend');pg.wait_for_timeout(300);print("layout:",pg.inner_text('#layMsg'))
     pg.click('[data-tab="presets"]');pg.wait_for_timeout(300);print("presets:",pg.locator('#psList button').count())
     pg.click('#psList button >> nth=0')
     pg.click('[data-tab="effects"]');pg.wait_for_timeout(300);print("pal options:",pg.locator('#pal option').count());pg.screenshot(path="/tmp/m_effects.png")
