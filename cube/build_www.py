@@ -73,6 +73,8 @@ def main():
         page = page.replace('<script src="cubemod.js"></script>', "<script>\n" + mod + "\n</script>")
         # cube_vm.js (page script player for script previews) is inlined into the v2 page too
         page = page.replace('<script src="cubevm.js"></script>', "<script>\n" + rd("js/cube_vm.js") + "\n</script>")
+        # LFO engine (same math as the firmware's cube_lfo.h) and the LFO stack UI, inlined too
+        page = page.replace('<script src="cubelfo.js"></script>', "<script>\n" + rd("js/cube_lfo.js") + "\n" + rd("js/cube_lfo_ui.js") + "\n</script>")
         gz(page.encode(), os.path.join(UP, src + ".gz"))
         demo = page
         for f in FONTS:

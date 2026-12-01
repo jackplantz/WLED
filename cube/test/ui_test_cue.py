@@ -117,7 +117,7 @@ with sync_playwright() as p:
   # transition mode and BPM are undoable
   pg.click('#fadeB');pg.wait_for_timeout(200);pg.click('#undoB');pg.wait_for_timeout(300);ok(pg.get_attribute('#cutB','aria-checked')=='true',"undo of a mode change")
   b0=pg.inner_text('#bpmVal');kb=pg.locator('#bpmK .knob').bounding_box();a=len(posts())
-  pg.mouse.move(kb['x']+30,kb['y']+30);pg.mouse.down();pg.mouse.move(kb['x']+30,kb['y']-20,steps=5);pg.mouse.up();pg.wait_for_timeout(500)
+  pg.mouse.move(kb['x']+kb['width']/2,kb['y']+kb['height']/2);pg.mouse.down();pg.mouse.move(kb['x']+kb['width']/2,kb['y']-50,steps=5);pg.mouse.up();pg.wait_for_timeout(500)
   ok(pg.inner_text('#bpmVal')!=b0,"bpm changed");pg.click('#undoB');pg.wait_for_timeout(400)
   ok(pg.inner_text('#bpmVal')==b0 and any(('"bpm":%s'%b0) in l for l in posts()[a:]),"undo of BPM restores it and resends it to the cube")
   # many steps: history is capped at 100

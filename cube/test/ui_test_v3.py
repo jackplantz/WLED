@@ -32,7 +32,7 @@ with sync_playwright() as p:
   ok(rates[:2]==[1,2],"playing a cue square sends its timing %s"%rates)
   # BPM knob
   kb=pg.locator('#bpmK .knob').bounding_box();a=len(posts())
-  pg.mouse.move(kb['x']+30,kb['y']+30);pg.mouse.down();pg.mouse.move(kb['x']+30,kb['y']-20,steps=5);pg.mouse.up();pg.wait_for_timeout(600)
+  pg.mouse.move(kb['x']+kb['width']/2,kb['y']+kb['height']/2);pg.mouse.down();pg.mouse.move(kb['x']+kb['width']/2,kb['y']-50,steps=5);pg.mouse.up();pg.wait_for_timeout(600)
   ok(any('bpm' in c for c in cubeposts(a)) and pg.inner_text('#bpmVal')!='120',"BPM knob sets the tempo (%s)"%pg.inner_text('#bpmVal'))
   # list view with sizes
   pg.click('#viewBar [data-view=list]');pg.wait_for_timeout(300)
