@@ -28,7 +28,7 @@
 //   player.err / player.errPc / player.errName   last runtime error (0 = none)
 //   CubeVM.frameFor(params, clock?) -> frameIn, built like fillFrame() in cube_fx.cpp. params (all optional):
 //       now (ms, e.g. performance.now()), t (s since start; or give clock {t0,last,frames} / params.t0), dt, frame,
-//       bpm (beat clock BPM; 0/absent = 120 like the firmware), rate (pulses per beat 1/8..16, default 1; bpm in the frame = bpm*rate),
+//       bpm (beat clock BPM; 0/absent = 120 like the firmware), rate (pulses per beat, any value 1/32..8, default 1; bpm in the frame = bpm*rate),
 //       beats (beats on the cube's beat clock at `now`; default t*bpm*rate/60),
 //       knobs [k1..k5] 0..1 (default 0.5), opts [o1,o2,o3] 0/1, count (default: geo count, else 1032),
 //       touches (CubeFX.Touch.create() state {t:[{t0,dur,kind,id,col,pos,seed}]} or a plain array of such records),

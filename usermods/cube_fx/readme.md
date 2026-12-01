@@ -18,12 +18,21 @@ Use the effects on one segment covering the whole strip, with no reverse, mirror
 
 ## JSON API
 - `{"cube":{"touch":{"e":3,"col":"00E6C8","dur":1200}}}` glow an edge (0-11); `{"c":5}` pulse from a corner (0-7)
-- `{"cube":{"bpm":128}}` clock BPM (default 120; `0` resets to 120). `{"cube":{"rate":2}}` pulse rate, one of 1/8 1/4 1/2 1 2 4 8 16.
+- `{"cube":{"bpm":128}}` clock BPM (default 120; `0` resets to 120). `{"cube":{"rate":2}}` pulse rate = pulses per beat, any value from 1/32 to 8 (clamped, not snapped; e.g. 1.5 for a 1/4 triplet cycle).
   The show pulse = BPM x rate drives every effect (phase continuous when either changes). `down`: true sets beat 1 now, `nudge`: ms shifts the beats.
 - `{"cube":{"acc":0}}` accent colour off (1 = on, default); effects then add no accent.
 - `{"cube":{"autobpm":true}}` follow the tempo estimated from kick onsets (needs the audio-reactive usermod); the clock BPM is
   corrected gently, phase continuous, only while the confidence is 0.6 or more.
 - `{"cube":{"layout":{"up":4,"front":2},"save":true}}` change the layout live and save it
-- State includes a `cube` object with the current layout, `bpm`, `rate`, `beat`, `acc`, `autobpm`, `abpm` (estimated tempo) and `aconf` (0..1).
+- LFO stack (engine in `cube_lfo.h`, JS twin `cube/js/cube_lfo.js`; nothing is saved to flash, the page resends it with each cue item):
+  - `{"cube":{"lfo":[{"w":0,"r":6,"a":100},...]}}` up to 6 LFOs, array length = active count, `[]` with no cables turns the engine off (the pulse can still drive knobs with 0 LFOs). `w` wave: 0 sine, 1 triangle, 2 saw up,
+    3 saw down, 4 square, 5 random steps, 6 smooth random. `r` rate index 0..12 = 8/1 4/1 2/1 1/1 1/2 1/2T 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32 (beats per cycle 32 16 8 4 2 4/3 1 2/3 1/2 1/3 1/4 1/6 1/8).
+    `a` amp 0..100. Phases free-run on the beat clock and are kept for slots that stay when the array is replaced.
+  - `{"cube":{"pls":{"s":0,"k":50,"a":100}}}` pulse source: shape `s` 0 spike, 1 gate, 2 duck, 3 swell, 4 bounce; `k` shape slider 0..100; `a` amp 0..100.
+    It cycles at the show-pulse rate (BPM x `rate`).
+  - `{"cube":{"pt":[[0,1],[6,16]]}}` cables `[src,dst]` (max 32, self-patching allowed). src 0..5 = LFO, 6 = pulse. dst 1..5 = effect knobs
+    (speed, intensity, c1, c2, c3; adds out x 127 to the knob, like a relative modulator), 16+i = LFO i frequency (+/- 6 rate steps), 32+i = LFO i amp (+/- 0.5).
+  - Every frame the effective rates and amps come from the previous frame's outputs, so feedback loops are safe. State echoes `lfo`, `pls` and `pt`.
+- State includes a `cube` object with the current layout, `bpm`, `rate`, `beat`, `acc`, `autobpm`, `abpm` (estimated tempo) and `aconf` (0..1), plus the `lfo`, `pls`, `pt` echo.
 
 Corner index = X*4 + Y*2 + Z. Edges are numbered by corner a = 0..7, then bit 4, 2, 1 where the bit is clear in a.
