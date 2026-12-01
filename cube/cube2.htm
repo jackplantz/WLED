@@ -1831,6 +1831,8 @@ const MIDI_COL={A:Array(16).fill('#FF5CAD'),B:Array(16).fill('#4D8DFF')};   // t
 const padCol=id=>MIDI_COL[id[1]][+id.slice(2)-1];
 const CORNERS={ftl:'front top left',ftr:'front top right',fbl:'front bottom left',fbr:'front bottom right',btl:'back top left',btr:'back top right',bbl:'back bottom left',bbr:'back bottom right'};
 const TOUCH_DEF={pB13:'ftl',pB16:'ftr',pB1:'fbl',pB4:'fbr',pB10:'btl',pB11:'btr',pB6:'bbl',pB7:'bbr'};
+// default side buttons (Jack, Dec 1): PLAY = LIVE, PAUSE = PREVIEW, REC = SAVE, > = the effect button furthest right, < = the next one left
+const BTN_DEF={b5:{t:'id',v:'liveTile'},b6:{t:'id',v:'previewTile'},b7:{t:'id',v:'aAdd'},b4:{t:'opt',v:0},b3:{t:'opt',v:1}};
 const KNOB_DEF={kA8:{t:'ekn',v:0},kA6:{t:'ekn',v:1},kA4:{t:'ekn',v:2},kA2:{t:'ekn',v:3},kB8:{t:'tkn',v:0},kB6:{t:'tkn',v:1},kB4:{t:'tkn',v:2},kB2:{t:'tkn',v:3}};
 const SHAPE_N=['spike','gate','duck','swell','bounce'];
 let padOpen=store.get('v2.padOpen',false),padBank='A',knobBank='A';
@@ -1901,7 +1903,7 @@ function padFind(k){if(k.t==='ekn')return visKnobs(ed?$('eknobs'):$('knobs'))[k.
  if(k.t==='opt'){const l=visOpts(ed?$('eopts'):$('opts'));return l[l.length-1-k.v]||null}
  if(k.t==='cue'){const s=cueSlotOf(k.v);return s?document.querySelector(`.mpad[data-pad="${s}"]`):null}return undefined}
 const PULSABLE=t=>t&&(t.t==='ekn'||t.t==='bri');
-var midi=window.CubeMIDI?CubeMIDI.mount({root:$('stage'),open:()=>padOpen,anchor:()=>$('cueExp'),colors:MIDI_COL,defaults:KNOB_DEF,locked:id=>!!KNOB_DEF[id],
+var midi=window.CubeMIDI?CubeMIDI.mount({root:$('stage'),open:()=>padOpen,anchor:()=>$('cueExp'),colors:MIDI_COL,defaults:Object.assign({},KNOB_DEF,BTN_DEF),locked:id=>!!KNOB_DEF[id],
  keyOf:padKeyOf,find:padFind,pad:(id,vel)=>{padAct(id,vel);if(id[1]!==padBank&&padOpen){padBank=id[1];buildPadPanel()}},
  bank:id=>{const b=id[1];if(id[0]==='p'&&b!==padBank){padBank=b;buildPadPanel()}else if(id[0]==='k'&&b!==knobBank){knobBank=b;buildPadPanel()}},
  status:(t,ok)=>{midiStText=t;const s=$('midiSt');if(s)s.textContent=t;const c=$('midiConn');if(c)c.style.display=ok?'none':''},
@@ -1919,6 +1921,7 @@ window.midiDebug=midi;
 function setPadOpen(v){padOpen=!!v;store.set('v2.padOpen',padOpen);$('stage').classList.toggle('padopen',padOpen);document.body.classList.toggle('midi-off',!padOpen);
  $('cueExp').setAttribute('aria-expanded',padOpen);if(padOpen)buildPadPanel();else{const P=$('padPanel');if(P)P.innerHTML=''}buildCue()}
 $('cueExp').onclick=()=>setPadOpen(!padOpen);
+document.body.classList.toggle('midi-off',!padOpen);
 if(padOpen)setTimeout(()=>setPadOpen(true),0);   // reopen after a reload
 // clicks inside pads: amp knob drag, shape buttons, bank buttons, playing a slot
 $('stage').addEventListener('click',e=>{const sb=e.target.closest('#padPanel [data-bank]');if(sb){if(sb.dataset.bank==='p')padBank=padBank==='A'?'B':'A';else knobBank=knobBank==='A'?'B':'A';buildPadPanel();return}

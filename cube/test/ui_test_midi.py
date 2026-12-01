@@ -49,6 +49,10 @@ with sync_playwright() as p:
   pg.wait_for_timeout(300)
   v1=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left)[0];return +k.getAttribute('aria-valuenow')})()")
   ok(v1==min(255,v0+8),"knob 8 turns the green effect knob %d -> %d"%(v0,v1))
+  # default side buttons: PLAY = LIVE, PAUSE = PREVIEW
+  pg.evaluate("midiDebug.feed([0xB0,28,127])");pg.wait_for_timeout(300);ok(pg.get_attribute('#previewTile','aria-pressed')=='true',"PAUSE goes to PREVIEW")
+  pg.evaluate("midiDebug.feed([0xB0,27,127])");pg.wait_for_timeout(300);ok(pg.get_attribute('#liveTile','aria-pressed')=='true',"PLAY goes to LIVE")
+  ok({w['s']:w['t'] for w in pg.evaluate("midiDebug.wires()")}.get('b7')=={'t':'id','v':'aAdd'},"REC is SAVE")
   # swap pads by dragging
   def dragto(a,bsel):
     A=pg.locator(a).first.bounding_box();T=pg.locator(bsel).first.bounding_box()
