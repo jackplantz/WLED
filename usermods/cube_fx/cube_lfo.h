@@ -12,6 +12,7 @@ struct LfoEngine {
   static constexpr uint8_t MAX_LFO = 6, MAX_PATCH = 32, NUM_RATES = 13, NUM_WAVES = 7, NUM_PSHAPES = 5;
   static constexpr uint8_t SRC_PULSE = 6;          // src 0..5 = LFO i, 6 = pulse
   static constexpr uint8_t DST_FREQ = 16, DST_AMP = 32;   // dst 1..5 = knobs SX IX C1 C2 C3, 16+i = LFO i freq, 32+i = LFO i amp
+  static constexpr uint8_t DST_HUE = 48, DST_PAMP = 49;   // 48 = output hue rotation (+-128 of 256 steps), 49 = pulse amount
   // beats per cycle for rate index 0..12: 8/1 4/1 2/1 1/1 1/2 1/2T 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32
   static const double* div() { static const double d[NUM_RATES] = {32, 16, 8, 4, 2, 4.0 / 3, 1, 2.0 / 3, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125}; return d; }
 
@@ -19,6 +20,9 @@ struct LfoEngine {
   Lfo l[MAX_LFO];
   uint8_t n = 0;                                   // active LFO count; 0 = engine off
   uint8_t ps = 0; double pk = 0.5, pa = 1.0, pOut = 0;
+  double pw = 0;                                   // pulse swing 0..1: odd steps start pw * 0.5 step later (0 = straight)
+  double ePa = 1.0;                                // effective pulse amount used in the last step (pa + cables into dst 49)
+  uint8_t hue = 0; double hueSum = 0;              // base hue offset 0..255; summed source outputs patched to dst 48
   static constexpr uint8_t SEQ_LEN = 16;           // pulse step sequencer: 16 steps = 4 master cycles (a bar at 1/4); 0 = step off, 1..127 = height
   uint8_t seq[SEQ_LEN] = {0}; bool seqOn = false; int8_t stepI = -1;
   uint8_t np = 0; uint8_t src[MAX_PATCH], dst[MAX_PATCH];
@@ -30,6 +34,12 @@ struct LfoEngine {
   double out(uint8_t s) const { return s < MAX_LFO ? (s < n ? l[s].out : 0.0) : (s == SRC_PULSE && active() ? pOut : 0.0); }
   uint8_t rateIdx(uint8_t i) const { return i < MAX_LFO ? eIdx[i] : 0; }
   double amp(uint8_t i) const { return i < MAX_LFO ? eAmpV[i] : 0.0; }
+  double hueOffset() const { return active() ? hueSum * 128.0 : 0.0; }   // hue steps (of 256) from cables, add to the base hue
+  uint8_t hueEff() const {                         // effective hue = (base + cable offset) mod 256
+    long v = long(floor(double(hue) + hueOffset() + 0.5)) % 256; if (v < 0) v += 256;
+    return uint8_t(v);
+  }
+  double pulseAmp() const { return ePa; }
   int stepIdx() const { return (seqOn && active()) ? stepI : -1; }   // current sequencer step 0..15 as of the last step(); -1 = no sequence
 
   // ---- setters ----
@@ -37,12 +47,14 @@ struct LfoEngine {
     if (c > MAX_LFO) c = MAX_LFO;
     for (uint8_t i = n; i < c; i++) { l[i].ph = 0; l[i].out = 0; }   // new slots start fresh; existing slots keep their phase
     n = c;
-    if (!active()) { started = false; pOut = 0; for (auto& k : knobSum) k = 0; }
+    if (!active()) { started = false; pOut = 0; hueSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; }
   }
   void setLfo(uint8_t i, uint8_t w, uint8_t r, double a) {
     if (i >= MAX_LFO) return;
     l[i].w = w < NUM_WAVES ? w : 0; l[i].r = r < NUM_RATES ? r : NUM_RATES - 1; l[i].a = a < 0 ? 0 : (a > 1 ? 1 : a);
   }
+  void setHue(int h) { hue = uint8_t(h < 0 ? 0 : (h > 255 ? 255 : h)); }
+  void setSwing(double w) { pw = w < 0 ? 0 : (w > 1 ? 1 : w); }
   void setPulse(uint8_t s, double k, double a) { ps = s < NUM_PSHAPES ? s : 0; pk = k < 0 ? 0 : (k > 1 ? 1 : k); pa = a < 0 ? 0 : (a > 1 ? 1 : a); }
   // v[0..m-1] = step heights 0..127 (m < 16: the rest are 0). m == 0 clears the sequence (pulse fires every cycle again).
   void setSeq(const int* v, int m) {
@@ -51,7 +63,7 @@ struct LfoEngine {
     seqOn = true;
   }
   void clearPatches() { np = 0; }
-  static bool validDst(uint8_t d) { return (d >= 1 && d <= 5) || (d >= DST_FREQ && d < DST_FREQ + MAX_LFO) || (d >= DST_AMP && d < DST_AMP + MAX_LFO); }
+  static bool validDst(uint8_t d) { return (d >= 1 && d <= 5) || (d >= DST_FREQ && d < DST_FREQ + MAX_LFO) || (d >= DST_AMP && d < DST_AMP + MAX_LFO) || d == DST_HUE || d == DST_PAMP; }
   bool addPatch(uint8_t s, uint8_t d) { if (np >= MAX_PATCH || s > SRC_PULSE || !validDst(d)) return false; src[np] = s; dst[np] = d; np++; return true; }
 
   // ---- shapes ----
@@ -91,19 +103,22 @@ struct LfoEngine {
   // beatsNow = clock position in beats (pulses / pulseRate); pulseRate = show-pulse cycles per beat = master speed:
   // LFO phase advances by dBeats * pulseRate / DIV[idx], so at rate 1 (1/4) the LFO divisions are as labelled. Call once per frame.
   void step(double beatsNow, double pulseRate) {
-    if (!active()) { started = false; pOut = 0; stepI = -1; for (auto& k : knobSum) k = 0; return; }
+    if (!active()) { started = false; pOut = 0; stepI = -1; hueSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; return; }
     if (pulseRate < 1e-3) pulseRate = 1e-3;
     double pulses = beatsNow * pulseRate, dB = 0;
     if (started) { dB = beatsNow - prevBeats; if (dB < 0 || dB > 8) dB = 0; }   // clock jumps (downbeat, nudge) do not jump the LFOs
     prevBeats = beatsNow; started = true;
     // 1. sum the PREVIOUS outputs of every cable per destination
-    double fq[MAX_LFO] = {0}, am[MAX_LFO] = {0};
+    double fq[MAX_LFO] = {0}, am[MAX_LFO] = {0}, pm = 0;
+    hueSum = 0;
     for (uint8_t i = 0; i <= 5; i++) knobSum[i] = 0;
     for (uint8_t c = 0; c < np; c++) {
       uint8_t s = src[c], d = dst[c];
       if (s < MAX_LFO && s >= n) continue;
       double o = s == SRC_PULSE ? pOut : l[s].out;
       if (d >= 1 && d <= 5) continue;                                   // effect knobs are summed from the new outputs below
+      if (d == DST_HUE) continue;                                       // so is the hue
+      if (d == DST_PAMP) { pm += o; continue; }                         // pulse amount: previous outputs, so a pulse -> pulse cable is a harmless one-frame feedback
       if (d >= DST_AMP) { if (d - DST_AMP < n) am[d - DST_AMP] += o; }
       else if (d >= DST_FREQ && d - DST_FREQ < n) fq[d - DST_FREQ] += o;
     }
@@ -115,23 +130,36 @@ struct LfoEngine {
     }
     // 3. new outputs
     for (uint8_t i = 0; i < n; i++) l[i].out = wave(l[i].w, l[i].ph, i) * eAmpV[i];
+    ePa = clamp(pa + pm * 0.5, 0, 1);
     double pv;
-    if (!seqOn) { stepI = -1; pv = pshape(ps, pulses - floor(pulses), pk); }
+    // Swing: steps come in pairs [even, odd] of 2 step lengths (step = 1 pulse cycle without a sequence, 1/4 cycle with one). The odd step starts
+    // dly = pw * 0.5 step lengths late: the even step is stretched to 1 + dly and the odd one squeezed to 1 - dly; each still plays its whole shape.
+    double dly = pw * 0.5, sph = 0; int64_t sidx = 0;
+    if (dly > 0) {
+      double sx = seqOn ? pulses * 4.0 : pulses, pr = floor(sx * 0.5), tt = sx - 2.0 * pr;
+      bool odd = tt >= 1.0 + dly;
+      sph = odd ? (tt - 1.0 - dly) / (1.0 - dly) : tt / (1.0 + dly);
+      sidx = int64_t(pr) * 2 + (odd ? 1 : 0);
+    }
+    if (!seqOn) { stepI = -1; pv = pshape(ps, dly > 0 ? sph : pulses - floor(pulses), pk); }
     else {   // step clock = pulses * 4, free-running like the pulse: 16 steps = 4 master cycles
       double sc = pulses * 4.0, sf = floor(sc);
-      int64_t si = int64_t(sf) % SEQ_LEN; if (si < 0) si += SEQ_LEN;
+      int64_t si = (dly > 0 ? sidx : int64_t(sf)) % SEQ_LEN; if (si < 0) si += SEQ_LEN;
+      if (dly > 0) { sc = sph; sf = 0; }                          // phase inside the swung step
       stepI = int8_t(si);
       double h = double(seq[si]) / 127.0;
       if (seq[si] == 0) pv = ps == 2 ? 1.0 : 0.0;                 // step off: the shape's rest value (duck rests at 1 = no dip)
       else { double sv = pshape(ps, sc - sf, pk); pv = ps == 2 ? 1.0 - (1.0 - sv) * h : sv * h; }   // duck: height scales the dip depth
     }
-    pOut = (pv * 2.0 - 1.0) * pa;
+    pOut = (pv * 2.0 - 1.0) * ePa;
     // 4. effect knob sums
     for (uint8_t c = 0; c < np; c++) {
       uint8_t s = src[c], d = dst[c];
       if (d < 1 || d > 5 || (s < MAX_LFO && s >= n)) continue;
       knobSum[d] += s == SRC_PULSE ? pOut : l[s].out;
     }
+    for (uint8_t c = 0; c < np; c++)
+      if (dst[c] == DST_HUE && !(src[c] < MAX_LFO && src[c] >= n)) hueSum += src[c] == SRC_PULSE ? pOut : l[src[c]].out;
   }
   bool targets(uint8_t d) const {              // is any cable patched to effect knob d (1..5)?
     if (!active() || d < 1 || d > 5) return false;
@@ -140,6 +168,25 @@ struct LfoEngine {
   }
   float knobOffset(uint8_t d) const { return (active() && d >= 1 && d <= 5) ? float(knobSum[d] * 127.0) : 0.f; }   // 0..255 units, add to the knob
 };
+
+// Rotates the hue of one RGB pixel by h/256 of a turn, keeping its value (max channel) and saturation. Integer-only (hue in 1536 steps = 6 sectors
+// x 256) so the C++ and JS (CubeFX.hueRotate) versions agree exactly. h == 0 and grey pixels are returned untouched.
+inline void hueRotate(uint8_t& r, uint8_t& g, uint8_t& b, uint8_t h) {
+  int R = r, G = g, B = b, v = R > G ? (R > B ? R : B) : (G > B ? G : B), mn = R < G ? (R < B ? R : B) : (G < B ? G : B), d = v - mn;
+  if (h == 0 || d == 0) return;
+  int hh;
+  if (v == R) hh = (G - B) * 256 / d; else if (v == G) hh = 512 + (B - R) * 256 / d; else hh = 1024 + (R - G) * 256 / d;   // division truncates toward zero
+  hh = (hh + 1536 + 6 * int(h)) % 1536;
+  int f = hh & 255, up = mn + (d * f + 127) / 255, dn = mn + (d * (255 - f) + 127) / 255;
+  switch (hh >> 8) {
+    case 0: r = uint8_t(v); g = uint8_t(up); b = uint8_t(mn); break;
+    case 1: r = uint8_t(dn); g = uint8_t(v); b = uint8_t(mn); break;
+    case 2: r = uint8_t(mn); g = uint8_t(v); b = uint8_t(up); break;
+    case 3: r = uint8_t(mn); g = uint8_t(dn); b = uint8_t(v); break;
+    case 4: r = uint8_t(up); g = uint8_t(mn); b = uint8_t(v); break;
+    default: r = uint8_t(v); g = uint8_t(mn); b = uint8_t(dn); break;
+  }
+}
 
 }  // namespace cube
 // AI: end
