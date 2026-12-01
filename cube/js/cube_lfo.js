@@ -1,7 +1,7 @@
 // Cube LFO engine, JS twin of usermods/cube_fx/cube_lfo.h (same math, same hash, same step order). Used by the control page for previews.
 // Browser: window.CubeLFO.  Node: require('./cube_lfo.js').
 //   var e = new CubeLFO.Engine();
-//   e.setCount(2); e.setLfo(0, 0, 6, 0.6); e.setLfo(1, 1, 4, 0.5);   // wave 0..6, rate index 0..12 (CubeLFO.DIV), amp 0..1
+//   e.setCount(2); e.setLfo(0, 0, 6, 0.6); e.setLfo(1, 1, 4, 0.5);   // wave 0..6, rate index 0..12 (CubeLFO.DIV), amp 0..1 (optional 5th arg: output level 0..1, default 1)
 //   e.setPulse(0, 0.5, 1); e.setPatches([[0, 1], [6, 16]]);          // src 0..5 LFO, 6 pulse; dst 1..5 knobs, 16+i freq, 32+i amp, 48 hue, 49 pulse amount
 //   e.setSeq([127,0,64,0, ...16 ints]); e.stepIdx();   // optional pulse step sequencer
 //   e.setSwing(0..1) (JSON pls.w/100); e.setHue(0..255) (JSON hue); dst 48 = hue, 49 = pulse amount; e.hueOffset(); e.hueEff() = (base + offset) mod 256; e.pulseAmp()
@@ -45,7 +45,7 @@
   function validDst(d) { return (d >= 1 && d <= 5) || (d >= DST_FREQ && d < DST_FREQ + MAX_LFO) || (d >= DST_AMP && d < DST_AMP + MAX_LFO) || d === DST_HUE || d === DST_PAMP; }
 
   function Engine() {
-    this.l = []; for (var i = 0; i < MAX_LFO; i++) this.l.push({ w: 0, r: 6, a: 0.6, ph: 0, out: 0 });
+    this.l = []; for (var i = 0; i < MAX_LFO; i++) this.l.push({ w: 0, r: 6, a: 0.6, ph: 0, out: 0, o: 1 });
     this.n = 0; this.ps = 0; this.pk = 0.5; this.pa = 1; this.pOut = 0;
     this.pw = 0; this.ePa = 1; this.hue = 0; this.hueSum = 0;   // swing 0..1, effective pulse amount, base hue 0..255, summed cables into dst 48
     this.seq = []; for (var q = 0; q < 16; q++) this.seq.push(0); this.seqOn = false; this.stepI = -1;
@@ -64,12 +64,12 @@
   P.stepIdx = function () { return (this.seqOn && this.active()) ? this.stepI : -1; };   // current sequencer step 0..15, -1 = no sequence
   P.rateIdx = function (i) { return i >= 0 && i < MAX_LFO ? this.eIdx[i] : 0; };
   P.amp = function (i) { return i >= 0 && i < MAX_LFO ? this.eAmp[i] : 0; };
-  // JSON shape of the firmware: {lfo:[{w,r,a(0..100)}], pls:{s,k,a (0..100)}, pt:[[s,d]]}; any key optional (missing = unchanged)
+  // JSON shape of the firmware: {lfo:[{w,r,a(0..100),o(0..100, missing = 100)}], pls:{s,k,a (0..100)}, pt:[[s,d]]}; any key optional (missing = unchanged)
   P.set = function (o) {
     if (!o) return;
     if (Array.isArray(o.lfo)) {
       var c = Math.min(o.lfo.length, MAX_LFO);
-      for (var i = 0; i < c; i++) { var q = o.lfo[i] || {}; this.setLfo(i, q.w != null ? q.w : 0, q.r != null ? q.r : 6, (q.a != null ? q.a : 60) / 100); }
+      for (var i = 0; i < c; i++) { var q = o.lfo[i] || {}; this.setLfo(i, q.w != null ? q.w : 0, q.r != null ? q.r : 6, (q.a != null ? q.a : 60) / 100, (q.o != null ? q.o : 100) / 100); }
       this.setCount(c);
     }
     if (o.pls) this.setPulse(o.pls.s != null ? o.pls.s : this.ps, (o.pls.k != null ? o.pls.k : this.pk * 100) / 100, (o.pls.a != null ? o.pls.a : this.pa * 100) / 100);
@@ -90,9 +90,9 @@
     this.n = c;
     if (!this.active()) { this.started = false; this.pOut = 0; this.hueSum = 0; this.ePa = this.pa; for (var k = 0; k < 6; k++) this.knobSum[k] = 0; }
   };
-  P.setLfo = function (i, w, r, a) {
+  P.setLfo = function (i, w, r, a, lv) {   // lv = output level 0..1 (post-fader), default 1
     if (i < 0 || i >= MAX_LFO) return;
-    var o = this.l[i]; o.w = (w >= 0 && w < NUM_WAVES) ? w | 0 : 0; o.r = (r >= 0 && r < NUM_RATES) ? r | 0 : NUM_RATES - 1; o.a = clamp(a, 0, 1);
+    var o = this.l[i]; o.w = (w >= 0 && w < NUM_WAVES) ? w | 0 : 0; o.r = (r >= 0 && r < NUM_RATES) ? r | 0 : NUM_RATES - 1; o.a = clamp(a, 0, 1); o.o = clamp(lv == null ? 1 : lv, 0, 1);
   };
   P.setPulse = function (s, k, a) { this.ps = (s >= 0 && s < NUM_PSHAPES) ? s | 0 : 0; this.pk = clamp(k, 0, 1); this.pa = clamp(a, 0, 1); };
   P.clearPatches = function () { this.np = 0; this.src = []; this.dst = []; };
@@ -126,7 +126,7 @@
       this.eAmp[i] = clamp(this.l[i].a + am[i] * 0.5, 0, 1); this.eIdx[i] = idx;
       this.l[i].ph += dB * pulseRate / DIV[idx];
     }
-    for (i = 0; i < n; i++) this.l[i].out = wave(this.l[i].w, this.l[i].ph, i) * this.eAmp[i];
+    for (i = 0; i < n; i++) this.l[i].out = wave(this.l[i].w, this.l[i].ph, i) * this.eAmp[i] * this.l[i].o;
     this.ePa = clamp(this.pa + pm * 0.5, 0, 1);
     var pv, dly = this.pw * 0.5, sph = 0, sidx = 0;
     if (dly > 0) {   // swing: odd steps start dly step lengths late (even stretched to 1 + dly, odd squeezed to 1 - dly), see cube_lfo.h

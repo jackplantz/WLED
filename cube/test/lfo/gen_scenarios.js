@@ -10,6 +10,7 @@ function run(name, o) {
   out.push('RESET');
   var n = o.n; out.push('count ' + n);
   for (var i = 0; i < n; i++) out.push('lfo ' + i + ' ' + o.w[i] + ' ' + o.r[i] + ' ' + o.a[i].toFixed(4));
+  if (o.lv) for (var lq = 0; lq < o.lv.length; lq++) out.push('lvl ' + lq + ' ' + o.lv[lq].toFixed(4));
   out.push('pulse ' + o.ps + ' ' + o.pk.toFixed(4) + ' ' + o.pa.toFixed(4));
   if (o.sw != null) out.push('swing ' + o.sw.toFixed(4));
   if (o.hue != null) out.push('hue ' + o.hue);
@@ -109,6 +110,17 @@ for (var s6 = 0; s6 < 5; s6++) {
   run('pamp-lfo' + s6, { n: 2, w: [0, 4], r: [5, 8], a: [1, 0.7], ps: s6, pk: 0.5, pa: 0.5, pt: [[0, 49], [1, 49], [6, 1]], bpm: 126, rate: 1, frames: 1200 });
   run('pamp-self' + s6, { n: 0, w: [], r: [], a: [], ps: s6, pk: 0.5, pa: 0.4, pt: [[6, 49], [6, 1]], bpm: 126, rate: 2, frames: 800 });
   run('pamp-seq' + s6, { n: 1, w: [2], r: [6], a: [1], ps: s6, pk: 0.5, pa: 0.8, pt: [[0, 49], [6, 3], [6, 48]], seq: SEQS.vary, sw: 0.5, hue: 5, bpm: 126, rate: 1, frames: 1200 });
+}
+// output level (o < 1): LFO into knobs / hue / pulse amount, AMP cabled (dst 32+i), level changed mid-run
+run('lvl-knob', { n: 2, w: [0, 2], r: [5, 7], a: [1, 0.8], lv: [0.5, 0.25], ps: 0, pk: 0.5, pa: 1, pt: [[0, 1], [1, 2]], bpm: 124, rate: 1, frames: 1200 });
+run('lvl-zero', { n: 1, w: [0], r: [6], a: [1], lv: [0], ps: 0, pk: 0.5, pa: 1, pt: [[0, 1], [0, 48], [0, 49]], hue: 30, bpm: 124, rate: 1, frames: 400 });
+run('lvl-hue-pamp', { n: 2, w: [1, 4], r: [4, 8], a: [1, 0.7], lv: [0.6, 0.3], ps: 1, pk: 0.5, pa: 0.5, pt: [[0, 48], [1, 49], [6, 3]], hue: 90, bpm: 126, rate: 1, frames: 1200 });
+run('lvl-amp-cable', { n: 2, w: [0, 2], r: [6, 4], a: [0.5, 0.6], lv: [0.4, 0.7], ps: 0, pk: 0.5, pa: 1, pt: [[1, 32], [0, 1], [0, 33], [1, 3]], bpm: 124, rate: 1, frames: 1500 });
+run('lvl-lfo-chain', { n: 3, w: [0, 3, 6], r: [3, 6, 8], a: [1, 1, 0.9], lv: [0.5, 0.8, 0.35], ps: 0, pk: 0.5, pa: 1, pt: [[0, 17], [1, 34], [2, 4], [1, 1]], bpm: 128, rate: 1, frames: 1500 });
+for (var q4 = 0; q4 < 6; q4++) {
+  var n4 = ri(1, 6), o4 = { n: n4, w: [], r: [], a: [], lv: [], ps: ri(0, 4), pk: R(), pa: R(), pt: rndPatches(n4, ri(1, 20), true), bpm: 60 + R() * 200, rate: RATES[ri(0, RATES.length - 1)], change: true, frames: 2400 };
+  for (var i4 = 0; i4 < n4; i4++) { o4.w.push(ri(0, 6)); o4.r.push(ri(0, 12)); o4.a.push(R()); o4.lv.push(R()); }
+  run('randlvl' + q4, o4);
 }
 console.log(out.join('\n'));
 // AI: end
