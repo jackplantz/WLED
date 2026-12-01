@@ -99,7 +99,7 @@ with sync_playwright() as p:
     for fid in (9,11,13): pg.click('#folders [data-fx="%d"]'%fid); pg.click("#aCue"); pg.wait_for_timeout(150)
     nm=lambda: [t.get_attribute("aria-label") for t in pg.locator("#cueTiles .ctile").all()]
     names3=nm(); ok(len(names3)==3,"3 cue items %s"%names3)
-    ok(pg.locator("#cueTiles .ctile .ci-top .ti").count()==3 and pg.locator("#cueTiles .ctile .pg .pdot").count()==3,"cue squares: icon top left, palette dot and gradient")
+    ok(pg.locator("#cueTiles .ctile .ci-top .ti").count()==3 and pg.locator("#cueTiles .ctile .pg .colic").count()==3,"cue squares: icon top left, color icon bottom right")
     pg.click("#cueTiles .ctile >> nth=1 >> .ci-e"); pg.wait_for_timeout(600); pg.click("#eDel"); pg.wait_for_timeout(300)
     left=nm(); ok(left==[names3[0],names3[2]],"delete in edit view removes the middle item (single click) %s"%left)
     ok(not pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.get_attribute("#liveTile","aria-pressed")=="true","back to LIVE after delete")

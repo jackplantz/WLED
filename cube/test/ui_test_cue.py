@@ -54,8 +54,8 @@ with sync_playwright() as p:
   # edit icon: opens the editor, sends nothing, does not play
   a=len(posts());sw0=sw()
   ok(pg.is_visible('#cueTiles .ctile >> nth=1 >> .ci-e'),"edit icon is visible on a cue square")
-  bb=pg.locator('#cueTiles .ctile >> nth=1').bounding_box();eb=pg.locator('#cueTiles .ctile >> nth=1 >> .ci-e').bounding_box();pb=pg.locator('#cueTiles .ctile >> nth=1 >> .pdot').bounding_box()
-  ok(eb['x']<bb['x']+bb['width']/3 and eb['y']>bb['y']+bb['height']/2 and eb['x']+eb['width']<=pb['x']+1,"edit icon sits bottom left, left of the palette dot, no overlap")
+  bb=pg.locator('#cueTiles .ctile >> nth=1').bounding_box();eb=pg.locator('#cueTiles .ctile >> nth=1 >> .ci-e').bounding_box();pb=pg.locator('#cueTiles .ctile >> nth=1 >> .ic-col').bounding_box()
+  ok(eb['y']>bb['y']+bb['height']/2 and eb['x']>bb['x'] and eb['x']+eb['width']<=pb['x']+1,"edit icon sits in the bottom row, left of the color icon, no overlap")
   pg.click('#cueTiles .ctile >> nth=1 >> .ci-e');pg.wait_for_timeout(700)
   ok(pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.input_value('#eName')==n0[1],"edit icon opens that item in the editor")
   ok(not states(a),"opening the editor does not play or send")
