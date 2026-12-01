@@ -269,7 +269,7 @@
     doc.addEventListener('keydown', e => {
       if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.hasAttribute('data-pk')) return;
       if (sel && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); snap(); cfg.pt = cfg.pt.filter(w => w[0] + '>' + w[1] !== sel); sel = null; emit(true); commit(); return }
-      const k = doc.activeElement && doc.activeElement.closest && doc.activeElement.closest('.lfo-kn'); if (!k) return;
+      const k = (e.target && e.target.closest && e.target.closest('.lfo-kn')) || (doc.activeElement && doc.activeElement.closest && doc.activeElement.closest('.lfo-kn')); if (!k) return;   // MIDI knobs send keys to the knob itself
       const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); snap(); turn(k, d * 12, { acc: 0 }); emit(true); commit() }
     });
     const onInput = e => { if (e.target.hasAttribute && e.target.hasAttribute('data-pk')) { cfg.p.k = +e.target.value; emit(false) } };
