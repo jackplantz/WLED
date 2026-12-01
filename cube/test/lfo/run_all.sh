@@ -10,6 +10,9 @@ g++ -std=c++17 -O1 -Wall -I"$R/usermods/cube_fx" "$T/lfo_run.cpp" -o "$W/lfo_run
 "$W/lfo_run" "$W/scenarios.txt" "$W/cpp.bin"
 rc=0
 $NODE "$T/parity.js" "$W/scenarios.txt" "$W/cpp.bin" ${TOL:-1e-3} || rc=1
+g++ -std=c++17 -O1 -Wall -I"$R/usermods/cube_fx" "$T/hue_pix_run.cpp" -o "$W/hue_pix_run"
+"$W/hue_pix_run" "$W/hue.bin"
+$NODE "$T/hue_pix.js" "$W/hue.bin" || rc=1
 rm -rf "$W"
 exit $rc
 # AI: end

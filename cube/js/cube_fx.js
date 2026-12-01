@@ -1405,7 +1405,32 @@
     };
   })();
 
+  // Rotates the hue of every pixel of an RGB byte buffer in place by h/256 of a turn (h 0..255, wraps), keeping value and saturation.
+  // Integer-only twin of cube::hueRotate in cube_lfo.h (exactly equal output). count = pixels (default buf.length / 3). Returns buf.
+  function hueRotate(buf, h, count) {
+    h &= 255;
+    if (!h) return buf;
+    var n = count != null ? count : Math.floor(buf.length / 3), add = 1536 + 6 * h;
+    for (var i = 0; i < n; i++) {
+      var j = i * 3, R = buf[j], G = buf[j + 1], B = buf[j + 2], v = Math.max(R, G, B), mn = Math.min(R, G, B), d = v - mn, hh;
+      if (!d) continue;
+      if (v === R) hh = ((G - B) * 256 / d) | 0; else if (v === G) hh = 512 + (((B - R) * 256 / d) | 0); else hh = 1024 + (((R - G) * 256 / d) | 0);   // | 0 truncates toward zero like C++
+      hh = (hh + add) % 1536;
+      var f = hh & 255, up = mn + (((d * f + 127) / 255) | 0), dn = mn + (((d * (255 - f) + 127) / 255) | 0);
+      switch (hh >> 8) {
+        case 0: buf[j] = v; buf[j + 1] = up; buf[j + 2] = mn; break;
+        case 1: buf[j] = dn; buf[j + 1] = v; buf[j + 2] = mn; break;
+        case 2: buf[j] = mn; buf[j + 1] = v; buf[j + 2] = up; break;
+        case 3: buf[j] = mn; buf[j + 1] = dn; buf[j + 2] = v; break;
+        case 4: buf[j] = up; buf[j + 1] = mn; buf[j + 2] = v; break;
+        default: buf[j] = v; buf[j + 1] = mn; buf[j + 2] = dn; break;
+      }
+    }
+    return buf;
+  }
+
   var CubeFX = {
+    hueRotate: hueRotate,
     buildGeo: buildGeo, effects: effects, createRunner: createRunner, presetsFromMeta: presetsFromMeta, Touch: Touch, TouchFX: TouchFX,
     touchColor: Touch.color, addTouch: Touch.add, math: math, seedRand: seedRand,
     WIRE_COLOR: WIRE_COLOR, WIRE_PATH: WIRE_PATH, GRP: GRP, roots: roots, graphDist: graphDist, defaultCfg: defaultCfg

@@ -11,6 +11,8 @@ function run(name, o) {
   var n = o.n; out.push('count ' + n);
   for (var i = 0; i < n; i++) out.push('lfo ' + i + ' ' + o.w[i] + ' ' + o.r[i] + ' ' + o.a[i].toFixed(4));
   out.push('pulse ' + o.ps + ' ' + o.pk.toFixed(4) + ' ' + o.pa.toFixed(4));
+  if (o.sw != null) out.push('swing ' + o.sw.toFixed(4));
+  if (o.hue != null) out.push('hue ' + o.hue);
   if (o.seq) out.push('seq ' + o.seq.length + ' ' + o.seq.join(' '));
   out.push('patches ' + o.pt.length + ' ' + o.pt.map(function (p) { return p[0] + ' ' + p[1]; }).join(' '));
   var pulses = 0, bpm = o.bpm, rate = o.rate, nf = o.frames || 3000;
@@ -81,5 +83,32 @@ for (var q2 = 0; q2 < 20; q2++) {
 for (var s2 = 0; s2 < 5; s2++) run('pulseonly' + s2, { n: 0, w: [], r: [], a: [], ps: s2, pk: 0.4, pa: 0.8, pt: [[6, 1], [6, 5], [6, 16], [6, 38], [2, 3]], bpm: 126, rate: 1, frames: 800 });
 // engine off: count 0 yields zeros
 run('off', { n: 0, w: [], r: [], a: [], ps: 0, pk: 0.5, pa: 1, pt: [[6, 1]], bpm: 120, rate: 1, frames: 100 });
+// swing (pulse w), hue (base + dst 48) and pulse amount (dst 49): new scenarios appended so the earlier ones keep their random streams
+var SW = [0.25, 0.5, 1];
+Object.keys(SEQS).forEach(function (nm) {
+  for (var sh = 0; sh < 5; sh += 2) SW.forEach(function (sw) {
+    run('swingseq' + nm + sh, { n: 1, w: [0], r: [6], a: [0.6], ps: sh, pk: 0.5, pa: 0.9, pt: [[6, 1], [6, 3]], seq: SEQS[nm], sw: sw, bpm: 126, rate: [1, 2][sh % 2], frames: 1200 });
+  });
+});
+for (var sh2 = 0; sh2 < 5; sh2++) SW.forEach(function (sw) {
+  run('swingfree' + sh2, { n: 1, w: [1], r: [5], a: [0.8], ps: sh2, pk: 0.4, pa: 1, pt: [[6, 2]], sw: sw, bpm: 120, rate: [0.5, 1, 2][sh2 % 3], frames: 1200 });
+});
+for (var q3 = 0; q3 < 12; q3++) {
+  var n3 = ri(1, 6), o3 = { n: n3, w: [], r: [], a: [], ps: ri(0, 4), pk: R(), pa: R(), pt: rndPatches(n3, ri(0, 20), true), sw: R(), bpm: 60 + R() * 200, rate: RATES[ri(0, RATES.length - 1)], change: true, seqChange: q3 % 2 === 0, jump: q3 % 3 === 0, frames: 3600, seq: SEQS.vary };
+  for (var i3 = 0; i3 < n3; i3++) { o3.w.push(ri(0, 6)); o3.r.push(ri(0, 12)); o3.a.push(R()); }
+  run('randswing' + q3, o3);
+}
+// hue: base only (no cables: engine off), LFO / pulse into dst 48, hue plus cables, cables to a missing LFO
+run('hue-base', { n: 0, w: [], r: [], a: [], ps: 0, pk: 0.5, pa: 1, pt: [], hue: 77, bpm: 120, rate: 1, frames: 50 });
+run('hue-base-cable', { n: 1, w: [2], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 48]], hue: 200, bpm: 120, rate: 1, frames: 1500 });
+for (var w4 = 0; w4 < 7; w4++) run('hue-lfo' + w4, { n: 2, w: [w4, 0], r: [4, 7], a: [1, 0.5], ps: 0, pk: 0.5, pa: 1, pt: [[0, 48], [1, 48], [1, 2]], hue: w4 * 40, bpm: 124, rate: 1, frames: 1500 });
+for (var s5 = 0; s5 < 5; s5++) run('hue-pulse' + s5, { n: 0, w: [], r: [], a: [], ps: s5, pk: 0.5, pa: 1, pt: [[6, 48], [6, 1]], hue: 250, bpm: 126, rate: 2, frames: 800 });
+run('hue-missing', { n: 1, w: [0], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[3, 48], [0, 48]], hue: 10, bpm: 126, rate: 1, frames: 400 });
+// pulse amount destination: LFO / pulse into dst 49 (pulse -> 49 is a one-frame feedback)
+for (var s6 = 0; s6 < 5; s6++) {
+  run('pamp-lfo' + s6, { n: 2, w: [0, 4], r: [5, 8], a: [1, 0.7], ps: s6, pk: 0.5, pa: 0.5, pt: [[0, 49], [1, 49], [6, 1]], bpm: 126, rate: 1, frames: 1200 });
+  run('pamp-self' + s6, { n: 0, w: [], r: [], a: [], ps: s6, pk: 0.5, pa: 0.4, pt: [[6, 49], [6, 1]], bpm: 126, rate: 2, frames: 800 });
+  run('pamp-seq' + s6, { n: 1, w: [2], r: [6], a: [1], ps: s6, pk: 0.5, pa: 0.8, pt: [[0, 49], [6, 3], [6, 48]], seq: SEQS.vary, sw: 0.5, hue: 5, bpm: 126, rate: 1, frames: 1200 });
+}
 console.log(out.join('\n'));
 // AI: end
