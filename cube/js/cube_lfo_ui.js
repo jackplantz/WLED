@@ -58,7 +58,7 @@
   function face(fr, col, base, rng) {
     const R = 22, c = 26, a0 = Math.PI * .75, P = a => [c + R * Math.cos(a), c + R * Math.sin(a)], a1 = a0 + Math.PI * 1.5 * Math.max(0, Math.min(1, fr));
     const s = P(a0), e = P(a1), end = P(a0 + Math.PI * 1.5), f = n => n.toFixed(1);
-    let h = `<svg width="52" height="52" aria-hidden="true"><path d="M${f(s[0])} ${f(s[1])}A${R} ${R} 0 1 1 ${f(end[0])} ${f(end[1])}" fill="none" stroke="#3A3A40" stroke-width="1" stroke-linecap="round"/>`;
+    let h = `<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><path d="M${f(s[0])} ${f(s[1])}A${R} ${R} 0 1 1 ${f(end[0])} ${f(end[1])}" fill="none" stroke="#3A3A40" stroke-width="1" stroke-linecap="round"/>`;
     if (fr > .003) h += `<path d="M${f(s[0])} ${f(s[1])}A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${f(e[0])} ${f(e[1])}" fill="none" stroke="${col}" stroke-width="1.2" stroke-linecap="round"/>`;
     if (rng) for (const v of [rng[0], rng[1]]) { const b = a0 + Math.PI * 1.5 * Math.max(0, Math.min(1, v)); h += `<line x1="${c}" y1="${c}" x2="${f(c + R * Math.cos(b))}" y2="${f(c + R * Math.sin(b))}" stroke="${rng[2]}" stroke-width="1" stroke-linecap="round" opacity=".4"/>` }
     if (base != null) { const b = a0 + Math.PI * 1.5 * base; h += `<line x1="${c}" y1="${c}" x2="${f(c + (R - 3) * Math.cos(b))}" y2="${f(c + (R - 3) * Math.sin(b))}" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>` }
@@ -79,9 +79,13 @@
 .lfo-sq{position:relative;width:var(--sq,105px);height:var(--lfo-rh,98px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:4px;padding:6px}
 .lfo-sq button{border:1px solid transparent;border-radius:7px;display:flex;align-items:center;justify-content:center;color:#8E8E93;background:none}
 .lfo-sq button:hover{color:#fff}.lfo-sq button[aria-pressed=true]{border-color:currentColor}
-.lfo-kn{position:relative;width:60px;display:flex;flex-direction:column;align-items:center;gap:0;flex:none;cursor:ns-resize;touch-action:none}
-.lfo-kn .kv{font-family:Jura,sans-serif;font-weight:300;font-size:17px;line-height:1.1}
-.lfo-kn .kl{font-size:10px;letter-spacing:.12em;color:#8E8E93;text-transform:uppercase}
+.lfo-kn{position:relative;display:flex;flex-direction:column;align-items:center;flex:none;cursor:ns-resize;touch-action:none}
+.lfo-kn{width:64px;gap:4px}
+.lfo-kn .kv{font-family:var(--jura,Jura),sans-serif;font-weight:300;font-size:34px;line-height:30px;height:30px;margin-top:-3px;white-space:nowrap}
+.lfo-kn .kv small{font-size:.45em;margin-left:1px}
+.lfo-kn .kl{font-family:var(--gm,inherit);font-weight:200;font-size:10px;line-height:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim,#8E8E93);white-space:nowrap;margin-top:3px}
+.lfo-tight .lfo-kn .kv{font-size:24px;line-height:22px;height:22px}
+.lfo-tight .lfo-kn{gap:2px}.lfo-tight .lfo-kn .kd svg{width:calc(var(--lfo-rh,105px) - 26px);height:calc(var(--lfo-rh,105px) - 26px)}
 .lfo-kn:focus-visible{outline:1px solid var(--c,#00AEEF);outline-offset:2px;border-radius:8px}
 .lfo-g{position:relative;width:var(--lfo-gw,280px);height:var(--sq,105px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000}
 .lfo-g canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:11px}
@@ -214,10 +218,10 @@
       else {
         const i = +k.slice(1), l = cfg.l[i]; if (!l) return; col = COLS[l.c];
         if (k[0] === 'r') { const e = effRate(i); fr = e / 12; txt = LBL[l.r]; if (hasIn(16 + i)) { base = l.r / 12; const A = range(16 + i); rng = [(l.r - 6 * A.a) / 12, (l.r + 6 * A.a) / 12, A.col] } el.setAttribute('aria-valuetext', LBL[l.r]) }
-        else { fr = effAmp(i); txt = Math.round(l.a * 100) + '%'; if (hasIn(32 + i)) { base = l.a; const A = range(32 + i); rng = [l.a - .5 * A.a, l.a + .5 * A.a, A.col] } el.setAttribute('aria-valuetext', txt) }
+        else { fr = effAmp(i); txt = String(Math.round(l.a * 100)); if (hasIn(32 + i)) { base = l.a; const A = range(32 + i); rng = [l.a - .5 * A.a, l.a + .5 * A.a, A.col] } el.setAttribute('aria-valuetext', txt + '%') }
       }
       const key = fr.toFixed(3) + col + base + txt + (rng ? rng[0].toFixed(3) + rng[1].toFixed(3) : '');
-      if (el._k !== key) { el._k = key; kd.innerHTML = face(fr, col, base, rng); kv.textContent = txt }
+      if (el._k !== key) { el._k = key; kd.innerHTML = face(fr, col, base, rng); kv.style.color = col; const t = /T$/.test(txt); kv.textContent = t ? txt.slice(0, -1) : txt; if (t) { const sm = doc.createElement('small'); sm.textContent = 'T'; kv.appendChild(sm) } }
     }
     function graphs() {
       const d = G.devicePixelRatio || 1;
