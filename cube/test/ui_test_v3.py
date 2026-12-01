@@ -41,9 +41,9 @@ with sync_playwright() as p:
   ok(sz[0]=='flex' and 'KB' in sz[1],"list view shows firmware size %s"%sz)
   pg.click('#viewBar [data-view=grid]')
   # toggles
-  pg.click('[data-tab="layout"]');a=len(posts());pg.click('#accOn');pg.wait_for_timeout(600)
+  pg.click('#colTab');pg.wait_for_timeout(400);a=len(posts());pg.click('#accOn');pg.wait_for_timeout(600)
   ok({'acc':0} in cubeposts(a),"ACCENT off sends acc 0")
-  pg.click('#accOn');pg.click('#animOn');pg.wait_for_timeout(200);ok(pg.inner_text('#animOn').lower()=='still previews',"ANIMATE PREVIEWS toggles");pg.click('#animOn')
+  pg.click('#accOn');pg.click('#colHd');pg.click('[data-tab="layout"]');pg.click('#animOn');pg.wait_for_timeout(200);ok(pg.inner_text('#animOn').lower()=='still previews',"ANIMATE PREVIEWS toggles");pg.click('#animOn')
   pg.click('[data-tab="perform"]')
   ok(pg.evaluate("typeof CubeVM")=='object',"script player loaded in the page")
   ok(not errs,"no page errors %s"%errs);b.close()

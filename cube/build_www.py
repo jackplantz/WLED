@@ -37,8 +37,6 @@ def main():
         shutil.copy(os.path.join(HERE, "vendor", f), os.path.join(UP, f))
     fonts64 = {f: base64.b64encode(rd("vendor/" + f, "rb")).decode() for f in FONTS}
 
-    mod = rd("js/cube_mod.js")
-    assert "</script" not in mod
     # built-in scripts for v2: every cube/scripts/*.cvm except the touch layer and test-only scripts
     bundled = {}
     for f in sorted(os.listdir(os.path.join(HERE, "scripts"))):
@@ -69,8 +67,6 @@ def main():
         if "/*BUNDLED_SCRIPTS*/{}" in page:
             page = page.replace("/*BUNDLED_SCRIPTS*/{}", json.dumps(bundled))
             print(f"bundled scripts: {', '.join(bundled)}")
-        # cube_mod.js (MOD tab) is inlined into the page itself, so the cube needs no extra file
-        page = page.replace('<script src="cubemod.js"></script>', "<script>\n" + mod + "\n</script>")
         # cube_vm.js (page script player for script previews) is inlined into the v2 page too
         page = page.replace('<script src="cubevm.js"></script>', "<script>\n" + rd("js/cube_vm.js") + "\n</script>")
         # LFO engine (same math as the firmware's cube_lfo.h) and the LFO stack UI, inlined too
