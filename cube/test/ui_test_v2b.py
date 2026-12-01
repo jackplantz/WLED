@@ -55,11 +55,11 @@ with sync_playwright() as p:
     # script removed from the cube -> toast on GO
     [delfile(f) for f in ("/script1.cvm","/script2.cvm","/fx_rainbow_test.cvm","/fx_midpoint_tide.cvm")]
     pg.click('[data-tab="mod"]'); pg.click('[data-tab="perform"]'); pg.wait_for_timeout(800); ok(pg.locator("#folders .tile[data-script]").count()==NB,"list refreshes when PERFORM opens; built-in copies stay listed")
-    n2=len(posts()); pg.click("#goBtn"); pg.wait_for_timeout(1200)
-    ok(any(l.startswith("UPLOAD /script") and it["script"].lower() in l.lower() for l in posts()[n2:]),"script deleted from the cube is copied back from the page on GO")
+    n2=len(posts()); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(1200)
+    ok(any(l.startswith("UPLOAD /script") and it["script"].lower() in l.lower() for l in posts()[n2:]),"script deleted from the cube is copied back from the page when its cue square is clicked")
     # re-upload and play from the cue by name (slot looked up at play time)
     pg.click('[data-tab="layout"]'); pg.set_input_files("#scFile",["cube/scripts/%s.cvm"%("rainbow" if it["script"]==names[0] else "midtide")]); pg.click("#scLoad"); pg.wait_for_timeout(1800)
-    n1=len(posts()); pg.click("#goBtn"); pg.wait_for_timeout(600)
+    n1=len(posts()); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(600)
     sp=[json.loads(l) for l in posts()[n1:] if l.startswith("{") and '"seg"' in l]; ok(len(sp)>0 and sp[-1]["seg"][0]["fx"]==SC1,"cue script plays by name from its current slot")
     # ---- task 2: PREVIEW
     pg.click('[data-tab="perform"]')
@@ -100,26 +100,26 @@ with sync_playwright() as p:
     nm=lambda: [t.get_attribute("aria-label") for t in pg.locator("#cueTiles .ctile").all()]
     names3=nm(); ok(len(names3)==3,"3 cue items %s"%names3)
     ok(pg.locator("#cueTiles .ctile .ci-top .ti").count()==3 and pg.locator("#cueTiles .ctile .pg .pdot").count()==3,"cue squares: icon top left, palette dot and gradient")
-    pg.click("#cueTiles .ctile >> nth=1"); pg.wait_for_timeout(600); pg.click("#eDel"); pg.wait_for_timeout(300)
+    pg.click("#cueTiles .ctile >> nth=1 >> .ci-e"); pg.wait_for_timeout(600); pg.click("#eDel"); pg.wait_for_timeout(300)
     left=nm(); ok(left==[names3[0],names3[2]],"delete in edit view removes the middle item (single click) %s"%left)
     ok(not pg.evaluate("document.getElementById('stage').classList.contains('editing')") and pg.get_attribute("#liveTile","aria-pressed")=="true","back to LIVE after delete")
     seq=[]
-    for _ in range(3):
-        pg.click("#goBtn"); pg.wait_for_timeout(300); seq.append(pg.inner_text("#actName").strip().lower())
-    ok(seq==[left[0],left[1],left[0]],"GO cycles in order %s"%seq)
-    ok(pg.locator("#cueTiles .ctile.play").get_attribute("aria-label")==left[0] and pg.locator("#cueTiles .ctile.next").get_attribute("aria-label")==left[1],"play (white) and next (cyan) markers")
+    for i in (0,1,0):
+        pg.click("#cueTiles .ctile >> nth=%d"%i); pg.wait_for_timeout(300); seq.append(pg.inner_text("#actName").strip().lower())
+    ok(seq==[left[0],left[1],left[0]],"clicking a cue square plays that item %s"%seq)
+    ok(pg.locator("#cueTiles .ctile.play").get_attribute("aria-label")==left[0] and pg.locator("#cueTiles .ctile.play").count()==1,"play marker (white) on the playing square")
     # edit one, return to LIVE
-    pg.click("#cueTiles .ctile >> nth=1"); pg.wait_for_timeout(600)
+    pg.click("#cueTiles .ctile >> nth=1 >> .ci-e"); pg.wait_for_timeout(600)
     k=pg.locator("#eknobs .knob").nth(0); bb=k.bounding_box(); pg.mouse.move(bb["x"]+30,bb["y"]+30); pg.mouse.down(); pg.mouse.move(bb["x"]+30,bb["y"]-25,steps=4); pg.mouse.up()
     pg.click("#eClose"); pg.wait_for_timeout(300); ok(pg.get_attribute("#liveTile","aria-pressed")=="true","edit then close returns to LIVE")
     # x button: remove the playing item; GO continues with the one after it
     ok(pg.is_visible("#cueTiles .ctile >> nth=0 >> .ci-x"),"x visible in the top right")
     pg.click("#cueTiles .ctile >> nth=0 >> .ci-x"); pg.wait_for_timeout(300)
     ok(nm()==[left[1]],"x removes the tile %s"%nm()); 
-    pg.click("#goBtn"); pg.wait_for_timeout(300); ok(pg.inner_text("#actName").strip().lower()==left[1],"GO plays the remaining item")
-    pg.click("#cueTiles .ctile >> nth=0 >> .ci-x"); pg.wait_for_timeout(300); ok(nm()==[] and "empty" in pg.inner_text("#goNext").lower(),"empty cue after removing the last item")
+    pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(300); ok(pg.inner_text("#actName").strip().lower()==left[1],"the remaining item plays on click")
+    pg.click("#cueTiles .ctile >> nth=0 >> .ci-x"); pg.wait_for_timeout(300); ok(nm()==[],"empty cue after removing the last item")
     # duplicate keeps order / add to cue of an item already in the cue is disabled
-    pg.click('#folders [data-fx="9"]'); pg.click("#aCue"); pg.click("#cueTiles .ctile >> nth=0"); pg.wait_for_timeout(500)
+    pg.click('#folders [data-fx="9"]'); pg.click("#aCue"); pg.click("#cueTiles .ctile >> nth=0 >> .ci-e"); pg.wait_for_timeout(500)
     ok(pg.is_disabled("#eCue"),"add to cue disabled for an item already in the cue"); pg.click("#eDup"); pg.wait_for_timeout(300); pg.click("#eClose"); pg.wait_for_timeout(200)
     ok(len(nm())==2,"duplicate adds one tile")
     # ---- task 4: TEST tab session
@@ -131,7 +131,7 @@ with sync_playwright() as p:
     seg=[s_ for r in rs for s_ in r.get("seg",[]) if isinstance(s_,dict)]
     ok(any(s_["id"]==0 and s_["start"]==0 and s_["stop"]==1032 and s_["frz"] is False for s_ in seg) and any(s_["id"]==1 and s_["frz"] is False and s_.get("stop")==1032 for s_ in seg),"leaving TEST restores seg 0 (0..1032, unfrozen) and seg 1 from the saved state")
     pg.click('[data-tab="test"]'); pg.wait_for_timeout(600); pg.click('[data-test="w1"]'); pg.wait_for_timeout(300); a=len(posts())
-    pg.click('#goBtn'); pg.wait_for_timeout(500)
+    pg.click('#cueTiles .ctile >> nth=0'); pg.wait_for_timeout(500)
     rs=[json.loads(l) for l in posts()[a:] if l.startswith("{")]; segs=[s_ for r in rs for s_ in r.get("seg",[])]
     ok(any(s_["id"]==0 and s_["frz"] is False and s_["stop"]==1032 and "fx" in s_ for s_ in segs) and any(s_["id"]==1 and s_["frz"] is False and s_.get("stop")==1032 for s_ in segs),"a cue item played from the TEST tab unfreezes and restores segments")
     pg.click('[data-tab="perform"]')

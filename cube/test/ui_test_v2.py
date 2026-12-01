@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/v2_home.png")
     # library tile -> zoom edit view, drag a knob, add to cue
     pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(300);print("live:",pg.inner_text('#actName'))
-    pg.click('#aCue');pg.wait_for_timeout(200);pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
+    pg.click('#aCue');pg.wait_for_timeout(200);pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(700)
     print("editing:",pg.evaluate("document.getElementById('stage').classList.contains('editing')"),pg.input_value('#eName'))
     k=pg.locator('#eknobs .knob').nth(0);bb=k.bounding_box()
     pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-20,steps=5);pg.mouse.up()
@@ -27,16 +27,16 @@ with sync_playwright() as p:
     # a second instance of the same effect, then another effect
     pg.click('#folders [data-fx="9"]');pg.click('#aCue');pg.wait_for_timeout(200)
     pg.click('#folders [data-fx="11"]');pg.click('#aCue');pg.wait_for_timeout(300)
-    print("cue tiles:",pg.locator('.ctile').count(),"| go label:",pg.inner_text('#goNext'))
-    pg.click('#goBtn');pg.wait_for_timeout(300);print("playing:",pg.inner_text('#actName'),"| next:",pg.inner_text('#goNext'))
-    pg.keyboard.press('Space');pg.wait_for_timeout(300);print("after space:",pg.inner_text('#actName'))
+    print("cue tiles:",pg.locator('.ctile').count())
+    pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(300);print("playing:",pg.inner_text('#actName'))
+    pg.click('#cueTiles .ctile >> nth=2');pg.wait_for_timeout(300);print("playing:",pg.inner_text('#actName'))
     # master brightness
     k=pg.locator('#briK .knob');bb=k.bounding_box();pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']+60,steps=4);pg.mouse.up()
     print("bri:",k.get_attribute('aria-valuenow'))
     pg.click('#pbSend');pg.wait_for_timeout(800);print("after send:",pg.inner_text('#palMsg'))
     pg.wait_for_timeout(1500);pg.screenshot(path="/tmp/v2_cue.png")
-    # open a cue tile, then GO from the editor
-    pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600);pg.click('#eGo');pg.wait_for_timeout(300);print("editor go:",pg.inner_text('#actName'));pg.keyboard.press('Escape')
+    # open a cue tile with its pencil, then GO from the editor
+    pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(600);pg.click('#eGo');pg.wait_for_timeout(300);print("editor go:",pg.inner_text('#actName'));pg.keyboard.press('Escape')
     # shows
     pg.click('[data-tab="presets"]');pg.fill('#showName','test night');pg.click('#shSave');pg.wait_for_timeout(200)
     with pg.expect_download() as d: pg.click('#shExport')
