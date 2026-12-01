@@ -25,11 +25,11 @@ with sync_playwright() as p:
   ok(names()==['bpm strobe','face walk'],"drag adds effects to the end of the cue %s"%names())
   c0=pg.locator('#cueTiles .ctile >> nth=0').bounding_box();drag('#foldCu .tile >> nth=0',c0['x']+5,c0['y']+40)
   ok(names()[0].startswith('synchrony'),"a custom effect dropped at the front %s"%names())
-  # timing per item: set 4 on the second item, GO sends rate 4
-  pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(500);pg.click('#rates [data-rate="4"]');pg.click('#eClose');pg.wait_for_timeout(300)
+  # timing per item: step the second item to 1/8 (rate 2), GO sends rate 2
+  pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(500);pg.focus('#rateK .knob');pg.keyboard.press('ArrowUp');pg.keyboard.press('ArrowUp');pg.click('#eClose');pg.wait_for_timeout(300)
   a=len(posts());pg.click('#goBtn');pg.wait_for_timeout(500);pg.click('#goBtn');pg.wait_for_timeout(600)
   rates=[c['rate'] for c in cubeposts(a) if 'rate' in c]
-  ok(rates[:2]==[1,4],"GO sends each item's timing %s"%rates)
+  ok(rates[:2]==[1,2],"GO sends each item's timing %s"%rates)
   # BPM knob
   kb=pg.locator('#bpmK .knob').bounding_box();a=len(posts())
   pg.mouse.move(kb['x']+30,kb['y']+30);pg.mouse.down();pg.mouse.move(kb['x']+30,kb['y']-20,steps=5);pg.mouse.up();pg.wait_for_timeout(600)
