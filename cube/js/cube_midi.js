@@ -16,6 +16,9 @@
 //   opts.find(key)    page hook: the element for such a key right now, or null
 //   opts.undo         {add, snap, commit} (window.Undo)     opts.store {get(k,d), set(k,v)}
 //   opts.colors       optional {A:[16 css colors], B:[16]} pad outline colors (the pad's own light scheme)
+//   opts.button()     the SHOW MIDI button: hidden cables run to it
+// A pad (or button) wired onto an effect knob sends a pulse: the knob jumps up by amp x velocity and falls back. The pad
+// then shows an AMP knob in its middle. api.offset(key) / api.range(key) give the pulse for the page's knobs and previews.
 (function (G) {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg';
@@ -50,9 +53,11 @@
 #midiPanel .mhead button{font:inherit;color:#fff;background:#000;border:1px solid var(--line,#3A3A40);border-radius:7px;padding:4px 9px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
 #midiPanel .mhead .sp{flex:1}
 #midiPanel .port{cursor:crosshair}
-#midiWires{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible;transition:opacity .25s}
+#midiPanel .amp{cursor:ns-resize}
+#midiWires{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible}
+#midiWires .mw{transition:opacity .25s}
 #midiWires .hit{pointer-events:stroke;cursor:pointer}
-body.midi-off #midiWires{opacity:.1;z-index:1}
+body.midi-off #midiWires .mw{opacity:.3}
 body.midi-off #midiWires .hit{pointer-events:none}
 .midi-tgt{outline:2px solid #fff !important;outline-offset:3px;border-radius:8px}
 `;
@@ -62,7 +67,8 @@ body.midi-off #midiWires .hit{pointer-events:none}
     if (!doc.getElementById('midiCss')) { const s = doc.createElement('style'); s.id = 'midiCss'; s.textContent = CSS; doc.head.appendChild(s) }
     let wires = (store.get('wires', []) || []).filter(w => w && w.s && w.t);
     let show = false, bank = { p: 'A', k: 'A' }, access = null, sel = null, drag = null;
-    const turn = {}, last = {}, flash = {}, held = {};
+    const turn = {}, last = {}, flash = {}, held = {}, pulses = [];
+    const PULSE_T = .18;   // pulse fall time constant (s)
     const panel = doc.createElement('div'); panel.id = 'midiPanel'; panel.setAttribute('aria-label', 'MIDI controller');
     panel.innerHTML = `<div class="mhead"><b>SMC-PAD</b><span id="midiSt">not connected</span><span class="sp"></span><button id="midiConn">connect</button></div><svg viewBox="0 0 ${VB[0]} ${VB[1]}" role="img" aria-label="SMC-PAD drawing"></svg>`;
     o.stage.appendChild(panel);
@@ -79,7 +85,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
       for (const p of PADS) {
         const id = 'p' + bank.p + p.n, c = col(id), on = fl(id) || held[id];
         h += `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${on ? c : '#000'}" fill-opacity="${on ? .35 : 1}" stroke="${c}" stroke-width="${sel === id ? 4 : 2}" opacity="${wired(id) || on ? 1 : .75}"/>
-        <text x="${p.x + 12}" y="${p.y + 26}" fill="#8E8E93" font-size="17" letter-spacing="1">${bank.p}${p.n}</text>${port(id, p.x + p.w, p.y)}`;
+        <text x="${p.x + 12}" y="${p.y + 26}" fill="#8E8E93" font-size="17" letter-spacing="1">${bank.p}${p.n}</text>${ampKnob(id, p.x + p.w / 2, p.y + p.h / 2 + 8, c)}${port(id, p.x + p.w, p.y)}`;
       }
       for (const k of KNOBS) {
         const id = 'k' + bank.k + k.n, a = (turn[id] || 0) * 0.08 - Math.PI / 2, on = fl(id);
@@ -93,6 +99,12 @@ body.midi-off #midiWires .hit{pointer-events:none}
         <text x="${b.x + b.w / 2}" y="${b.y + 25}" fill="${id || isBank || b.i === 0 ? '#fff' : '#5A5A60'}" font-size="${SHORT[b.name].length > 3 ? 11 : 15}" text-anchor="middle" letter-spacing="1">${isBank ? SHORT[b.name] + ' ' + bank[b.i === 1 ? 'p' : 'k'] : SHORT[b.name]}</text></g>${id ? port(id, b.x + b.w, b.y) : ''}`;
       }
       if (h !== svg._h) { svg._h = h; svg.innerHTML = h }   // only when something changed, so ports stay put under the pointer
+    }
+    // AMP knob in a pad that pulses an effect knob: drag up/down to set how far the pulse can move it
+    function ampKnob(id, x, y, c) {
+      const w = wires.find(z => z.s === id && z.t.t === 'ek'); if (!w) return '';
+      const a = w.a == null ? .5 : w.a, R = 26, a0 = Math.PI * .75, a1 = a0 + Math.PI * 1.5 * a, P = t => [(x + R * Math.cos(t)).toFixed(1), (y + R * Math.sin(t)).toFixed(1)], s0 = P(a0), e = P(a1), end = P(a0 + Math.PI * 1.5);
+      return `<g class="amp" data-amp="${id}"><circle cx="${x}" cy="${y}" r="${R + 8}" fill="#000" fill-opacity=".01"/><path d="M${s0} A${R} ${R} 0 1 1 ${end}" fill="none" stroke="#3A3A40" stroke-width="2"/>${a > .003 ? `<path d="M${s0} A${R} ${R} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${e}" fill="none" stroke="${c}" stroke-width="2.4"/>` : ''}<line x1="${x}" y1="${y}" x2="${e[0]}" y2="${e[1]}" stroke="${c}" stroke-width="2"/><text x="${x}" y="${y + R + 22}" fill="#8E8E93" font-size="13" text-anchor="middle" letter-spacing="1">AMP ${Math.round(a * 100)}</text></g>`;
     }
     const port = (id, x, y) => `<circle class="port" data-src="${id}" cx="${x}" cy="${y}" r="11" fill="#000" stroke="${wired(id) ? '#fff' : '#3A3A40'}" stroke-width="2.5"/>`;
 
@@ -139,7 +151,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
       } else {
         held[s.id] = s.on; if (!s.on) return;
         flash[s.id] = performance.now();
-        for (const w of wires) if (w.s === s.id) press(find(w.t), w);
+        for (const w of wires) if (w.s === s.id) { if (w.t.t === 'ek') { pulses.push({ key: w.t.v, a: w.a == null ? .5 : w.a, vel: (s.v || 127) / 127, t0: performance.now(), col: col(w.s) }); w.hit = performance.now() } else press(find(w.t), w) }
       }
     }
     // one encoder step = one arrow key on the control (every knob on the page takes arrow keys, and undo groups them)
@@ -151,6 +163,13 @@ body.midi-off #midiWires .hit{pointer-events:none}
     }
     function press(el, w) { if (!el) return; el.click(); w.hit = performance.now() }
 
+    // the pulse right now on an effect knob, in 0..255 units (up only, falls back over ~0.5 s)
+    function offset(key) {
+      const now = performance.now(); let o = 0;
+      for (let i = pulses.length - 1; i >= 0; i--) { const p = pulses[i], t = (now - p.t0) / 1000; if (t > PULSE_T * 6) { pulses.splice(i, 1); continue } if (p.key === key) o += p.a * p.vel * 127 * Math.exp(-t / PULSE_T) }
+      return o;
+    }
+    function range(key) { let best = null; for (const w of wires) if (w.t.t === 'ek' && w.t.v === key) { const a = w.a == null ? .5 : w.a; if (!best || a > best.a) best = { a, col: col(w.s) } } return best }
     async function connect() {
       const st = doc.getElementById('midiSt');
       if (!navigator.requestMIDIAccess) { st.textContent = G.isSecureContext ? 'this browser has no MIDI: use Chrome' : 'MIDI is blocked on this page: see the note in settings'; return }
@@ -166,34 +185,47 @@ body.midi-off #midiWires .hit{pointer-events:none}
     function srcPt(id) {
       const c = panel.querySelector(`.port[data-src="${id}"]`);
       if (c && show) return ctr(c);
+      const mb = o.button && o.button(); if (mb && vis(mb)) return ctr(mb);   // hidden: every cable runs to the MIDI button
       // drawing hidden or the other bank showing: the spot it would be in (scaled from the panel box)
       const b = o.panelBox(), sr = o.stage.getBoundingClientRect(), W = b.right - b.left, s = (W - 22) / VB[0], x0 = sr.left + b.left + 11, H = VB[1] * s + 40, y0 = sr.top + b.bottom - H + 30;
       const n = +id.slice(2), g = id[0] === 'p' ? PADS[n - 1] : id[0] === 'k' ? KNOBS.find(k => k.n === n) : BTNS[+id.slice(1)];
       if (!g) return null; const gx = id[0] === 'k' ? g.x + g.r * .72 : g.x + g.w, gy = id[0] === 'k' ? g.y - g.r * .72 : g.y;
       return [x0 + gx * s, y0 + gy * s];
     }
+    // where a cable lands: the corner of the control nearest the MIDI button, a little inside it
+    function corner(el) {
+      const r = el.getBoundingClientRect(), mb = o.button && o.button(), m = mb ? ctr(mb) : [0, innerHeight], i = 3;
+      return [m[0] < r.left + r.width / 2 ? r.left + i : r.right - i, m[1] < r.top + r.height / 2 ? r.top + i : r.bottom - i];
+    }
     const curve = (a, b) => { const dx = Math.max(60, Math.abs(b[0] - a[0]) * .3); return [a, [a[0] + dx, a[1] - 40], [b[0] - dx * .3, b[1] - 60], b] };
     const bz = (P, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k]) };
     const pathD = P => `M${P[0][0]} ${P[0][1]} C${P[1][0]} ${P[1][1]},${P[2][0]} ${P[2][1]},${P[3][0]} ${P[3][1]}`;
     function drawWires() {
-      const now = performance.now(); let s = '', g = '';
+      const now = performance.now(); let s = '', g = '', df = '', ends = '';
       wires.forEach((w, n) => {
         // a cable shows when its pad's bank is the one drawn (or the drawing is hidden) and its control is on screen
         if (show && w.s[0] !== 'b' && w.s[1] !== bank[w.s[0] === 'p' ? 'p' : 'k']) return;
         const el = find(w.t); if (!vis(el)) return; const a = srcPt(w.s); if (!a) return;
-        const P = curve(a, ctr(el)), c = col(w.s), d = pathD(P), on = sel === n, hot = w.hit && now - w.hit < 300;
+        const b = corner(el), P = curve(a, b), c = col(w.s), d = pathD(P), on = sel === n, hot = w.hit && now - w.hit < 300;
+        // fades out toward the middle, stronger near both ends (never fully opaque)
+        df += `<linearGradient id="mg${n}" gradientUnits="userSpaceOnUse" x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"><stop offset="0" stop-color="${c}" stop-opacity="${hot ? .9 : .6}"/><stop offset=".5" stop-color="${c}" stop-opacity="${hot ? .35 : 0}"/><stop offset="1" stop-color="${c}" stop-opacity="${hot ? .9 : .6}"/></linearGradient>`;
         s += (on ? `<path d="${d}" fill="none" stroke="#fff" stroke-width="7" opacity=".35" stroke-linecap="round"/>` : '') +
-          `<path d="${d}" fill="none" stroke="${c}" stroke-width="${hot ? 3.5 : 2}" opacity=".9" stroke-linecap="round"/><path class="hit" data-w="${n}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
+          `<path class="mw" d="${d}" fill="none" stroke="url(#mg${n})" stroke-width="${hot ? 3 : 2}" stroke-linecap="round"/><path class="hit" data-w="${n}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
+        ends += `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="4" fill="${c}"/>`;
         const [x, y] = bz(P, (now / 1250 + n * .29) % 1);
-        g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#fff" opacity=".25"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#fff"/>`;
+        g += `<g class="mw"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#fff" opacity=".2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#fff" opacity=".8"/></g>`;
       });
       if (drag) s += `<path d="${pathD(curve(drag.a, drag.b))}" fill="none" stroke="${col(drag.s)}" stroke-width="2" stroke-dasharray="4 5"/>`;
-      wsvg.innerHTML = s + g;
+      wsvg.innerHTML = `<defs>${df}</defs>` + s + g + ends;
     }
     // what a cable from this source may land on
     function target(x, y, s) {
       const els = doc.elementsFromPoint(x, y).filter(e => !panel.contains(e) && e !== wsvg && !wsvg.contains(e));
-      for (const e of els) { const t = e.closest(isKnob(s) ? KNOBSEL : BTNSEL); if (t && !t.closest('#midiPanel') && !(isKnob(s) ? 0 : t.closest(KNOBSEL))) return t }
+      for (const e of els) {
+        const kn = e.closest(KNOBSEL);
+        if (kn && !kn.closest('#midiPanel')) { if (isKnob(s)) return kn; const k = keyOf(kn); if (k && k.t === 'ek') return kn; continue }   // a pad pulses an effect knob
+        const t = !isKnob(s) && e.closest(BTNSEL); if (t && !t.closest('#midiPanel')) return t;
+      }
       return null;
     }
     let tgtEl = null;
@@ -202,14 +234,20 @@ body.midi-off #midiWires .hit{pointer-events:none}
     const snap = () => o.undo && o.undo.snap(), commit = () => o.undo && o.undo.commit();
     svg.addEventListener('pointerdown', e => {
       const bk = e.target.closest('[data-bank]'); if (bk) { const k = bk.dataset.bank; bank[k] = bank[k] === 'A' ? 'B' : 'A'; return }
+      const am = e.target.closest('[data-amp]');
+      if (am) { e.preventDefault(); e.stopPropagation(); snap(); ampDrag = { id: am.dataset.amp, y: e.clientY }; return }
       const p = e.target.closest('.port'); if (!p) return;
       e.preventDefault(); e.stopPropagation(); snap();
       drag = { s: p.dataset.src, a: ctr(p), b: [e.clientX, e.clientY] }; sel = null;
     });
-    G.addEventListener('pointermove', e => { if (!drag) return; drag.b = [e.clientX, e.clientY]; mark(target(e.clientX, e.clientY, drag.s)) });
+    let ampDrag = null;
+    G.addEventListener('pointermove', e => {
+      if (ampDrag) { const dy = ampDrag.y - e.clientY; ampDrag.y = e.clientY; for (const w of wires) if (w.s === ampDrag.id && w.t.t === 'ek') w.a = Math.max(0, Math.min(1, (w.a == null ? .5 : w.a) + dy / 150)); return }
+      if (!drag) return; drag.b = [e.clientX, e.clientY]; mark(target(e.clientX, e.clientY, drag.s)) });
     G.addEventListener('pointerup', () => {
+      if (ampDrag) { ampDrag = null; save(); commit(); return }
       if (!drag) return; const el = tgtEl, k = el && keyOf(el); mark(null);
-      if (k) { const ks = JSON.stringify(k); wires = wires.filter(w => !(w.s === drag.s && JSON.stringify(w.t) === ks)); wires.push({ s: drag.s, t: k }); save() }
+      if (k) { const ks = JSON.stringify(k); wires = wires.filter(w => !(w.s === drag.s && JSON.stringify(w.t) === ks)); wires.push(k.t === 'ek' && !isKnob(drag.s) ? { s: drag.s, t: k, a: .5 } : { s: drag.s, t: k }); save() }
       drag = null; commit();
     });
     doc.addEventListener('pointerdown', e => { const h = show && e.target.closest && e.target.closest('#midiWires .hit'); sel = h ? +h.dataset.w : null; if (h) e.preventDefault() }, true);
@@ -231,7 +269,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
     return {
       toggle: () => setShow(!show), shown: () => show, connect, wires: () => JSON.parse(JSON.stringify(wires)),
       setWires: v => { wires = Array.isArray(v) ? v : []; save() },   // for undo
-      setColors: c => { o.colors = c },
+      setColors: c => { o.colors = c }, offset, range,
       // for tests: feed a message as if it came from the controller
       feed: d => onMsg({ data: Uint8Array.from(d), target: { name: 'test' } }),
     };

@@ -69,7 +69,8 @@
   const CSS = `
 .lfo-tools{display:flex;gap:8px;align-items:center;height:30px;margin-bottom:10px}
 .lfo-tb{height:30px;padding:0 12px;border:1px solid var(--line,#3A3A40);border-radius:8px;display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:#000}
-.lfo-tb:hover{border-color:#8E8E93}.lfo-tb[disabled]{opacity:.35;cursor:default}
+.lfo-tb:hover{border-color:#8E8E93}
+#midiB[aria-pressed=true]{border-color:#fff}.lfo-tb[disabled]{opacity:.35;cursor:default}
 .lfo-rows{display:flex;flex-direction:column;gap:10px}
 .lfo-row{display:flex;gap:var(--lfo-gap,16px);align-items:center;height:var(--lfo-rh,98px)}
 .lfo-tight .lfo-row .kl{display:none}
@@ -111,7 +112,7 @@
     const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('class', 'lfo-wires'); svg.setAttribute('aria-hidden', 'true'); st.appendChild(svg);
     o.stack.innerHTML = `<div class="lfo-tools"><button class="lfo-tb" data-a="add" aria-label="Add an LFO">+ lfo</button>
       <button class="lfo-tb" data-a="col" aria-pressed="false" aria-label="Collapse the LFOs into the pulse graph"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor"/></svg><span>collapse</span></button>
-      <button class="lfo-tb" data-a="wire" aria-pressed="true" aria-label="Hide or show the cables"><svg width="14" height="10" viewBox="0 0 14 10" aria-hidden="true"><path d="M1 8C4 8 4 2 7 2S10 8 13 8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg><span>hide wires</span></button></div>
+      <button class="lfo-tb" data-a="wire" aria-pressed="true" aria-label="Hide or show the cables"><span>hide wires</span></button></div>
       <div class="lfo-rows"></div>`;
     const rows = o.stack.querySelector('.lfo-rows'), q = s => o.stack.querySelector(s);
 

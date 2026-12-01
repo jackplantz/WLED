@@ -11,7 +11,7 @@ def posts(): return [l.strip() for l in open("posts.log")]
 with sync_playwright() as p:
   b=p.chromium.launch();ctx=b.new_context(viewport={'width':1440,'height':900});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
   pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
-  ok(pg.locator('#midiB').count()==1 and 'show midi' in pg.inner_text('#midiB').lower(),"SHOW MIDI button next to HIDE WIRES")
+  ok(pg.locator('#midiB').count()==1 and pg.inner_text('#midiB').strip().lower()=='midi',"MIDI button next to HIDE WIRES")
   pg.click('#midiB');pg.wait_for_timeout(400)
   ok(pg.is_visible('#midiPanel'),"drawing pops up")
   pb=pg.locator('#midiPanel').bounding_box();bw=pg.locator('#tempo .bwrap').bounding_box();gb=pg.locator('#lfoPulse .lfo-g').bounding_box()
@@ -64,6 +64,23 @@ with sync_playwright() as p:
   pg.click('#midiB');pg.wait_for_timeout(300);drag('pA16','[data-tab="layout"]');ok(any(x['t']=={'t':'tab','v':'layout'} for x in wires()),"pad A16 -> SETTINGS tab")
   pg.evaluate("midiDebug.feed([0x99,51,100])");pg.wait_for_timeout(300);ok(pg.get_attribute('[data-tab="layout"]','aria-selected')=='true',"pad A16 opens settings")
   pg.click('[data-tab="perform"]');pg.wait_for_timeout(300)
+  # a pad onto an effect knob sends a pulse scaled by velocity; the pad gets an AMP knob, the knob shows the range
+  drag('pA2','#knobs .knob >> nth=1');w=wires()[-1];ok(w['s']=='pA2' and w['t']['t']=='ek' and w['a']==0.5,"pad A2 -> effect knob pulses it (amp 50%%) %s"%w)
+  ok(pg.locator('#midiPanel [data-amp="pA2"]').count()==1,"pad A2 shows an AMP knob")
+  ok(pg.locator('#knobs .knob >> nth=1 >> .kr').count()==2,"the knob shows the pulse range")
+  key=w['t']['v'];a=len(posts());o1=pg.evaluate(f"(midiDebug.feed([0x99,37,127]),midiDebug.offset('{key}'))");pg.wait_for_timeout(100);ok(55<o1<=64,"a full hit pulses about 63 (amp 50%%) %.1f"%o1)
+  pg.wait_for_timeout(900);ok(pg.evaluate(f"midiDebug.offset('{key}')")<1,"and falls back")
+  ok(any('"seg"' in l and '"%s"'%key in l for l in posts()[a:]),"the pulse goes to the cube")
+  o2=pg.evaluate(f"(midiDebug.feed([0x99,37,40]),midiDebug.offset('{key}'))");ok(17<o2<21,"a soft hit pulses less %.1f"%o2)
+  A=pg.locator('#midiPanel [data-amp="pA2"]').bounding_box();pg.mouse.move(A['x']+A['width']/2,A['y']+A['height']/2);pg.mouse.down();pg.mouse.move(A['x']+A['width']/2,A['y']-60,steps=5);pg.mouse.up();pg.wait_for_timeout(200)
+  ok(wires()[-1]['a']>0.85,"dragging the AMP knob up raises it %.2f"%wires()[-1]['a'])
+  # hidden: cables run to the MIDI button; MIDI label; HIDE WIRES has no icon
+  ok(pg.inner_text('#midiB').strip().lower()=='midi' and pg.locator('.lfo-tb[data-a=wire] svg').count()==0,"button says MIDI, HIDE WIRES has no icon")
+  pg.click('#midiB');pg.wait_for_timeout(300)
+  mb=pg.locator('#midiB').bounding_box();st=pg.evaluate("[...document.querySelectorAll('#midiWires path.mw')].map(p=>p.getAttribute('d').split(' ').slice(0,2))")
+  ok(all(abs(float(x[0][1:])-(mb['x']+mb['width']/2))<2 for x in st),"hidden cables start at the MIDI button")
+  ok(pg.locator('#midiWires circle[r="4"]').count()>=3,"a dot where each cable lands")
+  pg.click('#midiB');pg.wait_for_timeout(300)
   # delete a cable: click it then Delete; undo brings it back
   n=len(wires())
   d=pg.evaluate("(()=>{const p=document.querySelector('#midiWires .hit'),q=p.getPointAtLength(p.getTotalLength()*.5);return[q.x,q.y]})()")
