@@ -42,12 +42,12 @@ with sync_playwright() as p:
   for fx in ('9','13'):
     pg.locator(f'#folders [data-fx="{fx}"]').scroll_into_view_if_needed();bb=pg.locator(f'#folders [data-fx="{fx}"]').bounding_box()
     pg.mouse.move(bb['x']+40,bb['y']+40);pg.mouse.down();pg.mouse.move(st['x']+st['width']-300,st['y']+60,steps=12);pg.mouse.up();pg.wait_for_timeout(300)
-  pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(500);kn().focus();goto('1/8T');pg.click('#eClose');pg.wait_for_timeout(300)
-  pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(500);kn().focus();goto('2/1');pg.click('#eClose');pg.wait_for_timeout(300)
-  a=len(posts());pg.click('#goBtn');pg.wait_for_timeout(500);pg.click('#goBtn');pg.wait_for_timeout(600)
+  pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(500);kn().focus();goto('1/8T');pg.click('#eClose');pg.wait_for_timeout(300)
+  pg.click('#cueTiles .ctile >> nth=1 >> .ci-e');pg.wait_for_timeout(500);kn().focus();goto('2/1');pg.click('#eClose');pg.wait_for_timeout(300)
+  a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(500);pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(600)
   ok(rates(a)[:2]==[3,0.125],"GO sends each item's timing %s"%rates(a))
-  pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(500);t0=txt();pg.click('#eClose')
-  pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(500);t1=txt();pg.click('#eClose')
+  pg.click('#cueTiles .ctile >> nth=0 >> .ci-e');pg.wait_for_timeout(500);t0=txt();pg.click('#eClose')
+  pg.click('#cueTiles .ctile >> nth=1 >> .ci-e');pg.wait_for_timeout(500);t1=txt();pg.click('#eClose')
   ok((t0,t1)==('1/8T','2/1'),"each item restores its own timing %s"%[t0,t1])
   # survives a reload (saved in the show)
   pg.wait_for_timeout(600);pg.reload();pg.wait_for_timeout(2500)
@@ -58,12 +58,12 @@ with sync_playwright() as p:
   pg.reload();pg.wait_for_timeout(2500)
   got=[]
   for i in range(2):
-    pg.click(f'#cueTiles .ctile >> nth={i}');pg.wait_for_timeout(500);got.append(txt());pg.click('#eClose')
+    pg.click(f'#cueTiles .ctile >> nth={i} >> .ci-e');pg.wait_for_timeout(500);got.append(txt());pg.click('#eClose')
   ok(got==['1/16','1/2'],"old rate 4 -> 1/16, old 0.5 -> 1/2 %s"%got)
   pg.evaluate("""()=>{const s=JSON.parse(localStorage.getItem('cube.v2.show'));s.instances.forEach((x,i)=>{delete x.ri;x.rate=[16,.125][i%2]});localStorage.setItem('cube.v2.show',JSON.stringify(s))}""")
   pg.reload();pg.wait_for_timeout(2500);got=[]
   for i in range(2):
-    pg.click(f'#cueTiles .ctile >> nth={i}');pg.wait_for_timeout(500);got.append(txt());pg.click('#eClose')
+    pg.click(f'#cueTiles .ctile >> nth={i} >> .ci-e');pg.wait_for_timeout(500);got.append(txt());pg.click('#eClose')
   ok(got==['1/32','2/1'],"old rate 16 -> 1/32, old 1/8 -> 2/1 %s"%got)
   # PREVIEW label
   ok(pg.inner_text('#previewTile .tn').strip().lower()=='preview' and 'Preview' in pg.get_attribute('#previewTile','aria-label'),"tile says PREVIEW")
