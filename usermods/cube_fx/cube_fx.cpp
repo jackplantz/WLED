@@ -45,7 +45,7 @@ static void beatRetime(float bpm, float rate) {
   beatAnchor = now - uint32_t(int32_t(b * 60000.0 / (double(bpm) * double(rate))));
 }
 
-// LFO stack (cube_lfo.h): set by {"cube":{"lfo":[...],"pls":{...},"pt":[...]}}, never saved to flash (the page resends it with each cue item).
+// LFO stack (cube_lfo.h): set by {"cube":{"lfo":[...],"pls":{...},"pt":[...],"seq":[...]}}, never saved to flash (the page resends it with each cue item).
 static cube::LfoEngine cubeLfo;
 
 // ---------- modulators ----------
@@ -675,6 +675,11 @@ class CubeFxUsermod : public Usermod {
         if (s >= 0 && s < 256 && d >= 0 && d < 256) cubeLfo.addPatch(uint8_t(s), uint8_t(d));
       }
     }
+    if (o[F("seq")].is<JsonArray>()) {                           // pulse step sequencer: 16 ints 0..127 (0 = off, else step height); [] = none (pulse fires every cycle)
+      int sv[cube::LfoEngine::SEQ_LEN] = {0}, sn = 0;
+      for (JsonVariant c : o[F("seq")].as<JsonArray>()) { if (sn >= cube::LfoEngine::SEQ_LEN) break; sv[sn++] = c | 0; }
+      cubeLfo.setSeq(sv, sn);
+    }
     // AI: end
     if (!o[F("acc")].isNull()) cubeAcc = jBool(o[F("acc")], cubeAcc);                 // accent colour on / off
     if (!o[F("autobpm")].isNull()) cubeAutoBpm = jBool(o[F("autobpm")], cubeAutoBpm);  // follow the kick tempo
@@ -741,6 +746,8 @@ class CubeFxUsermod : public Usermod {
       po[F("s")] = cubeLfo.ps; po[F("k")] = int(cubeLfo.pk * 100.0 + 0.5); po[F("a")] = int(cubeLfo.pa * 100.0 + 0.5);
       JsonArray pa = o.createNestedArray(F("pt"));
       for (uint8_t c = 0; c < cubeLfo.np; c++) { JsonArray p = pa.createNestedArray(); p.add(cubeLfo.src[c]); p.add(cubeLfo.dst[c]); }
+      JsonArray sa = o.createNestedArray(F("seq"));                // empty = no sequence
+      if (cubeLfo.seqOn) for (uint8_t i = 0; i < cube::LfoEngine::SEQ_LEN; i++) sa.add(cubeLfo.seq[i]);
     }
     // AI: end
     o[F("acc")] = cubeAcc;                                        // accent colour on / off

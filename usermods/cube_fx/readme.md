@@ -32,7 +32,13 @@ Use the effects on one segment covering the whole strip, with no reverse, mirror
     It cycles at the show-pulse rate (BPM x `rate`).
   - `{"cube":{"pt":[[0,1],[6,16]]}}` cables `[src,dst]` (max 32, self-patching allowed). src 0..5 = LFO, 6 = pulse. dst 1..5 = effect knobs
     (speed, intensity, c1, c2, c3; adds out x 127 to the knob, like a relative modulator), 16+i = LFO i frequency (+/- 6 rate steps), 32+i = LFO i amp (+/- 0.5).
+  - Master speed: the show `rate` (cycles per beat, 1 = 1/4) is the master speed for every LFO. An LFO phase advances by beats x rate / division, so at rate 1 the LFO divisions are as labelled,
+    at rate 2 (1/8) every LFO runs twice as fast, at 0.5 (1/2) half as fast. FREQ cables still shift the division index on top.
+  - `{"cube":{"seq":[127,0,64,...]}}` 16-step sequencer for the pulse output: each step 0..127 (0 = off, otherwise the step height, e.g. pad velocity); shorter arrays are padded with 0, extras ignored.
+    `[]` or absent = no sequence (the pulse fires every cycle at full height, as before). Step length = (1 / rate) / 4 beats, so 16 steps = 4 master cycles (one 4/4 bar at 1/4).
+    The step clock is free-running (beats x rate x 4, never reset). Inside an active step the pulse shape `s` / `k` plays over the step's own 0..1 phase, scaled by height/127 (duck scales the dip depth instead);
+    inactive steps output the rest value (0, or 1 for duck = no dip). The `seq` key is echoed in state (`[]` when none). The engine exposes `stepIdx()` (0..15, -1 = no sequence) for a step highlight.
   - Every frame the effective rates and amps come from the previous frame's outputs, so feedback loops are safe. State echoes `lfo`, `pls` and `pt`.
-- State includes a `cube` object with the current layout, `bpm`, `rate`, `beat`, `acc`, `autobpm`, `abpm` (estimated tempo) and `aconf` (0..1), plus the `lfo`, `pls`, `pt` echo.
+- State includes a `cube` object with the current layout, `bpm`, `rate`, `beat`, `acc`, `autobpm`, `abpm` (estimated tempo) and `aconf` (0..1), plus the `lfo`, `pls`, `pt`, `seq` echo.
 
 Corner index = X*4 + Y*2 + Z. Edges are numbered by corner a = 0..7, then bit 4, 2, 1 where the bit is clear in a.

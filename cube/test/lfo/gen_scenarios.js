@@ -11,6 +11,7 @@ function run(name, o) {
   var n = o.n; out.push('count ' + n);
   for (var i = 0; i < n; i++) out.push('lfo ' + i + ' ' + o.w[i] + ' ' + o.r[i] + ' ' + o.a[i].toFixed(4));
   out.push('pulse ' + o.ps + ' ' + o.pk.toFixed(4) + ' ' + o.pa.toFixed(4));
+  if (o.seq) out.push('seq ' + o.seq.length + ' ' + o.seq.join(' '));
   out.push('patches ' + o.pt.length + ' ' + o.pt.map(function (p) { return p[0] + ' ' + p[1]; }).join(' '));
   var pulses = 0, bpm = o.bpm, rate = o.rate, nf = o.frames || 3000;
   for (var f = 0; f < nf; f++) {
@@ -20,6 +21,7 @@ function run(name, o) {
       if (n) out.push('lfo ' + k + ' ' + ri(0, 6) + ' ' + ri(0, 12) + ' ' + R().toFixed(4));
       out.push('pulse ' + ri(0, 4) + ' ' + R().toFixed(4) + ' ' + R().toFixed(4));
       if (f % 1200 === 1199) out.push('count ' + ri(1, 6));
+      if (o.seqChange) { var m = ri(0, 18), sq = []; for (var u = 0; u < m; u++) sq.push(R() < 0.4 ? 0 : ri(1, 127)); out.push('seq ' + m + ' ' + sq.join(' ')); }
     }
     if (o.jump && f === 1500) pulses = 0;     // downbeat: the clock jumps back
     pulses += (0.025 + (R() - 0.5) * 0.02) * bpm * rate / 60;   // ~40 fps, jittered dt
@@ -54,6 +56,26 @@ for (var q = 0; q < 60; q++) {
   var n = ri(1, 6), o = { n: n, w: [], r: [], a: [], ps: ri(0, 4), pk: R(), pa: R(), pt: rndPatches(n, ri(0, 32), true), bpm: 60 + R() * 200, rate: RATES[ri(0, RATES.length - 1)], change: true, jump: q % 5 === 0, frames: 3600 };
   for (var i = 0; i < n; i++) { o.w.push(ri(0, 6)); o.r.push(ri(0, 12)); o.a.push(R()); }
   run('rand' + q, o);
+}
+// master speed (pulse rate scales every LFO) with LFOs patched around, then sequences on the pulse
+var MASTERS = [['1/2', 0.5], ['1/4', 1], ['1/8T', 3], ['1/32', 8]];
+MASTERS.forEach(function (m) {
+  run('master' + m[0], { n: 3, w: [0, 2, 6], r: [3, 6, 10], a: [0.8, 1, 0.7], ps: 0, pk: 0.5, pa: 1, pt: [[0, 1], [1, 2], [2, 3], [6, 4], [0, 17]], bpm: 128, rate: m[1], frames: 1500 });
+  run('masterchg' + m[0], { n: 4, w: [0, 1, 4, 3], r: [2, 6, 8, 12], a: [1, 1, 0.5, 0.9], ps: 1, pk: 0.5, pa: 1, pt: [[0, 1], [1, 2], [2, 3], [3, 4]], bpm: 110, rate: m[1], frames: 3600, change: true });
+});
+var SEQS = { all: [127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127, 127], sparse: [127, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 90, 0, 0, 0],
+  vary: [127, 10, 64, 0, 90, 30, 1, 127, 50, 0, 20, 110, 5, 80, 0, 127], short: [100, 0, 100], four: [127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0, 127, 0, 0, 0] };
+Object.keys(SEQS).forEach(function (nm) {
+  for (var sh = 0; sh < 5; sh++) MASTERS.forEach(function (m) {
+    run('seq' + nm + sh, { n: 2, w: [0, 4], r: [6, 8], a: [0.6, 1], ps: sh, pk: [0.5, 0.2, 0.9, 0.5, 0.7][sh], pa: 0.9, pt: [[6, 1], [6, 3], [6, 16], [6, 33]], seq: SEQS[nm], bpm: 126, rate: m[1], frames: 1200 });
+  });
+});
+run('seq-empty', { n: 1, w: [0], r: [6], a: [0.6], ps: 0, pk: 0.5, pa: 1, pt: [[6, 1]], seq: [], bpm: 126, rate: 1, frames: 400 });
+run('seq-pulseonly', { n: 0, w: [], r: [], a: [], ps: 4, pk: 0.5, pa: 1, pt: [[6, 1], [6, 2]], seq: SEQS.vary, bpm: 120, rate: 2, frames: 800 });
+for (var q2 = 0; q2 < 20; q2++) {
+  var n2 = ri(1, 6), o2 = { n: n2, w: [], r: [], a: [], ps: ri(0, 4), pk: R(), pa: R(), pt: rndPatches(n2, ri(0, 32), true), bpm: 60 + R() * 200, rate: RATES[ri(0, RATES.length - 1)], change: true, seqChange: true, jump: q2 % 4 === 0, frames: 3600, seq: SEQS.vary };
+  for (var i2 = 0; i2 < n2; i2++) { o2.w.push(ri(0, 6)); o2.r.push(ri(0, 12)); o2.a.push(R()); }
+  run('randseq' + q2, o2);
 }
 // pulse-only patching (no LFOs): the pulse still drives the knobs; and 0 LFOs with a cable into a missing LFO
 for (var s2 = 0; s2 < 5; s2++) run('pulseonly' + s2, { n: 0, w: [], r: [], a: [], ps: s2, pk: 0.4, pa: 0.8, pt: [[6, 1], [6, 5], [6, 16], [6, 38], [2, 3]], bpm: 126, rate: 1, frames: 800 });
