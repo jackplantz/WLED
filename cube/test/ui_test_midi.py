@@ -39,16 +39,16 @@ with sync_playwright() as p:
   ok(pg.get_attribute('#padPanel .pgrid .mpad >> nth=0','data-pad')=='pA13' and pg.get_attribute('#padPanel .pgrid .mpad >> nth=12','data-pad')=='pA1',"laid out like the pad: 13 top left, 1 bottom left")
   # fixed knobs mirror the effect knobs, labels without numbers
   lab8=pg.inner_text('#padPanel .mknob[data-knob="kA8"] .mkl').strip().lower()
-  vis=pg.evaluate("[...document.querySelectorAll('#knobs .knob')].map(k=>[k.getBoundingClientRect().left,k.querySelector('.kl').textContent.trim().toLowerCase()]).sort((a,b)=>a[0]-b[0]).map(z=>z[1])")
-  ok(lab8==vis[0] and pg.inner_text('#padPanel .mknob[data-knob="kA2"] .mkl').strip().lower()==vis[3],"knob 8 = first (green) effect knob, knob 2 = fourth %s %s"%(lab8,vis))
+  vis=pg.evaluate("[...document.querySelectorAll('#knobs .knob')].map(k=>{const r=k.getBoundingClientRect();return[Math.round(r.top)*1e4+r.left,k.querySelector('.kl').textContent.trim().toLowerCase()]}).sort((a,b)=>a[0]-b[0]).map(z=>z[1])")
+  ok(lab8==vis[0] and pg.inner_text('#padPanel .mknob[data-knob="kA2"] .mkl').strip().lower()==vis[3],"knob 8 = top effect knob, knob 2 = bottom %s %s"%(lab8,vis))
   ok(pg.locator('#padPanel .mknob[data-knob="kA8"] .mport').count()==0 and pg.locator('#padPanel .mknob[data-knob="kA7"] .mport').count()==1,"knobs 8/6/4/2 can't be rewired, 7 can")
   ok(not pg.locator('#padPanel .mknob .kv').count(),"no numbers on the drawn knobs")
   # knob 8 turns the first effect knob of whatever is on screen
-  v0=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left)[0];return +k.getAttribute('aria-valuenow')})()")
+  v0=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0];return +k.getAttribute('aria-valuenow')})()")
   for v in [10,11,12]: pg.evaluate(f"midiDebug.feed([0xB0,37,{v}])")
   pg.wait_for_timeout(300)
-  v1=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>a.getBoundingClientRect().left-b.getBoundingClientRect().left)[0];return +k.getAttribute('aria-valuenow')})()")
-  ok(v1==min(255,v0+8),"knob 8 turns the green effect knob %d -> %d"%(v0,v1))
+  v1=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top)[0];return +k.getAttribute('aria-valuenow')})()")
+  ok(v1==min(255,v0+8),"knob 8 turns the top effect knob %d -> %d"%(v0,v1))
   # default side buttons: PLAY = LIVE, PAUSE = PREVIEW
   pg.evaluate("midiDebug.feed([0xB0,28,127])");pg.wait_for_timeout(300);ok(pg.get_attribute('#previewTile','aria-pressed')=='true',"PAUSE goes to PREVIEW")
   pg.evaluate("midiDebug.feed([0xB0,27,127])");pg.wait_for_timeout(300);ok(pg.get_attribute('#liveTile','aria-pressed')=='true',"PLAY goes to LIVE")
