@@ -2395,7 +2395,9 @@ function swipeRun(sn,dir){const el=viewEl();if(!el||(window.matchMedia&&matchMed
  el.animate([{transform:P+`translateX(${d*70}%) rotateY(${d*38}deg)`,opacity:0},{transform:P+'translateX(0) rotateY(0deg)',opacity:1}],o);
  document.body.dataset.swipes=(+document.body.dataset.swipes||0)+1}
 function withSwipe(fn){const k0=viewKey(),sn=viewSnap();fn();const k1=viewKey();if(sn&&k1!==k0)swipeRun(sn,k1==='live'?-1:1)}
-$('liveTile').onclick=()=>withSwipe(()=>{if(ed)closeEdit();setMode('live')});
+// LIVE from PREVIEW takes the preview live (with CUT/FADE); a cue item plays as itself, anything else as a fresh copy
+$('liveTile').onclick=()=>withSwipe(()=>{if(ed)closeEdit();const p=mode==='preview'?pvInst:null;setMode('live');
+ if(p){if(inShow(p))playCue(p);else{scratch=Object.assign(clone(p),{id:uid()});go(scratch);UndoCore.rebase()}}});
 $('previewTile').onclick=()=>withSwipe(()=>{if(ed)closeEdit();setMode('preview')});
 
 // ---------- v3: undo / redo ----------
