@@ -40,7 +40,7 @@
   const SH = [p => Math.exp(-p * rk), p => p < .5 ? 1 : 0, p => -Math.exp(-p * rk), p => p < .5 ? Math.pow(p * 2, 2) : 0, p => p < .6 ? Math.sin(Math.PI * p / .6) : 0];
   const CSS = `
 #midiWires{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible}
-#midiWires .hit{pointer-events:stroke;cursor:pointer}
+#midiWires .hit{pointer-events:none}
 body.midi-off #midiWires .mw{opacity:.3}
 body.midi-off #midiWires .hit{pointer-events:none}
 .mport{position:absolute;right:-6px;top:-6px;width:13px;height:13px;border-radius:50%;background:#000;border:2px solid #3A3A40;cursor:crosshair;z-index:4;padding:0}
@@ -56,7 +56,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
     let wires = store.get('kwires', null);
     if (!Array.isArray(wires)) wires = Object.entries(o.defaults || {}).map(([s, t]) => ({ s, t }));
     for (const [s, t] of Object.entries(o.defaults || {})) if (o.locked && o.locked(s) && !wires.some(w => w.s === s)) wires.push({ s, t });   // locked cables always exist
-    if (store.get('defv', 0) < 3) { for (const [s, t] of Object.entries(o.defaults || {})) if (!wires.some(w => w.s === s)) wires.push({ s, t }); store.set('defv', 3) }   // new defaults reach saved setups once
+    if (store.get('defv', 0) < 4) { for (const [s, t] of Object.entries(o.defaults || {})) if (!wires.some(w => w.s === s)) wires.push({ s, t }); store.set('defv', 4) }   // new defaults reach saved setups once
     let access = null, sel = null, drag = null, tgtEl = null;
     const last = {}, flash = {}, held = {}, pulses = [], turn = {}, hits = {};
     const wsvg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); wsvg.id = 'midiWires'; wsvg.setAttribute('aria-hidden', 'true'); doc.body.appendChild(wsvg);
@@ -187,7 +187,14 @@ body.midi-off #midiWires .hit{pointer-events:none}
       }
       commit();
     });
-    doc.addEventListener('pointerdown', e => { const h = e.target.closest && e.target.closest('#midiWires .hit'); sel = h ? h.dataset.w : null; if (h) e.preventDefault() }, true);
+    // cables never block what's under them: the hit paths take no pointer events; a press on empty space near a cable selects it
+    doc.addEventListener('pointerdown', e => {
+      sel = null;
+      if (e.target.closest && e.target.closest('button,input,select,textarea,a,.mpad,.knob,.lfo-kn,[role=slider],.mport,.lfo-jack')) return;
+      const svg = doc.getElementById('midiWires'); if (!svg || G.getComputedStyle(svg).display === 'none' || doc.body.classList.contains('midi-off')) return;
+      const m = svg.getScreenCTM(); if (!m) return; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+      for (const h of svg.querySelectorAll('.hit')) if (h.isPointInStroke && h.isPointInStroke(p)) { sel = h.dataset.w; e.preventDefault(); break }
+    }, true);
     doc.addEventListener('keydown', e => {
       if (sel == null || !(e.key === 'Delete' || e.key === 'Backspace')) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
       e.preventDefault(); snap();

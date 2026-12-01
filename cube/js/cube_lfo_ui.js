@@ -34,15 +34,15 @@
     (p, k) => Math.pow(p, 1 + 6 * k), (p, k) => { const w = .2 + .8 * k; return p < w ? Math.sin(Math.PI * p / w) : 0 }];
   const MAX = 6, PULSE = 6;
   // the cube's JSON for a config (a and k in 0..100); null / empty = engine off
-  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100) }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
-  const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1 }, pt: [], q: [], col: false });
+  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100), w: Math.round(c.p.w * 100) }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
+  const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1, w: 0 }, pt: [], q: [], col: false });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   function norm(c) {
     const o = blank();
     if (!c || typeof c !== 'object') return o;
     if (Array.isArray(c.l)) o.l = c.l.slice(0, MAX).map((x, i) => ({ w: clampI(x.w, 0, 6, 0), r: clampI(x.r, 0, 12, 6), a: clampF(x.a, 0, 1, .6), c: clampI(x.c, 0, 5, i) }));
-    if (c.p) o.p = { s: clampI(c.p.s, 0, 4, 0), k: clampF(c.p.k, 0, 1, .5), a: clampF(c.p.a, 0, 1, 1) };
+    if (c.p) o.p = { s: clampI(c.p.s, 0, 4, 0), k: clampF(c.p.k, 0, 1, .5), a: clampF(c.p.a, 0, 1, 1), w: clampF(c.p.w, 0, 1, 0) };
     if (Array.isArray(c.pt)) o.pt = c.pt.filter(w => Array.isArray(w) && validSrc(o, w[0]) && validDst(o, w[1])).slice(0, 32).map(w => [w[0] | 0, w[1] | 0]);
     if (Array.isArray(c.q) && c.q.some(v => v > 0)) o.q = Array.from({ length: 16 }, (_, i) => clampI(c.q[i], 0, 127, 0));
     o.col = !!c.col;
@@ -51,7 +51,7 @@
   function clampI(v, lo, hi, d) { v = Number.isFinite(+v) ? Math.round(+v) : d; return Math.max(lo, Math.min(hi, v)) }
   function clampF(v, lo, hi, d) { v = Number.isFinite(+v) ? +v : d; return Math.max(lo, Math.min(hi, v)) }
   function validSrc(c, s) { return s === PULSE || (s >= 0 && s < c.l.length) }
-  function validDst(c, d) { return (d >= 1 && d <= 5) || (d >= 16 && d < 16 + c.l.length) || (d >= 32 && d < 32 + c.l.length) }
+  function validDst(c, d) { return (d >= 1 && d <= 5) || d === 48 || d === 49 || (d >= 16 && d < 16 + c.l.length) || (d >= 32 && d < 32 + c.l.length) }
 
   // knob face like the page's knobs (52 px, thin arc); base = grey pointer at the set value when a cable moves it
   // rng = [lo, hi, color]: faint lines at the lowest and highest point the cable can move the knob to
@@ -84,6 +84,8 @@
 .lfo-kn .kv{font-family:var(--jura,Jura),sans-serif;font-weight:300;font-size:34px;line-height:30px;height:30px;margin-top:-3px;white-space:nowrap}
 .lfo-kn .kv small{font-size:.45em;margin-left:1px}
 .lfo-kn .kl{font-family:var(--gm,inherit);font-weight:200;font-size:10px;line-height:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim,#8E8E93);white-space:nowrap;margin-top:3px}
+.lfo-mini{flex-direction:row;width:auto;gap:4px;margin-left:8px;align-items:center}.lfo-mini .kd svg{width:22px!important;height:22px!important}.lfo-mini .kv{font-size:12px;line-height:1;height:auto;margin:0}.lfo-mini .kl{margin:0;font-size:9px}
+.lfo-vsl>.lfo-jack.in{left:50%;top:-8px;transform:translateX(-50%)}
 .lfo-tight .lfo-kn .kv{font-size:24px;line-height:22px;height:22px}
 .lfo-tight .lfo-kn{gap:2px}.lfo-tight .lfo-kn .kd svg{width:calc(var(--lfo-rh,105px) - 26px);height:calc(var(--lfo-rh,105px) - 26px)}
 .lfo-kn:focus-visible{outline:1px solid var(--c,#00AEEF);outline-offset:2px;border-radius:8px}
@@ -103,7 +105,7 @@
 .lfo-psh{position:absolute;left:6px;right:12px;top:6px;display:flex;gap:4px;align-items:center;z-index:1}
 .lfo-psh button{width:30px;height:22px;border:1px solid transparent;border-radius:6px;color:#8E8E93;display:flex;align-items:center;justify-content:center;background:#000}
 .lfo-psh button:hover{color:#fff}.lfo-psh button[aria-pressed=true]{border-color:#fff;color:#fff}
-.lfo-psh input{-webkit-appearance:none;appearance:none;flex:1;width:auto;height:22px;margin:0 0 0 10px;background:none;cursor:pointer}
+.lfo-psh input{-webkit-appearance:none;appearance:none;flex:1;width:auto;min-width:40px;height:22px;margin:0 0 0 10px;background:none;cursor:pointer}
 .lfo-psh input::-webkit-slider-runnable-track{height:1px;background:#fff}
 .lfo-psh input::-moz-range-track{height:1px;background:#fff}
 .lfo-psh input::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:10px;border-radius:50%;background:#fff;border:0;margin-top:-4.5px}
@@ -159,8 +161,8 @@
       }).join('');
       rows.innerHTML = h;
       const outs = [{ s: PULSE, col: '#fff' }].concat(cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;
-      o.pulse.innerHTML = `${stepHTML()}<div class="lfo-kn lfo-vsl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><i class="vl"></i><i class="vd"></i></div>
-        <div class="lfo-g" data-g="p"><canvas></canvas><div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"></div>
+      o.pulse.innerHTML = `${stepHTML()}<div class="lfo-kn lfo-vsl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><button class="lfo-jack in" data-in="49" aria-label="Pulse amount input"></button><i class="vl"></i><i class="vd"></i></div>
+        <div class="lfo-g" data-g="p"><canvas></canvas><div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"><div class="lfo-kn lfo-mini" data-kn="sw" tabindex="0" role="slider" aria-label="Swing" title="Swing: delays every other step"><div class="kd"></div><span class="kv"></span><span class="kl">swing</span></div></div>
         ${outs.map((x, i) => `<button class="lfo-jack out" data-out="${x.s}" style="color:${x.col};${m > 1 ? `top:${(t0 + i * sp + (sp < 18 ? 2 : 0)).toFixed(1)}px;` : ''}${sp < 18 ? 'width:12px;height:12px;right:-22px' : ''}" aria-label="${x.s === PULSE ? 'Pulse' : 'LFO'} output"></button>`).join('')}</div>`;
       const add = q('[data-a=add]'), cb = q('[data-a=col]');
       add.disabled = n >= MAX; cb.style.display = n ? '' : 'none'; cb.setAttribute('aria-pressed', cfg.col); cb.querySelector('span').textContent = cfg.col ? 'expand' : 'collapse';
@@ -215,6 +217,7 @@
       const k = el.dataset.kn, kd = el.querySelector('.kd'), kv = el.querySelector('.kv');
       let fr, txt, col = '#fff', base = null, rng = null;
       if (k === 'pa') { fr = cfg.p.a; txt = Math.round(cfg.p.a * 100) + '%' }
+      else if (k === 'sw') { fr = cfg.p.w; txt = String(Math.round(cfg.p.w * 100)); el.setAttribute('aria-valuetext', txt + '%') }
       else {
         const i = +k.slice(1), l = cfg.l[i]; if (!l) return; col = COLS[l.c];
         if (k[0] === 'r') { const e = effRate(i); fr = e / 12; txt = LBL[l.r]; if (hasIn(16 + i)) { base = l.r / 12; const A = range(16 + i); rng = [(l.r - 6 * A.a) / 12, (l.r + 6 * A.a) / 12, A.col] } el.setAttribute('aria-valuetext', LBL[l.r]) }
@@ -292,6 +295,7 @@
     function turn(el, dy, s) {
       const k = el.dataset.kn;
       if (k === 'pa') cfg.p.a = Math.max(0, Math.min(1, cfg.p.a + dy / (el.classList.contains('lfo-vsl') ? Math.max(40, el.offsetHeight - 10) : 150)));
+      else if (k === 'sw') cfg.p.w = Math.max(0, Math.min(1, cfg.p.w + dy / 150));
       else { const i = +k.slice(1), l = cfg.l[i]; if (!l) return;
         if (k[0] === 'r') { s.acc += dy; const n = Math.trunc(s.acc / 12); if (!n) return; s.acc -= n * 12; l.r = Math.max(0, Math.min(12, l.r + n)) }
         else l.a = Math.max(0, Math.min(1, l.a + dy / 150)) }
@@ -341,6 +345,7 @@
     return {
       load, get: () => clone(cfg), payload, refresh, offset, size, setStep, stepSel: () => stepSel, curStep: () => curStep,
       range,
+      hueEff: b => { if (eng && eng.hueEff) { if (eng.setHue) eng.setHue(b | 0); return eng.hueEff() } return (b | 0) & 255 },   // base hue + cables into the color wheel (dst 48)
       patched: d => { const w = cfg.pt.find(z => z[1] === d); return w ? srcCol(w[0]) : null },
       active: () => cfg.l.length > 0 || cfg.pt.length > 0,
     };

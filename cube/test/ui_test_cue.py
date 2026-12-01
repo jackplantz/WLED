@@ -75,7 +75,7 @@ with sync_playwright() as p:
     if pg.is_disabled('#redoB'):break
     pg.click('#redoB');pg.wait_for_timeout(120)
   ok(names()==n0 and pg.is_disabled('#redoB'),"redo walks forward again to the same cue %s"%names())
-  k=pg.locator('#knobs .knob').nth(0);v0=k.get_attribute('aria-valuenow');bb=k.bounding_box()
+  k=pg.locator('#knobs .knob').nth(0);v0=k.get_attribute('aria-valuenow');bb=k.locator('svg').bounding_box();bb={'x':bb['x']-4,'y':bb['y']-4}
   pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-10,steps=3);pg.mouse.move(bb['x']+30,bb['y']-30,steps=3);pg.mouse.up();pg.wait_for_timeout(300)
   v1=k.get_attribute('aria-valuenow');ok(v1!=v0 and ub()==(False,True),"knob drag changed the value and enabled undo, redo is off (%s -> %s)"%(v0,v1))
   a=len(posts());pg.click('#undoB');pg.wait_for_timeout(400)
@@ -106,7 +106,7 @@ with sync_playwright() as p:
   pg.click('#undoB');pg.wait_for_timeout(400);ok(names()==n1,"undo brings the removed item back %s"%names())
   # cue item knob edit in the editor is one step, name too
   pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(600)
-  ek=pg.locator('#eknobs .knob').nth(0);e0=ek.get_attribute('aria-valuenow');bb=ek.bounding_box()
+  ek=pg.locator('#eknobs .knob').nth(0);e0=ek.get_attribute('aria-valuenow');bb=ek.locator('svg').bounding_box();bb={'x':bb['x']-4,'y':bb['y']-4}
   pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-25,steps=5);pg.mouse.up();pg.wait_for_timeout(300)
   e1=ek.get_attribute('aria-valuenow');pg.click('#undoB');pg.wait_for_timeout(300)
   ok(e1!=e0 and ek.get_attribute('aria-valuenow')==e0,"editor knob change is undone while the editor is open (%s)"%ek.get_attribute('aria-valuenow'))

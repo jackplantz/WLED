@@ -33,8 +33,14 @@ with sync_playwright() as p:
   pg.evaluate(f"midiDebug.feed([0x99,{NOTE[13]},100])");pg.wait_for_timeout(600)
   ok(pg.evaluate("lfoDebug.inst().id")==id13,"pad 13 plays the item in pad 13")
   # open the controller
-  pg.click('#cueExp');pg.wait_for_timeout(600)
+  cx0=pg.evaluate("[...document.querySelectorAll('#cueTiles .mpad')].map(e=>{const r=e.getBoundingClientRect();return[Math.round(r.x),Math.round(r.y),Math.round(r.width)]})")
+  pg.click('#cueExp');pg.wait_for_timeout(700)
   ok(pg.is_visible('#padPanel') and pg.locator('#padPanel .pgrid .mpad').count()==16,"the arrow opens all 16 pads")
+  # the drawing is the strip slid up: the top row sits where the cue squares were, same size; LIVE / PREVIEW / SAVE stack
+  g=pg.evaluate("[...document.querySelectorAll('#padPanel .pgrid .mpad')].map(e=>{const r=e.getBoundingClientRect();return[Math.round(r.x),Math.round(r.y),Math.round(r.width)]})")
+  ok(len(g)==16 and g[0][0]==cx0[0][0] and g[3][0]==cx0[3][0] and g[0][2]==cx0[0][2] and g[4][1]>g[0][1] and abs(g[12][1]+g[12][2]-cx0[0][1]-cx0[0][2])<3,"pads line up with the cue squares; the bottom row ends where the strip did %s %s"%(g[:1]+g[12:13],cx0[:1]))
+  lv=pg.locator('#liveTile').bounding_box();pv=pg.locator('#previewTile').bounding_box();sa=pg.locator('#stripAct').bounding_box()
+  ok(abs(lv['x']-pv['x'])<2 and pv['y']>lv['y'] and sa['y']>pv['y'],"LIVE, PREVIEW and SAVE/CUE stack in the first column")
   ok(pg.locator('#padPanel .mknob').count()==8 and pg.locator('#padPanel .pside .sbtn').count()==10,"8 knobs and the side buttons")
   ok(pg.get_attribute('#padPanel .pgrid .mpad >> nth=0','data-pad')=='pA13' and pg.get_attribute('#padPanel .pgrid .mpad >> nth=12','data-pad')=='pA1',"laid out like the pad: 13 top left, 1 bottom left")
   # fixed knobs mirror the effect knobs, labels without numbers
@@ -55,7 +61,7 @@ with sync_playwright() as p:
   ok({w['s']:w['t'] for w in pg.evaluate("midiDebug.wires()")}.get('b7')=={'t':'id','v':'aAdd'},"REC is SAVE")
   # swap pads by dragging
   def dragto(a,bsel):
-    A=pg.locator(a).first.bounding_box();T=pg.locator(bsel).first.bounding_box()
+    pg.locator(a).first.scroll_into_view_if_needed();A=pg.locator(a).first.bounding_box();T=pg.locator(bsel).first.bounding_box()
     pg.mouse.move(A['x']+A['width']/2,A['y']+A['height']/2);pg.mouse.down();pg.mouse.move(T['x']+T['width']/2,T['y']+T['height']/2,steps=12);pg.mouse.up();pg.wait_for_timeout(400)
   dragto('#padPanel .mpad[data-pad="pA13"] canvas','#padPanel .mpad[data-pad="pA6"]')
   ok(pg.get_attribute('#padPanel .mpad[data-pad="pA6"] .ctile','data-id')==id13 and pg.locator('#padPanel .mpad[data-pad="pA13"] .pslot').count()==1,"dragging pad 13 onto empty pad 6 moves it")
