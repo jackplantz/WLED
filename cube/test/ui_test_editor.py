@@ -58,7 +58,7 @@ with sync_playwright() as p:
   ok(pg.locator('#pals .libd[data-fold="SIMPLE"] [data-pal="0"]').count()==1,"roots sits in SIMPLE")
   nm=pg.input_value('#pbName');pg.click('#pbEdit');pg.wait_for_timeout(200)
   ok(pg.input_value('#pbName')==nm+' edited',"preset edit makes '%s edited'"%nm)
-  w=pg.locator('#wheel').bounding_box();pg.mouse.click(w['x']+30,w['y']+88);pg.wait_for_timeout(300)
+  pg.locator('#wheel').scroll_into_view_if_needed();w=pg.locator('#wheel').bounding_box();pg.mouse.click(w['x']+30,w['y']+88);pg.wait_for_timeout(300)
   pg.click('#pbCancel');pg.wait_for_timeout(200)
   ok(pg.get_attribute('#pb','class') in ('',None),"cancel leaves edit mode")
   pg.locator('#colp').screenshot(path='/tmp/ed1.png')
