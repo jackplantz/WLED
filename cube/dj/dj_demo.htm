@@ -85,19 +85,19 @@ $('en').oninput=e=>{energy=e.target.value/100;$('enV').textContent=e.target.valu
 $('sp').oninput=e=>{dj.setSpeed(+e.target.value);$('spV').textContent=(+e.target.value).toFixed(2)};dj.setSpeed(.75);
 const MODES=[['subtle bob',{gT:0,sT:0,cT:0}],['full-body bob',{gT:1,sT:0,cT:0}],['subtle + sway',{gT:0,sT:1,cT:0}],['full-body + sway',{gT:1,sT:1,cT:0}],['crouch',{gT:0,sT:0,cT:1}],['crouch + sway',{gT:0,sT:1,cT:1}]];
 const DANCES=['hips','bounce','groove','pump','shimmy (new)','headbang (new)','twostep (new)','roll (new)'];
-const GEST=[['fist pump','pump'],['hands-up dance','dance'],['two-finger flick','flick'],['knob twiddle','twid'],['jog spin','spin'],['headphones L','phones','L'],['headphones R','phones','R']];
+const GEST=[['fist pump','pump'],['hands-up dance','dance'],['hand tilt','flick'],['finger flick','fflick'],['give me more','more'],['knob twiddle','twid'],['jog spin','spin'],['headphones L','phones','L'],['headphones R','phones','R'],['look at crowd (new)','look'],['check screen L (new)','screen','L'],['check screen R (new)','screen','R'],['crossfader cut (new)','xcut','L'],['point at crowd (new)','point','R'],['count-in 4-3-2-1 (new)','count','R'],['the drop (new)','drop']];
 const HANDS=[['knobs · jog R',['knobsL','recR']],['jog L · knobs',['recL','knobsR']],['both on knobs',['knobsL','knobsR']],['knobs · fader',['knobsL','fader']],['jog L · fader',['recL','fader']],['fader · jog R',['fader','recR']],['both jogs',['recL','recR']]];
 const mk=(id,list,fn)=>{$(id).innerHTML=list.map((x,i)=>`<button data-i="${i}">${Array.isArray(x)?x[0]:x}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('[data-i]');if(b)fn(+b.dataset.i,b)}};
 function mark(b,txt){document.querySelectorAll('#modes button,#dances button,#gest button,#auto').forEach(x=>x.setAttribute('aria-pressed',x===b));label=txt;$('now').textContent=txt}
-function hold(){dj.releaseEv();dj.debugSet({segEnd:1e9,noEv:true,spin:null})}
+function hold(){dropLoop=false;dj.releaseEv();dj.debugSet({segEnd:1e9,noEv:true,spin:null})}
 mk('modes',MODES,(i,b)=>{hold();dj.debugSet(Object.assign({move:'base'},MODES[i][1]));mark(b,MODES[i][0])});
 mk('dances',DANCES,(i,b)=>{hold();dj.debugSet({move:DANCES[i].split(' ')[0],cT:0});mark(b,DANCES[i])});
 mk('gest',GEST,(i,b)=>{hold();const k=GEST[i][1],now=performance.now()/1000;
  if(k==='spin'){dj.forcePair('recL','recR');dj.setKey('demo-spin',energy,now);setTimeout(()=>dj.debugSet({spin:{s:'R',b0:beatsNow()}}),500);spinLoop=true}
- else{spinLoop=false;dj.forceEv(k,GEST[i][2]||'L',now,beatsNow())}mark(b,GEST[i][0])});
+ else{spinLoop=false;dropLoop=k==='drop';if(k==='xcut')dj.forcePair('knobsL','fader');dj.forceEv(k,GEST[i][2]||'L',now,k==='drop'?Math.ceil(beatsNow()/4)*4:beatsNow())}mark(b,GEST[i][0])});
 mk('hands',HANDS,(i,b)=>{dj.forcePair(...HANDS[i][1]);document.querySelectorAll('#hands button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
-let spinLoop=false;
-$('auto').onclick=()=>{spinLoop=false;dj.releaseEv();dj.forcePair(null);dj.debugSet({segEnd:-1,noEv:false,spin:null});document.querySelectorAll('#hands button').forEach(x=>x.setAttribute('aria-pressed',false));mark($('auto'),'auto')};
+let spinLoop=false,dropLoop=false;
+$('auto').onclick=()=>{spinLoop=false;dropLoop=false;dj.releaseEv();dj.forcePair(null);dj.debugSet({segEnd:-1,noEv:false,spin:null});document.querySelectorAll('#hands button').forEach(x=>x.setAttribute('aria-pressed',false));mark($('auto'),'auto')};
 $('lights').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lightMode=+b.dataset.l;document.querySelectorAll('#lights button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 // lights: colours per edge sample
 function lights(beats){const ph=beats-Math.floor(beats),hit=Math.pow(1-ph,3);let i=0;
@@ -119,6 +119,7 @@ function frame(){const now=performance.now()/1000,beats=beatsNow();
  cam.position.set(Math.sin(az)*Math.cos(el)*dist,tgt.y+Math.sin(el)*dist,Math.cos(az)*Math.cos(el)*dist);cam.lookAt(tgt);
  lights(beats);dj.setKey('demo',energy,now);
  if(spinLoop&&!dj.state().spin&&Math.floor(beats)%4===0)dj.debugSet({spin:{s:'R',b0:beats}});
+ if(dropLoop&&!dj.state().ev)dj.forceEv('drop','L',now,Math.ceil(beats/4)*4);   // the drop repeats every bar or two
  dj.update(now,beats,energy);
  $('bt').textContent=Math.floor(beats)%4+1;
  ren.render(scene,cam);requestAnimationFrame(frame)}
