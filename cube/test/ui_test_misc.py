@@ -16,7 +16,7 @@ with sync_playwright() as p:
   ok(sb['x']>=eb['x']+eb['width']*0.5 and sb['y']<lb['y']+lb['height']/2,"3 sits up and right of the E")
   ok(pg.locator('#hint').count()==0,"hint text is gone")
   mb=pg.locator('#modeLbl').bounding_box()
-  ok(abs(mb['x']-lb['x'])<3 and 0<=mb['y']-(lb['y']+lb['height'])<30,"mode label right under the logo, left aligned (%s vs %s)"%(mb,lb))
+  ok(abs(mb['x']+mb['width']-lb['x']-lb['width'])<5 and 0<=mb['y']-(lb['y']+lb['height'])<30,"mode label right under the logo, right edges aligned (%s vs %s)"%(mb,lb))
   ok(mb['height']>=12,"mode label is bigger")
   # tab alignment
   nav=lambda:pg.locator('nav').bounding_box()

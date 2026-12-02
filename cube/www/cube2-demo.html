@@ -31,7 +31,7 @@ button{cursor:pointer;text-align:inherit;text-transform:inherit;letter-spacing:i
 /* ---------- top row ---------- */
 header{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--gap);padding:12px 24px 0;min-height:36px;align-items:baseline}
 .hl{display:flex;align-items:baseline;gap:26px;min-width:0}
-.logo{font-family:var(--jura);font-weight:300;font-size:24px;line-height:24px;width:98px;display:flex;justify-content:space-between;flex:none}
+.logo{font-family:var(--jura);font-weight:300;font-size:28px;line-height:28px;width:114px;display:flex;justify-content:space-between;flex:none}
 .up{position:relative;top:-6.7px}
 #info{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:.6em;align-items:baseline}
 #info button{color:var(--ink);border-bottom:1px solid transparent;padding:4px 0;margin:-4px 0}
@@ -265,7 +265,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}.tile .
 #padPanel .mside{position:relative;flex:1;max-height:44px}
 #padPanel .sbtn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;height:100%;border:1px solid var(--line);border-radius:8px;font-size:9px;color:#fff;background:#000;padding:0 2px;line-height:1.1}
 #padPanel .sbtn[data-bank]{color:var(--pc,#fff)}
-#modeLbl{position:absolute;left:16px;top:2px;z-index:5;font-size:15px;letter-spacing:.2em;color:var(--r);pointer-events:none}
+#modeLbl{position:absolute;left:16px;top:4px;margin-right:-.2em;z-index:5;font-size:15px;letter-spacing:.2em;color:var(--r);pointer-events:none}
 #stage.preview #modeLbl{color:var(--y)}
 /* AI: end */
 #liveFx{display:none;font-size:9px;color:var(--dim);max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -591,7 +591,7 @@ body.sbc header label.up{visibility:hidden}
 /* collapsed sidebar: no search column, so the tabs sit on the right edge; CUBE3 superscript */
 body.sbc header{grid-template-columns:minmax(0,1fr) 0;column-gap:0}
 body.sbc header label.up{display:none}
-.logo .lE{position:relative}.logo sup{position:absolute;left:100%;top:-3px;font-size:11px;line-height:1;margin-left:1px}
+.logo .lE{position:relative}.logo sup{position:absolute;left:100%;top:-8px;font-size:12px;line-height:1;margin-left:4px}
 /* AI: end */
 header label.up{display:flex;align-items:baseline;gap:12px}
 #srch{flex:1;min-width:0}
@@ -5586,6 +5586,9 @@ $('playL').addEventListener('pointerdown',e=>{playDrag={y:e.clientY,i0:PLAY_N.in
 addEventListener('pointermove',e=>{if(!playDrag)return;const dy=playDrag.y-e.clientY;if(Math.abs(dy)>3)playDrag.moved=true;if(!playDrag.moved)return;const i=Math.max(0,Math.min(PLAY_N.length-1,playDrag.i0+Math.round(dy/24)));if(PLAY_N[i]!==playN){playN=PLAY_N[i];store.set('v2.playN',playN);const L=4*playN;playAt=(Math.floor(nowBeats()/L)+1)*L;showPlay()}});
 addEventListener('pointerup',()=>{if(playDrag)setTimeout(()=>{playDrag=null},0)});
 setInterval(playTick,20);showPlay();
+// LIVE / PREVIEW ends where the CUBE logo ends (Dec 2)
+function placeModeLbl(){const L=document.querySelector('.logo'),S=$('stage'),m=$('modeLbl');if(!L||!S||!m)return;const lr=L.getBoundingClientRect(),sr=S.getBoundingClientRect(),ls=parseFloat(getComputedStyle(m).letterSpacing)||0;m.style.left=Math.round(lr.right-sr.left-m.offsetWidth+ls)+'px'}
+placeModeLbl();addEventListener('resize',placeModeLbl);new MutationObserver(placeModeLbl).observe($('modeLbl'),{childList:true,characterData:true,subtree:true});if(document.fonts&&document.fonts.ready)document.fonts.ready.then(placeModeLbl);
 // AI: end
 // crossfade of the page's own cube: xf = {x: copy of the item that was playing (with its colors), t0, dur}
 let xf=null,xfRun=null,xfBuf=null;
