@@ -4244,7 +4244,7 @@ gl_FragColor=vec4(c,1.);}`;
     const MOVES = ['nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
-    const st = { gW: 0, gT: 0, gPh: -1, ev: null, evBar: -1, twidKnob: null, move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
+    const st = { gW: 0, gT: 0, segEnd: -1, ev: null, evBar: -1, twidKnob: null, move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
     for (const s of ['L', 'R']) { const p = HT[st.pair[s === 'L' ? 0 : 1]](); st.hand[s] = { from: p.clone(), to: p.clone(), t0: -1, name: st.pair[s === 'L' ? 0 : 1] } }
     let rnd = 1;
     const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 };
@@ -4345,7 +4345,10 @@ gl_FragColor=vec4(c,1.);}`;
       const beatDip = Math.pow(Math.cos(Math.PI * ph), 2);          // 1 on the beat, 0 on the off-beat
       const m = st.move, amp = .35 + .65 * E;
       // the base groove alternates every 8 bars between the head-and-knees bob and the whole-body version (hips sway, shoulders counter-turn)
-      { const ph8 = Math.floor(beats / 32); if (ph8 !== st.gPh) { st.gPh = ph8; rnd = hash(ph8 * 7727 + 3); st.gT = rand() < .5 ? 0 : 1 } st.gW += ((st.gT || 0) - st.gW) * .02 }
+      // each dance segment (base groove and move) lasts a random 4..16 bars
+      if (beats >= st.segEnd || beats < st.segEnd - 80) { rnd = hash(Math.floor(beats) * 7727 + 3); st.gT = rand() < .5 ? 0 : 1; st.segEnd = Math.floor(beats / 4) * 4 + 4 * (4 + Math.floor(rand() * 13));
+        const hi = E > .5; st.move = hi ? MOVES[2 + Math.floor(rand() * 3)] : MOVES[Math.floor(rand() * 3)] }
+      st.gW += ((st.gT || 0) - st.gW) * .02;
       const gW = st.gW;
       let bounce = .012 + .006 * gW, nod = .12, sway = .025 * gW, twist = .07 * gW, lean = .2, swayS = Math.sin(Math.PI * b2);
       if (m === 'nod') { nod = .16 }
@@ -4379,7 +4382,7 @@ gl_FragColor=vec4(c,1.);}`;
         if (!st.ev) {
           if (bar % 8 === 4 && r1 < .18 + .12 * E) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
           else if (bar % 8 === 0 && r2 < .22 + .18 * E) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
-          else if (r4 < .12) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 2 }; setHand(free, 'flick' + free, now) }
+          else if (r4 < .12) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'flick' + free, now) }
           else if (r5 < .25) { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid', now) }
           else if (r6 < .35) { const pr = GEAR[Math.floor(rand() * GEAR.length)]; st.pair = pr; setHand('L', pr[0], now); setHand('R', pr[1], now) } } }
       if (st.ev && beats - st.ev.b0 >= st.ev.len) { const ss = st.ev.s; st.ev = null; for (const s of ss) setHand(s, st.pair[s === 'L' ? 0 : 1], now) }
@@ -4390,7 +4393,10 @@ gl_FragColor=vec4(c,1.);}`;
         if (h.name.startsWith('air')) p.y += (st.ev && st.ev.kind === 'pump' ? .11 : .08 * E) * beatDip;
         if (h.name.startsWith('knobs')) p.x += .012 * Math.sin(now * 1.7 + k), p.z += .01 * Math.sin(now * 1.1 + k);
         if (h.name.startsWith('rec') && st.spin && st.spin.s === s && spinK >= 0) { const a = Math.sin(Math.PI * spinK) * .9, c = HT[h.name](), pc = platters[s === 'L' ? 0 : 1].position; const r = Math.hypot(c.x - pc.x, c.z - pc.z), a0 = Math.atan2(c.z - pc.z, c.x - pc.x) + a * k; p.x = pc.x + r * Math.cos(a0); p.z = pc.z + r * Math.sin(a0) }
-        if (h.name.startsWith('rec')) p.y += .03 * beatDip * (1 - E) * .3;
+        if (h.name.startsWith('rec')) { p.y += .03 * beatDip * (1 - E) * .3;
+          if (!(st.spin && st.spin.s === s && spinK >= 0)) { const pc = platters[s === 'L' ? 0 : 1].position, c = p.clone(), r = Math.hypot(c.x - pc.x, c.z - pc.z),   // drift round the rim, nudging and dragging
+            a0 = Math.atan2(c.z - pc.z, c.x - pc.x) + .45 * Math.sin(beats * Math.PI / 4 + k) + .12 * Math.sin(beats * Math.PI * 1.5), rr = r * (1 - .25 * (.5 + .5 * Math.sin(beats * Math.PI / 3 + 1)));
+            p.x = pc.x + rr * Math.cos(a0); p.z = pc.z + rr * Math.sin(a0) } }
         const ear = h.name.startsWith('ear'), air = h.name.startsWith('air'), tw = h.name === 'twid', dn = h.name.startsWith('dance'), fl = h.name.startsWith('flick');
         if (dn) { const sw = Math.sin(Math.PI * beats + (k > 0 ? 0 : Math.PI)); p.y += .09 * beatDip * (k > 0 ? 1 : -1) * Math.sin(Math.PI * beats); p.x += .05 * sw; p.z += .03 * Math.cos(Math.PI * beats) }   // hands swing in time, alternating
         if (fl) p.y += .05 * beatDip;
