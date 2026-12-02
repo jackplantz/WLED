@@ -18,21 +18,22 @@ while (p < tok.length) {
   else if (w === 'pulse') { var s = num(), k = num(), a2 = num(); e.setPulse(s, k, a2); }
   else if (w === 'seq') { var sm = num(), sv = []; for (var j2 = 0; j2 < sm; j2++) sv.push(num()); e.setSeq(sv); }
   else if (w === 'swing') e.setSwing(num());
+  else if (w === 'drums') e.setDrums(num());
   else if (w === 'hue') e.setHue(num());
   else if (w === 'patches') { var m = num(), pr = []; for (var j = 0; j < m; j++) { var s1 = num(), d1 = num(); pr.push([s1, d1]); } e.setPatches(pr); }
   else if (w === 'F') {
     var b = num(), r2 = num(); e.step(b, r2);
     var v = []; for (var q = 0; q < 6; q++) v.push(e.out(q));
     v.push(e.out(6)); for (var d = 1; d <= 5; d++) v.push(e.knobOffset(d));
-    v.push(e.stepIdx(), e.hueOffset(), e.hueEff(), e.pulseAmp());
-    for (var z = 0; z < 16; z++) {
-      var diff = Math.abs(v[z] - cpp[fi * 16 + z]); if (!(diff <= tol)) { bad++; if (bad <= 8) console.log('MISMATCH scenario ' + scen + ' frame ' + fi + ' ch ' + z + ' js ' + v[z] + ' cpp ' + cpp[fi * 16 + z]); }
+    v.push(e.stepIdx(), e.hueOffset(), e.hueEff(), e.pulseAmp()); v.push(e.out(7), e.out(8), e.out(9));
+    for (var z = 0; z < 19; z++) {
+      var diff = Math.abs(v[z] - cpp[fi * 19 + z]); if (!(diff <= tol)) { bad++; if (bad <= 8) console.log('MISMATCH scenario ' + scen + ' frame ' + fi + ' ch ' + z + ' js ' + v[z] + ' cpp ' + cpp[fi * 19 + z]); }
       if (diff > worst) worst = diff;
     }
     fi++; frames++;
   } else { console.log('bad token ' + w); process.exit(2); }
 }
-if (fi * 16 !== cpp.length) { console.log('frame count mismatch ' + fi + ' vs ' + cpp.length / 16); process.exit(1); }
+if (fi * 19 !== cpp.length) { console.log('frame count mismatch ' + fi + ' vs ' + cpp.length / 19); process.exit(1); }
 console.log('lfo parity: ' + (scen + 1) + ' scenarios, ' + frames + ' frames, worst diff ' + worst.toExponential(2) + ', ' + (bad ? bad + ' MISMATCHES' : 'OK'));
 process.exit(bad ? 1 : 0);
 // AI: end

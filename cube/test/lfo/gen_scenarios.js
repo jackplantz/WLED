@@ -13,6 +13,7 @@ function run(name, o) {
   if (o.lv) for (var lq = 0; lq < o.lv.length; lq++) out.push('lvl ' + lq + ' ' + o.lv[lq].toFixed(4));
   out.push('pulse ' + o.ps + ' ' + o.pk.toFixed(4) + ' ' + o.pa.toFixed(4));
   if (o.sw != null) out.push('swing ' + o.sw.toFixed(4));
+  if (o.dm != null) out.push('drums ' + o.dm);
   if (o.hue != null) out.push('hue ' + o.hue);
   if (o.seq) out.push('seq ' + o.seq.length + ' ' + o.seq.join(' '));
   out.push('patches ' + o.pt.length + ' ' + o.pt.map(function (p) { return p[0] + ' ' + p[1]; }).join(' '));
@@ -121,6 +122,29 @@ for (var q4 = 0; q4 < 6; q4++) {
   var n4 = ri(1, 6), o4 = { n: n4, w: [], r: [], a: [], lv: [], ps: ri(0, 4), pk: R(), pa: R(), pt: rndPatches(n4, ri(1, 20), true), bpm: 60 + R() * 200, rate: RATES[ri(0, RATES.length - 1)], change: true, frames: 2400 };
   for (var i4 = 0; i4 < n4; i4++) { o4.w.push(ri(0, 6)); o4.r.push(ri(0, 12)); o4.a.push(R()); o4.lv.push(R()); }
   run('randlvl' + q4, o4);
+}
+// drum-pattern sources (7 kick, 8 snare, 9 hats; mask pls.d): each alone, all three, swing, every pulse shape, and cabled to a knob, hue, LFO amp / freq, pulse amount
+[1, 2, 4, 7].forEach(function (dm) {
+  run('drums' + dm, { n: 1, w: [0], r: [6], a: [0.6], ps: 0, pk: 0.5, pa: 1, pt: [[7, 1], [8, 2], [9, 3]], dm: dm, bpm: 126, rate: 1, frames: 1200 });
+  run('drumsrate' + dm, { n: 1, w: [0], r: [6], a: [0.6], ps: 3, pk: 0.3, pa: 0.8, pt: [[7, 1], [8, 2], [9, 3]], dm: dm, bpm: 140, rate: 4, frames: 800, jump: true });
+});
+[0, 0.25, 0.5, 1].forEach(function (sw) {
+  run('drumswing', { n: 0, w: [], r: [], a: [], ps: 0, pk: 0.6, pa: 0.9, pt: [[9, 1], [7, 2], [8, 3]], dm: 7, sw: sw, bpm: 120, rate: 1, frames: 1200 });
+});
+for (var sd = 0; sd < 5; sd++) [0, 0.5, 1].forEach(function (kk) {
+  run('drumshape' + sd, { n: 0, w: [], r: [], a: [], ps: sd, pk: kk, pa: 0.7, pt: [[7, 1], [8, 2], [9, 3]], dm: 7, sw: kk * 0.6, bpm: 128, rate: 2, frames: 800 });
+});
+run('drums-knob', { n: 1, w: [0], r: [6], a: [0.6], ps: 0, pk: 0.5, pa: 1, pt: [[7, 1], [8, 1], [9, 2]], dm: 7, bpm: 126, rate: 1, frames: 1200 });
+run('drums-hue', { n: 0, w: [], r: [], a: [], ps: 1, pk: 0.5, pa: 1, pt: [[7, 48], [9, 48]], dm: 5, hue: 20, sw: 0.4, bpm: 126, rate: 1, frames: 1200 });
+run('drums-lfoamp', { n: 2, w: [0, 4], r: [5, 8], a: [0.5, 0.7], ps: 0, pk: 0.5, pa: 1, pt: [[7, 32], [8, 33], [9, 16], [0, 1]], dm: 7, bpm: 126, rate: 1, frames: 1200 });
+run('drums-pamp', { n: 1, w: [2], r: [6], a: [1], ps: 0, pk: 0.5, pa: 0.5, pt: [[7, 49], [9, 49], [6, 1], [7, 2]], dm: 7, bpm: 126, rate: 2, frames: 1200, seq: SEQS.vary });
+run('drums-masked', { n: 1, w: [0], r: [6], a: [0.6], ps: 0, pk: 0.5, pa: 1, pt: [[7, 1], [8, 2], [9, 3]], dm: 2, bpm: 126, rate: 1, frames: 400 });
+run('drums-nocable', { n: 1, w: [0], r: [6], a: [0.6], ps: 0, pk: 0.5, pa: 1, pt: [[0, 1]], dm: 7, bpm: 126, rate: 1, frames: 400 });
+for (var q5 = 0; q5 < 8; q5++) {
+  var n5 = ri(1, 6), nc5 = ri(2, 12), o5 = { n: n5, w: [], r: [], a: [], ps: ri(0, 4), pk: R(), pa: R(), pt: [], dm: ri(1, 7), sw: q5 % 2 ? R() : 0, bpm: 60 + R() * 200, rate: RATES[ri(0, RATES.length - 1)], change: true, jump: q5 % 3 === 0, frames: 3600 };
+  for (var c5 = 0; c5 < nc5; c5++) { var dd = ri(0, 3); o5.pt.push([ri(7, 9), dd === 0 ? ri(1, 5) : (dd === 1 ? 16 + ri(0, 5) : (dd === 2 ? 32 + ri(0, 5) : 48 + ri(0, 1)))]); }
+  for (var i5 = 0; i5 < n5; i5++) { o5.w.push(ri(0, 6)); o5.r.push(ri(0, 12)); o5.a.push(R()); }
+  run('randdrums' + q5, o5);
 }
 console.log(out.join('\n'));
 // AI: end
