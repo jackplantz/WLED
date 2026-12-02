@@ -21,7 +21,7 @@ with sync_playwright() as p:
   ok(cols==['#00AEEF','#2FD36B'],"rows are in the LFO colors, in order %s"%cols)
   ok('sine, saw down' in pg.locator(t0+' >> .lfoic').get_attribute('aria-label') and pg.locator(t0+' >> .lfoic').get_attribute('aria-label').startswith('2 LFOs'),"aria-label describes the LFOs")
   ok(pg.locator(t1+' >> .lfoic').count()==0,"item without LFOs shows no LFO icon")
-  ok(pg.locator(t0+' >> .colic').count()==1 and pg.locator(t0+' >> .colic circle').count()==7,"color icon: 3 + 3 glow circles + accent dot")
+  ok(pg.locator(t0+' >> .colic').count()==1 and pg.locator(t0+' >> .colic circle:not(.ov)').count()==7,"color icon: 3 + 3 glow circles + accent dot (plus overlap blobs for extra colors)")
   ok(pg.locator(t0+' >> .colic circle.acc').count()==1 and pg.locator(t0+' >> .colic g[filter]').count()==1,"accent dot and blurred glow present")
   ok((pg.locator(t0+' >> .colic').get_attribute('aria-label') or '').startswith('Colors: '),"color aria-label")
   bb=pg.locator(t0).bounding_box();lb=pg.locator(t0+' >> .lfoic').bounding_box();cb=pg.locator(t0+' >> .colic').bounding_box()

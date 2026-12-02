@@ -32,7 +32,7 @@ with sync_playwright() as p:
     if h and h.get("face") is not None:break
   a=len(posts());pg.mouse.click(box['x']+q[0],box['y']+q[1]);pg.wait_for_timeout(500);t=touches(a)
   ok(len(t)==1 and isinstance(t[0],list) and len(t[0])==4,"face tap on older firmware sends its 4 edges")
-  ok(pg.locator('#hint').inner_text().upper().startswith('FACE'),"hint names the face")
+  ok(pg.locator('#hint').count()==0,"no hint text on the stage")   # AI: the hint line was removed (Dec 2)
   # settings toggle
   pg.click('[data-tab="layout"]');pg.wait_for_timeout(300);pg.click('#touchOn');pg.wait_for_timeout(200)
   ok(pg.get_attribute('#touchOn','aria-pressed')=='false',"settings toggle turns touch effects off")

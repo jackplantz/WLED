@@ -57,7 +57,6 @@ nav{margin-left:auto;display:flex;gap:28px;flex:none}
 main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var(--gap);padding:0 24px 0 8px;min-height:0}
 #stage{position:relative;min-height:0;touch-action:none;overflow:hidden}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-#hint{position:absolute;left:16px;top:10px;color:var(--dim);pointer-events:none}
 #toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);color:var(--ink);pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap}
 #toast.on{opacity:1}
 /* bottom-left: BPM + tap/free toggle (CUE button goes to their right later) */
@@ -90,13 +89,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var
 :root{--sq:105px}
 #bpmBox{position:relative;width:var(--sq);height:var(--sq);padding:0;display:block}
 #bpmBox #bpmK{position:absolute !important;left:4px !important;top:4px !important;right:auto !important;bottom:auto !important;transform:scale(.5) !important;transform-origin:left top !important}
-#tapBox{position:absolute;right:7px;top:7px;width:30px;height:20px;border:1px solid #3A3A40;border-radius:5px;font-size:9px;letter-spacing:.12em;color:#fff;background:#000;padding:0;display:flex;align-items:center;justify-content:center}
+#tapBox{position:absolute;right:7px;top:7px;width:28px;height:28px;border:1px solid #3A3A40;border-radius:7px;font-size:9px;letter-spacing:0;color:#fff;background:#000;padding:0;display:flex;align-items:center;justify-content:center}
 #tapBox.tapon{animation:tapb var(--beat,.469s) ease-out infinite}
 @keyframes tapb{0%{border-color:var(--y)}60%{border-color:#000}100%{border-color:#000}}
 #tapBox:active{background:#222}
-#bpmBox .bnum{position:absolute;left:9px;bottom:20px;display:flex;align-items:flex-end;gap:5px}
-#bpmBox .bside{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9px;color:var(--dim);line-height:1;padding-bottom:1px}
-#srcBox{position:static !important;width:18px !important;height:20px !important;border-radius:5px;display:flex;align-items:center;justify-content:center;color:var(--dim);background:none;padding:0}
+#bpmBox .bnum{position:absolute;left:9px;bottom:20px;display:flex;align-items:baseline;gap:5px}
+#bpmBox .bside{display:flex;font-size:9px;color:var(--dim);line-height:1}
+/* mic: a square of the same size as TAP, right under it */
+#srcBox{position:absolute !important;right:7px !important;top:39px !important;width:28px !important;height:28px !important;border:1px solid #3A3A40;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--dim);background:#000;padding:0}
 #srcBox[data-src=mic]{color:var(--y)}
 #phaseSl{position:absolute;left:9px;right:9px;bottom:7px;height:10px;cursor:ew-resize;touch-action:none}
 #phaseSl .pl{position:absolute;left:0;right:0;top:4.5px;height:1px;background:#fff}
@@ -259,7 +259,7 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none}.tile .
 #padPanel .mside{position:relative;flex:1;max-height:44px}
 #padPanel .sbtn{display:flex;align-items:center;justify-content:center;text-align:center;width:100%;height:100%;border:1px solid var(--line);border-radius:8px;font-size:9px;color:#fff;background:#000;padding:0 2px;line-height:1.1}
 #padPanel .sbtn[data-bank]{color:var(--pc,#fff)}
-#modeLbl{position:absolute;left:16px;top:84px;z-index:5;font-size:12px;letter-spacing:.2em;color:var(--r);pointer-events:none}
+#modeLbl{position:absolute;left:16px;top:2px;z-index:5;font-size:15px;letter-spacing:.2em;color:var(--r);pointer-events:none}
 #stage.preview #modeLbl{color:var(--y)}
 /* AI: end */
 #liveFx{display:none;font-size:9px;color:var(--dim);max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -304,9 +304,9 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
 /* AI: end */
 /* ---------- v2: zoom edit view ---------- */
 #stage.editing>#cv{transform:scale(.55) translateY(-14%);filter:brightness(.35) blur(1.5px);pointer-events:none}
-#stage.editing #ctl,#stage.editing #hint{opacity:0;pointer-events:none}
+#stage.editing #ctl{opacity:0;pointer-events:none}
 #stage.editing #tempo{z-index:30}   /* timing stays reachable in the cue item editor: it is saved per item */
-#tempo,#ctl,#hint{transition:opacity .3s}
+#tempo,#ctl{transition:opacity .3s}
 #edit{position:absolute;inset:0 0 var(--strip) 0;display:none;opacity:0;transition:opacity .35s}
 #stage.editing #edit{display:block}#stage.editing.shown #edit{opacity:1}
 #stage #ecv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
@@ -539,7 +539,6 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
  #colTab{top:8px}#colTab[aria-expanded=true]{right:min(280px,80vw)}#colp{width:min(280px,80vw);bottom:0}
  #edit{inset:0}
  #ctl{overflow-x:auto;max-width:100%;padding-bottom:2px}
- #hint{display:none}
  #side{margin-top:12px}
  .pane{overflow:visible}
  #conn{left:16px;top:96px}
@@ -554,6 +553,12 @@ body.sbc #stage{--sw:0px}
 body.sbc main{grid-template-columns:minmax(0,1fr) 0;column-gap:0}
 body.sbc #side{display:none}
 body.sbc header label.up{visibility:hidden}
+/* AI: below section was generated by an AI */
+/* collapsed sidebar: no search column, so the tabs sit on the right edge; CUBE3 superscript */
+body.sbc header{grid-template-columns:minmax(0,1fr) 0;column-gap:0}
+body.sbc header label.up{display:none}
+.logo .lE{position:relative}.logo sup{position:absolute;left:100%;top:-3px;font-size:11px;line-height:1;margin-left:1px}
+/* AI: end */
 header label.up{display:flex;align-items:baseline;gap:12px}
 #srch{flex:1;min-width:0}
 #sideHd{flex:none;color:var(--dim);font-size:11px}#sideHd:hover{color:#fff}#sideHd .ar{font-family:var(--jura);font-size:16px;letter-spacing:0}
@@ -576,7 +581,7 @@ body:not(.sbc) #sideTab{display:none}
 </style></head><body>
 <header>
  <div class="hl">
-  <span class="logo" aria-label="CUBE"><span aria-hidden="true">C</span><span aria-hidden="true">U</span><span aria-hidden="true">B</span><span aria-hidden="true">E</span></span>
+  <span id="info" class="cap up"><span id="infoTxt">demo</span><button id="connBtn">connect</button><button id="liveBtn" aria-pressed="false" hidden>sim</button></span>
   <span id="info" class="cap up"><span id="infoTxt">demo</span><button id="connBtn">connect</button><button id="liveBtn" aria-pressed="false" hidden>sim</button><span class="dim"> · </span><button id="midiHd" title="Connect the SMC-PAD">smc-pad <span class="dim">not connected</span></button></span>
   <nav class="up" role="tablist" aria-label="Sections">
    <button class="tab cap" role="tab" data-tab="perform" aria-selected="true">perform</button>
@@ -594,7 +599,6 @@ body:not(.sbc) #sideTab{display:none}
 <main>
  <div id="stage">
   <canvas id="cv" aria-label="3D LED cube. Drag to orbit, tap an edge or corner to light it."></canvas>
-  <span id="hint" class="cap">drag to orbit · tap an edge</span>
   <span id="toast" class="cap" role="status" aria-live="polite"></span>
   <div id="lfoStack" aria-label="LFOs"></div>
   <div id="tempo">
@@ -605,7 +609,8 @@ body:not(.sbc) #sideTab{display:none}
     <div class="bwrap"><div id="bpmBox" role="group" aria-label="Tempo">
      <div id="bpmK"></div>
      <button id="tapBox" class="cap" aria-label="Tap tempo">tap</button>
-     <div class="bnum"><span id="bpmVal">120</span><span class="bside"><button id="srcBox" data-src="tap" aria-label="Follow the beat from the mic on the cube" title="Mic: follow the beat from the cube's mic"><svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><rect x="3.5" y="1" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1.5 7.5a4.5 4.5 0 0 0 9 0M6 12v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button><span class="cap">bpm</span></span></div>
+     <div class="bnum"><span id="bpmVal">120</span><span class="bside"><span class="cap">bpm</span></span></div>
+     <button id="srcBox" data-src="tap" aria-label="Follow the beat from the mic on the cube" title="Mic: follow the beat from the cube's mic"><svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><rect x="3.5" y="1" width="5" height="9" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M1.5 7.5a4.5 4.5 0 0 0 9 0M6 12v3" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg></button>
      <div id="phaseSl" data-short="phase" role="slider" tabindex="0" aria-label="Beat phase" aria-valuemin="-50" aria-valuemax="50" aria-valuenow="0"><i class="pl"></i><i class="pd"></i></div>
     </div></div>
     <!-- AI: end -->
@@ -735,6 +740,9 @@ body:not(.sbc) #sideTab{display:none}
     <input id="showName" maxlength="40" aria-label="Show name" spellcheck="false" placeholder="show name">
     <div class="row2"><button class="btn pri cap" id="shSave">save</button><button class="btn cap" id="shNew">new show</button></div>
     <div class="row2" style="margin-top:10px"><button class="btn cap" id="shExport">export file</button><label class="btn cap" id="shImportL">import file<input type="file" id="shImport" accept=".json,application/json" hidden></label></div>
+    <!-- AI: below section was generated by an AI -->
+    <div class="row2" style="margin-top:10px"><button class="btn cap" id="fxExport" title="Download the saved CUSTOM effects as a file">export effects</button><label class="btn cap" id="fxImportL" title="Add the effects from a file to CUSTOM">import effects<input type="file" id="fxImport" accept=".json,application/json" hidden></label></div>
+    <!-- AI: end -->
     <div class="row2" style="margin-top:10px"><button class="btn cap" id="shSync">sync to cube</button><button class="btn cap" id="shPull">load from cube</button></div>
     <p class="note" id="shMsg">Shows are kept on this device. Export a file to back one up or move it to the iPad.</p></div>
    <div class="sec"><h2 class="cap dim">saved shows</h2><div id="shList"></div></div>
@@ -3895,12 +3903,21 @@ function distinct3(st){const u=st.filter((c,i,a)=>a.indexOf(c)===i);if(u.length<
  const d=(a,b)=>{const x=hexRgb(a),y=hexRgb(b);return(x[0]-y[0])**2+(x[1]-y[1])**2+(x[2]-y[2])**2},ix=c=>st.indexOf(c);
  const b=u.reduce((m,c)=>d(c,u[0])>d(m,u[0])?c:m,u[1]),c=u.reduce((m,c)=>Math.min(d(c,u[0]),d(c,b))>Math.min(d(m,u[0]),d(m,b))?c:m,u[2]);
  return[u[0],b,c].sort((p,q)=>ix(p)-ix(q))}
+// AI: below section was generated by an AI
+// Venn layout (Jack, Dec 2): the 3 outer circles get the brightest / most saturated colors of the scheme (kept in scheme order); up to 3 more
+// colors fill the overlap zones, each in the zone between the two outer colors it is closest to in hue (one color per zone).
+function vennPick(st){const u=(st||[]).filter((c,i,a)=>a.indexOf(c)===i);if(u.length<3)return{outer:u.length?[u[0],u[u.length>1?1:0],u[u.length-1]]:['888888','888888','888888'],inner:[]};
+ const sc=c=>{const h=hexHsv(c);return h[2]*(.5+.5*h[1])},rk=u.slice().sort((a,b)=>sc(b)-sc(a)),outer=rk.slice(0,3).sort((a,b)=>u.indexOf(a)-u.indexOf(b));
+ const hd=(a,b)=>{const d=Math.abs(hexHsv(a)[0]-hexHsv(b)[0])%360;return d>180?360-d:d},Z=[[0,1],[0,2],[1,2]],free=[0,1,2],inner=[];
+ rk.slice(3,6).forEach(c=>{if(!free.length)return;let bz=free[0],bc=1e9;free.forEach(z=>{const k=hd(c,outer[Z[z][0]])+hd(c,outer[Z[z][1]]);if(k<bc){bc=k;bz=z}});free.splice(free.indexOf(bz),1);inner.push({c,z:bz})});
+ return{outer,inner}}
+// AI: end
 let cicN=0;
-window.cardColorIcon=function(stops,accent,size,label){size=size||22;const n=stops&&stops.length?stops.length:0,pick=n?distinct3(stops):['888888','888888','888888'],id='cci'+(++cicN),
- hx=c=>'#'+String(c).replace('#',''),A=hx(accent||'FFFFFF'),C=[[10,7.2],[6.4,13.2],[13.6,13.2]];
+window.cardColorIcon=function(stops,accent,size,label){size=size||22;const n=stops&&stops.length?stops.length:0,V=n?vennPick(stops):{outer:['888888','888888','888888'],inner:[]},pick=V.outer,id='cci'+(++cicN),
+ hx=c=>'#'+String(c).replace('#',''),A=hx(accent||'FFFFFF'),C=[[10,7.2],[6.4,13.2],[13.6,13.2]],OZ=[[6.9,9.9],[13.1,9.9],[10,15.4]];
  const circ=(f,extra)=>C.map((c,i)=>`<circle cx="${c[0]}" cy="${c[1]}" r="6.4" fill="${f(i)}"${extra||''}/>`).join('');
- return`<svg class="colic" viewBox="0 0 20 20" width="${size}" height="${size}" role="img" aria-label="${esc(label||'Colors')}" style="overflow:visible"><defs>${pick.map((c,i)=>`<radialGradient id="${id}g${i}"><stop offset="0" stop-color="${hx(c)}"/><stop offset="1" stop-color="${hx(c)}" stop-opacity=".15"/></radialGradient>`).join('')}<radialGradient id="${id}a"><stop offset="0" stop-color="${A}"/><stop offset="1" stop-color="${A}" stop-opacity="0"/></radialGradient><filter id="${id}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>`+
-  `<g class="glow" filter="url(#${id}b)" opacity=".7">${circ(i=>hx(pick[i]))}</g><g style="isolation:isolate">${circ(i=>`url(#${id}g${i})`,' style="mix-blend-mode:screen"')}</g><circle class="acc" cx="10" cy="11.2" r="2.4" fill="url(#${id}a)"/></svg>`};
+ return`<svg class="colic" viewBox="0 0 20 20" width="${size}" height="${size}" role="img" aria-label="${esc(label||'Colors')}" style="overflow:visible"><defs>${pick.map((c,i)=>`<radialGradient id="${id}g${i}"><stop offset="0" stop-color="${hx(c)}"/><stop offset="1" stop-color="${hx(c)}" stop-opacity=".15"/></radialGradient>`).join('')}${V.inner.map((o,i)=>`<radialGradient id="${id}o${i}"><stop offset="0" stop-color="${hx(o.c)}"/><stop offset="1" stop-color="${hx(o.c)}" stop-opacity="0"/></radialGradient>`).join('')}<radialGradient id="${id}a"><stop offset="0" stop-color="${A}"/><stop offset="1" stop-color="${A}" stop-opacity="0"/></radialGradient><filter id="${id}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>`+
+  `<g class="glow" filter="url(#${id}b)" opacity=".7">${circ(i=>hx(pick[i]))}</g><g style="isolation:isolate">${circ(i=>`url(#${id}g${i})`,' style="mix-blend-mode:screen"')}</g>${V.inner.map((o,i)=>`<circle class="ov" cx="${OZ[o.z][0]}" cy="${OZ[o.z][1]}" r="3" fill="url(#${id}o${i})" style="mix-blend-mode:screen"/>`).join('')}<circle class="acc" cx="10" cy="11.2" r="2.4" fill="url(#${id}a)"/></svg>`};
 function cardStops(x){const L=csrc(x);return palStops(x)||curStops(L)||L.col.slice(0,2)}
 function cardColName(x){const n=curName(csrc(x));return n==='palette'?'custom':n}
 function colorIcon(x,size){const L=csrc(x);return window.cardColorIcon(cardStops(x),L.col[2]||'FFFFFF',size,'Colors: '+cardColName(x))}
@@ -4080,11 +4097,13 @@ function iconCols(st){const L=(st||[]).map(c=>String(c).replace('#','').toUpperC
  const d=(a,b)=>{const p=hexRgb(a),q=hexRgb(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])},pick=[cand[0]];
  while(pick.length<3&&pick.length<cand.length){let best=null,bd=-1;cand.forEach(c=>{if(pick.includes(c))return;const m=Math.min(...pick.map(q=>d(c,q)));if(m>bd){bd=m;best=c}});pick.push(best)}
  pick.sort((a,b)=>cand.indexOf(a)-cand.indexOf(b));while(pick.length<3)pick.push(pick[pick.length-1]);return pick}
-window.colorIcon=function(stops,accent,size){size=size||48;const n=++ciN,cols=iconCols(stops),ac=String(accent||'FFFFFF').replace('#','').toUpperCase(),
+window.colorIcon=function(stops,accent,size){size=size||48;const n=++ciN,V=vennPick((stops||[]).map(c=>String(c).replace('#','').toUpperCase()).filter(c=>/^[0-9A-F]{6}$/.test(c))),cols=V.outer.length&&V.outer[0]!=='888888'||(stops&&stops.length)?V.outer:iconCols(stops),ac=String(accent||'FFFFFF').replace('#','').toUpperCase(),
  C=[[50,36],[36,60],[64,60]],R=28,
  g=cols.map((c,i)=>`<radialGradient id="ci${n}g${i}"><stop offset="0" stop-color="#${c}" stop-opacity="1"/><stop offset=".45" stop-color="#${c}" stop-opacity=".7"/><stop offset="1" stop-color="#${c}" stop-opacity="0"/></radialGradient>`).join(''),
- circ=C.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="url(#ci${n}g${i})" style="mix-blend-mode:screen"/>`).join('');
- return`<svg class="cicon" width="${size}" height="${size}" viewBox="0 0 100 100" style="isolation:isolate;display:block" aria-hidden="true"><defs>${g}<radialGradient id="ci${n}a"><stop offset="0" stop-color="#${ac}" stop-opacity="1"/><stop offset=".5" stop-color="#${ac}" stop-opacity=".75"/><stop offset="1" stop-color="#${ac}" stop-opacity="0"/></radialGradient><filter id="ci${n}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter></defs><g filter="url(#ci${n}b)" opacity=".65" style="mix-blend-mode:screen">${circ}</g>${circ}<circle cx="50" cy="52" r="9" fill="url(#ci${n}a)"/></svg>`};
+ circ=C.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="url(#ci${n}g${i})" style="mix-blend-mode:screen"/>`).join(''),
+ OZ=[[38,50],[62,50],[50,72]],ig=V.inner.map((o,i)=>`<radialGradient id="ci${n}o${i}"><stop offset="0" stop-color="#${o.c}"/><stop offset="1" stop-color="#${o.c}" stop-opacity="0"/></radialGradient>`).join(''),
+ ic=V.inner.map((o,i)=>`<circle cx="${OZ[o.z][0]}" cy="${OZ[o.z][1]}" r="14" fill="url(#ci${n}o${i})" style="mix-blend-mode:screen"/>`).join('');
+ return`<svg class="cicon" width="${size}" height="${size}" viewBox="0 0 100 100" style="isolation:isolate;display:block" aria-hidden="true"><defs>${g}${ig}<radialGradient id="ci${n}a"><stop offset="0" stop-color="#${ac}" stop-opacity="1"/><stop offset=".5" stop-color="#${ac}" stop-opacity=".75"/><stop offset="1" stop-color="#${ac}" stop-opacity="0"/></radialGradient><filter id="ci${n}b" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter></defs><g filter="url(#ci${n}b)" opacity=".65" style="mix-blend-mode:screen">${circ}</g>${circ}${ic}<circle cx="50" cy="52" r="9" fill="url(#ci${n}a)"/></svg>`};
 // view of the list: 'list' (as before) or 'icon' (3-wide grid of icons)
 let colView=store.get('v2.colView','list')==='icon'?'icon':'list';
 function setColView(v){colView=v==='icon'?'icon':'list';store.set('v2.colView',colView);$('colBar').querySelectorAll('[data-cview]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cview===colView));refreshColour()}
@@ -4096,7 +4115,7 @@ function palFoldsHTML(x,card){const lay=palLay(),op=store.get('v2.libFold',{}),h
    else if(s.lib!=null){attr=`data-lib="${s.lib}"`;nm=s.name}
    else{attr=`data-pal="${esc(s.id)}"`;nm=s.name+(cpMap[s.id]!=null?'':' ·');extra=`<button class="x cap" data-pdel="${esc(s.id)}" aria-label="Delete palette ${esc(s.name)}">✕</button>`}
    attr+=` data-pid="${esc(s.id)}"`;const acc=s.accent||x.col[2];
-   if(colView==='icon')return`<div class="pic" role="button" tabindex="0" ${attr} aria-pressed="${on}" title="${esc(nm)}">${colorIcon(s.colors,acc,60)}<span class="pn">${esc(s.lib!=null?LIB[s.lib].name:s.id==='0'?'roots':s.name)}</span>${extra}</div>`;
+   if(colView==='icon')return`<div class="pic" role="button" tabindex="0" ${attr} aria-pressed="${on}" title="${esc(nm)}">${window.colorIcon(s.colors,acc,60)}<span class="pn">${esc(s.lib!=null?LIB[s.lib].name:s.id==='0'?'roots':s.name)}</span>${extra}</div>`;
    return card(attr,on,nm,s.id==='0'?null:s.colors,acc,extra)}).join('');
   h+=`<details class="libd" data-fold="${esc(f.id)}"${isOpen||cur?' open':''}><summary class="libf"><span class="fn" data-fname="${esc(f.id)}" style="color:${foldColor(f)}" title="Double-click to rename">${esc(f.name)}</span>${user&&!infos.length?`<span class="fdel" role="button" tabindex="0" data-fdel="${esc(f.id)}" aria-label="Delete folder ${esc(f.name)}">×</span>`:''}<span class="dim">${infos.length}</span></summary>${infos.length?(colView==='icon'?`<div class="pgrid">${items}</div>`:items):'<p class="fempty">drop schemes here</p>'}</details>`});
  return h}
@@ -4142,7 +4161,11 @@ function paintSchemeIcons(){try{
  const set=(el,c)=>{if(!el)return;if(el.dataset.c0==null)el.dataset.c0=el.style.color;el.style.color=c||el.dataset.c0};
  const act=schemeFolderColor(colourSrc().pal);
  document.querySelectorAll('#folders .tile').forEach(t=>{if(t.dataset.touch!=null)return;let c=act;
-  if(t.dataset.cu){const cx=customs.find(z=>z.id===t.dataset.cu);if(cx&&cx.ownCol)c=schemeFolderColor(cx.pal)}set(t.querySelector('.tt .ti'),c)});
+  if(t.dataset.cu){const cx=customs.find(z=>z.id===t.dataset.cu);if(cx&&cx.ownCol)c=schemeFolderColor(cx.pal)}
+  // AI: below section was generated by an AI
+  else if(t.dataset.fx!=null){const d=CAT[+t.dataset.fx],dp=d&&d.p&&d.p.defaults&&d.p.defaults.pal;if(dp)c=schemeFolderColor(dp)||act}   // built-in effect with its own default palette (none today: all use pal 0 = the live look)
+  // AI: end
+  set(t.querySelector('.tt .ti'),c)});
  document.querySelectorAll('#cueTiles .ctile[data-id]').forEach(t=>{const x=inst(t.dataset.id);if(x)set(t.querySelector('.ti'),schemeFolderColor(csrc(x).pal))})}catch(e){}}
 window.paintSchemeIcons=paintSchemeIcons;
 {let pt=0;const mo=new MutationObserver(()=>{if(!pt)pt=requestAnimationFrame(()=>{pt=0;paintSchemeIcons()})});
@@ -4603,6 +4626,23 @@ function addCustom(src){if(!src)return;
  const x=Object.assign(clone(src),{id:'cu'+uid(),col:src.ownCol?src.col.slice():look().col.slice(),pal:src.ownCol?src.pal:look().pal,ownCol:true});
  const base=fxTitle(x).toLowerCase()+' edit';let name=base,n=1;while(customs.some(z=>z.name===name))name=base+' '+(++n);x.name=name;
  if(src.touch)x.touch=clone(src.touch);customs.unshift(x);saveCustoms();buildCustomFold();toast('saved to custom: '+name);return x}
+// AI: below section was generated by an AI
+// Export / import the saved CUSTOM effects as a file: {type:'cube-effects',v:1,effects:[...]}. Import merges into CUSTOM (new ids, " 2"/" 3" on a name clash) and leaves the show alone.
+function fxExport(){if(!customs.length){toast('no saved effects to export');return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({type:'cube-effects',v:1,effects:customs},null,1)],{type:'application/json'}));
+ a.download='cube-effects-'+new Date().toISOString().slice(0,10)+'.cubefx.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+ toast('exported '+customs.length+' effect'+(customs.length>1?'s':''))}
+function fxImportData(o){if(!o||o.type!=='cube-effects'||!Array.isArray(o.effects))return-1;
+ const ok=o.effects.filter(x=>x&&typeof x==='object'&&typeof x.fx==='string'&&(fxIdOf(x.fx)>=0||scName(x)!=null));if(!ok.length)return 0;
+ Undo.snap();const names=new Set(customs.map(z=>z.name)),add=[];
+ ok.forEach(x=>{const y=clone(x);y.id='cu'+uid();y.ownCol=true;if(!Array.isArray(y.col)||y.col.length<3)y.col=look().col.slice();if(y.pal==null)y.pal=look().pal;
+  let nm=String(y.name||'effect').slice(0,40),b=nm,n=1;while(names.has(nm))nm=b+' '+(++n);names.add(nm);y.name=nm;add.push(y)});
+ customs=add.concat(customs);saveCustoms();buildCustomFold();Undo.commit();return add.length}
+$('fxExport').onclick=fxExport;
+$('fxImport').onchange=async()=>{const f=$('fxImport').files[0];$('fxImport').value='';if(!f)return;let n;try{n=fxImportData(JSON.parse(await f.text()))}catch(e){n=-1}
+ toast(n>0?'imported '+n+' effect'+(n>1?'s':''):n===0?'no effects in that file':'that is not an effects file')};
+window.fxImportData=fxImportData;
+// AI: end
 function delCustom(id){customs=customs.filter(z=>z.id!==id);saveCustoms();buildCustomFold()}
 function pickCustom(id){const c=customs.find(z=>z.id===id);if(!c)return;
  const copy=()=>{const x=clone(c);x.id=uid();x.name=baseName(x);return x};
@@ -5122,7 +5162,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-touch]');i
 window.__touch={face(f){const bit=4>>(f>>1),side=f&1,ks=[0,1,2,3,4,5,6,7].filter(k=>((k&bit)!==0)===!!side);return R.project([0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4))},
  edge(e,t){const a=R.project(geo.cornerW[geo.edgeA[e]]),b=R.project(geo.cornerW[geo.edgeB[e]]);return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]},pick:(x,y)=>pick(x,y)};
 function tapped(h){
- if(h.edge!=null){selEdge=h.edge;$('hint').textContent=edgeText(h.edge).replace(/\.$/,'').toLowerCase()}else $('hint').textContent=h.face!=null?`face ${FACE_N[h.face]}`:`corner ${cname(h.corner)}`;
+ if(h.edge!=null)selEdge=h.edge;
  if(testMode==='edge'&&h.edge!=null){stopTest();T.edge();return}
  if(!touchOn){if(curTab!=='test'&&curTab!=='layout')toast('touch effects are off · turn them on in settings');return}
  // AI: touches play the selected touch effect in the accent color of what's playing (or of the palette being edited)
