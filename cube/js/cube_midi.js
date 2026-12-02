@@ -186,7 +186,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
       if (!drag) return; const el = tgtEl, k = el && keyOf(el), s = drag.s; mark(null); drag = null;
       if (k) {
         if (s[0] === 'p') o.padDrop && o.padDrop(s, el, k);
-        else { wires = wires.filter(w => w.s !== s); wires.push({ s, t: k }); save() }   // one cable per knob or button
+        else { wires = wires.filter(w => w.s !== s); wires.push({ s, t: k }); save(); o.changed && o.changed() }   // one cable per knob or button
       }
       commit();
     });
@@ -202,7 +202,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
       if (sel == null || !(e.key === 'Delete' || e.key === 'Backspace')) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
       e.preventDefault(); snap();
       if (sel[0] === 'p') o.padUnwire && o.padUnwire(sel.slice(1));
-      else { const i = +sel.slice(1), w = wires[i]; if (w && !(o.locked && o.locked(w.s))) { wires.splice(i, 1); save() } }
+      else { const i = +sel.slice(1), w = wires[i]; if (w && !(o.locked && o.locked(w.s))) { wires.splice(i, 1); save(); o.changed && o.changed() } }
       sel = null; commit();
     });
     function tick() { drawWires(); G.requestAnimationFrame(tick) }
