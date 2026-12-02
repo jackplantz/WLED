@@ -3,7 +3,7 @@
 'use strict';
 var fs = require('fs'), path = require('path');
 var L = require(path.join(__dirname, '../../js/cube_lfo.js'));
-var NCH = 28, tol = +(process.argv[4] || 1e-3);
+var NCH = 30, tol = +(process.argv[4] || 1e-3);
 var tok = fs.readFileSync(process.argv[2], 'utf8').split(/\s+/).filter(Boolean);
 var bin = fs.readFileSync(process.argv[3]);
 var cpp = new Float64Array(bin.buffer, bin.byteOffset, bin.length / 8);
@@ -27,7 +27,7 @@ while (p < tok.length) {
     var b = num(), r2 = num(); e.step(b, r2);
     var v = []; for (var q = 0; q < 6; q++) v.push(e.out(q));
     v.push(e.out(6)); for (var d = 1; d <= 5; d++) v.push(e.knobOffset(d));
-    v.push(e.stepIdx(), e.hueOffset(), e.hueEff(), e.pulseAmp()); v.push(e.out(7), e.out(8), e.out(9)); for (var mm = 0; mm < 7; mm++) v.push(e.mixOut(mm)); v.push(e.accOffset(), e.accEff());
+    v.push(e.stepIdx(), e.hueOffset(), e.hueEff(), e.pulseAmp()); v.push(e.out(7), e.out(8), e.out(9)); for (var mm = 0; mm < 7; mm++) v.push(e.mixOut(mm)); v.push(e.accOffset(), e.accEff()); v.push(Math.sin(2 * Math.PI * e.l[0].ph), Math.cos(2 * Math.PI * e.l[0].ph));
     for (var z = 0; z < NCH; z++) {
       var diff = Math.abs(v[z] - cpp[fi * NCH + z]); if (!(diff <= tol)) { bad++; if (bad <= 8) console.log('MISMATCH scenario ' + scen + ' frame ' + fi + ' ch ' + z + ' js ' + v[z] + ' cpp ' + cpp[fi * NCH + z]); }
       if (diff > worst) worst = diff;
