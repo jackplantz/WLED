@@ -61,6 +61,16 @@ with sync_playwright() as p:
   a=axes();ok(vis('#cornerLabels') and [x[0] for x in a]==['X','Y','Z'] and all(x[1]>3 for x in a),"X/Y/Z arrows visible in SETTINGS %s"%a)
   pg.click('[data-tab="perform"]');pg.wait_for_timeout(300);ok(not vis('#cornerLabels'),"corner markers hidden in PERFORM")
   pg.click('[data-tab="presets"]');ok(vis('#scFile') and vis('#scLoad') and vis('#scStat'),"script loading is in PRESETS")
+  # auto play (Dec 2): PLAY and the pad arrow share a square just left of CUT/FADE; it steps the cue every N bars
+  ab=pg.locator('#autoBox').bounding_box();gb=pg.locator('#go').bounding_box()
+  ok(abs(ab['x']+ab['width']+10-gb['x'])<=2 and pg.locator('#autoBox #playB').count()==1 and pg.locator('#autoBox #cueExp').count()==1,"PLAY over the pad arrow, just left of CUT/FADE")
+  for fx in ['9','12']:
+    t=pg.locator(f'#folders [data-fx="{fx}"]').first;t.scroll_into_view_if_needed();t.click();pg.wait_for_timeout(200);pg.click('#aCue');pg.wait_for_timeout(200)
+  l=pg.locator('#playL').bounding_box();pg.mouse.move(l['x']+10,l['y']+5);pg.mouse.down();pg.mouse.move(l['x']+10,l['y']+400,steps=12);pg.mouse.up();pg.wait_for_timeout(100)
+  ok(pg.inner_text('#playL').strip()=='1/4 bar',"bars bottom out at 1/4 (%s)"%pg.inner_text('#playL'))
+  pg.click('#playB');names=set()
+  for i in range(8): pg.wait_for_timeout(400);names.add(pg.inner_text('#actName'))
+  pg.click('#playB');ok(len(names)>=2,"PLAY steps through the cue %s"%names)
   ok(not errs,"no page errors %s"%errs[:2])
   b.close()
 print("FAILS",fails);raise SystemExit(1 if fails else 0)
