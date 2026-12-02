@@ -222,12 +222,12 @@ gl_FragColor=vec4(c,1.);}`;
     const MOVES = ['hips', 'nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
-    const st = { cW: 0, cT: 0, sW: 0, sT: 0, gW: 0, gT: 0, segEnd: -1, ev: null, evBar: -1, twidKnob: null, move: 'base', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
+    const st = { speed: .75, beatNow: 0, lastBeats: null, pend: null, cW: 0, cT: 0, sW: 0, sT: 0, gW: 0, gT: 0, segEnd: -1, ev: null, evBar: -1, twidKnob: null, move: 'base', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
     for (const s of ['L', 'R']) { const p = HT[st.pair[s === 'L' ? 0 : 1]](); st.hand[s] = { from: p.clone(), to: p.clone(), t0: -1, name: st.pair[s === 'L' ? 0 : 1] } }
     let rnd = 1;
     const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 };
     const rand = () => { rnd = Math.imul(rnd ^ (rnd >>> 15), 2246822507) >>> 0; rnd ^= rnd >>> 13; return (rnd >>> 0) / 4294967296 };
-    function setHand(s, name, now) { const h = st.hand[s]; if (h.name === name) return; h.from = handPos(s, now).clone(); h.to = null; h.name = name; h.t0 = now }
+    function setHand(s, name) { const h = st.hand[s]; if (h.name === name) return; h.from = handPos(s).clone(); h.to = null; h.name = name; h.t0 = st.beatNow }
     // choose a move and hands for a key (the playing effect); energetic music skews to the later entries
     function pick(key, energy, now) {
       rnd = hash(key) || 1; rand();
@@ -235,10 +235,10 @@ gl_FragColor=vec4(c,1.);}`;
       const fp = st.forced || pr; st.pair = fp; setHand('L', fp[0], now); setHand('R', fp[1], now);
     }
     const tmp = new T.Vector3();
-    function handPos(s, now) {
+    function handPos(s) {
       const h = st.hand[s], to = HT[h.name]();
       if (h.t0 < 0) return to;
-      const k = Math.min(1, (now - h.t0) / .45), e = k * k * (3 - 2 * k);
+      const k = Math.max(0, Math.min(1, (st.beatNow - h.t0) * st.speed / 1.2)), e = k * k * (3 - 2 * k);
       if (k >= 1) { h.t0 = -1; return to }
       return tmp.copy(h.from).lerp(to, e).add(new T.Vector3(0, Math.sin(Math.PI * e) * .08, -Math.sin(Math.PI * e) * .03));
     }
@@ -325,9 +325,16 @@ gl_FragColor=vec4(c,1.);}`;
       // each dance segment (base groove and move) lasts a random 4..16 bars
       // Normal DJing cycles between 4 base modes: subtle or whole-body bob, each with or without a side-to-side sway that lands on
       // a new side every other beat. Now and then a dance move plays instead (hips, bounce, groove, pump; more often on high energy).
-      if (beats >= st.segEnd || beats < st.segEnd - 80) { rnd = hash(Math.floor(beats) * 7727 + 3); st.gT = rand() < .5 ? 0 : 1; st.sT = rand() < .5 ? 0 : 1; st.cT = rand() < .15 ? 1 : 0;   // crouch: less often st.segEnd = Math.floor(beats / 4) * 4 + 4 * (4 + Math.floor(rand() * 13));
+      // A segment lasts 4..16 bars divided by the DJ speed, and always starts and ends on a bar line.
+      const SP = st.speed;
+      if (beats >= st.segEnd || beats < st.segEnd - 400) { rnd = hash(Math.floor(beats) * 7727 + 3);
+        st.gT = rand() < .5 ? 0 : 1; st.sT = rand() < .5 ? 0 : 1; st.cT = rand() < .15 ? 1 : 0;   /* crouch: less often */
+        st.segEnd = Math.floor(beats / 4) * 4 + 4 * Math.max(1, Math.round((4 + Math.floor(rand() * 13)) / SP));
         st.move = rand() < .22 + .25 * E ? DANCES[Math.floor(rand() * DANCES.length)] : 'base' }
-      st.gW += ((st.gT || 0) - st.gW) * .02; st.sW += ((st.sT || 0) - st.sW) * .02; st.cW += ((st.cT || 0) - st.cW) * .02;
+      if (st.pend && Math.floor(beats) !== Math.floor(st.lastBeats == null ? beats - 1 : st.lastBeats)) { const q = st.pend; st.pend = null; pick(q.key, q.energy, now) }
+      const db = Math.max(0, Math.min(1, beats - (st.lastBeats == null ? beats : st.lastBeats))); st.lastBeats = beats; st.beatNow = beats;
+      const bl = 1 - Math.exp(-db * 1.1 * SP);   // mode blends take about a bar at speed 1
+      st.gW += ((st.gT || 0) - st.gW) * bl; st.sW += ((st.sT || 0) - st.sW) * bl; st.cW += ((st.cT || 0) - st.cW) * bl;
       const gW = st.gW, sW = st.sW, cW = st.ev && st.ev.kind === 'dance' ? 0 : st.cW, sc = Math.cos(Math.PI * beats / 2), side = .035 * sW * Math.sign(sc) * Math.pow(Math.abs(sc), .55);   // lands left on beat 1, right on beat 3
       let bounce = .012 + .006 * gW, nod = .12, sway = .025 * gW, twist = .07 * gW, lean = .2, swayS = Math.sin(Math.PI * b2);
       if (m === 'nod') { nod = .16 }
@@ -354,19 +361,19 @@ gl_FragColor=vec4(c,1.);}`;
         aim(Bn[s + 'Foot'], A.rest[s + 'Foot'], dirW(V3(0, -.45, 1)));
       }
       // occasional record spin: on some bar lines a hand on a jog wheel pushes it round
-      if (bar !== st.lastBar) { st.lastBar = bar; rnd = hash(bar * 7919 + (st.key || 0)); if (!st.spin && bar % 2 === 0 && rand() < .35 + .35 * E) { const s = st.hand.R.name === 'recR' ? 'R' : st.hand.L.name === 'recL' ? 'L' : null; if (s) st.spin = { s, b0: beats } } }
+      if (bar !== st.lastBar) { st.lastBar = bar; rnd = hash(bar * 7919 + (st.key || 0)); if (!st.spin && bar % 2 === 0 && rand() < (.35 + .35 * E) * SP) { const s = st.hand.R.name === 'recR' ? 'R' : st.hand.L.name === 'recL' ? 'L' : null; if (s) st.spin = { s, b0: beats } } }
       // on each bar line: maybe start a gesture, or move the hands to other gear (Jack, 5:34 pm)
       //   pump: one fist up, pumping on the beat (rare)  dance: both hands off the decks, dancing (4 beats)
       //   flick: two fingers flicked in the air (2 beats)  twid: the free hand turns a knob  shift: hands move between knobs and jogs
       if (bar !== st.evBar) { st.evBar = bar; rnd = hash(bar * 104729 + 7); const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();
         const recS = st.hand.R.name.startsWith('rec') ? 'R' : st.hand.L.name.startsWith('rec') ? 'L' : null, free = recS === 'R' ? 'L' : recS === 'L' ? 'R' : (r3 < .5 ? 'L' : 'R');
-        if (!st.ev && !st.noEv) {
-          if (bar % 8 === 4 && r1 < .18 + .12 * E) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
-          else if (bar % 8 === 0 && r2 < .22 + .18 * E) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
-          else if (r4 < .12) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'flick' + free, now) }
-          else if (r5 < .25) { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid', now) }
-          else if (r6 < .35) { const pr = GEAR[Math.floor(rand() * GEAR.length)]; st.pair = pr; setHand('L', pr[0], now); setHand('R', pr[1], now) } } }
-      if (st.ev && beats - st.ev.b0 >= st.ev.len) { const ss = st.ev.s; st.ev = null; for (const s of ss) setHand(s, st.pair[s === 'L' ? 0 : 1], now) }
+        if (!st.ev && !st.noEv && bar >= (st.cool || 0)) {   // a short rest between gestures (longer when slower)
+          if (bar % 8 === 4 && r1 < (.18 + .12 * E) * SP) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
+          else if (bar % 8 === 0 && r2 < (.22 + .18 * E) * SP) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
+          else if (r4 < .08 * SP) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'flick' + free, now) }
+          else if (r5 < .16 * SP) { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid', now) }
+          else if (r6 < .35 * SP) { const pr = GEAR[Math.floor(rand() * GEAR.length)]; st.pair = pr; setHand('L', pr[0], now); setHand('R', pr[1], now) } } }
+      if (st.ev && beats - st.ev.b0 >= st.ev.len) { const ss = st.ev.s; st.ev = null; st.cool = bar + 1 + Math.ceil(2 / st.speed); for (const s of ss) setHand(s, st.pair[s === 'L' ? 0 : 1], now) }
       let spinK = -1; if (st.spin) { spinK = (beats - st.spin.b0) / 1.5; if (spinK >= 1) { st.spin = null; spinK = -1 } }
       // arms, hands and fingers
       for (const [s, k, nm] of [['L', 1, 'Left'], ['R', -1, 'Right']]) {
@@ -413,7 +420,8 @@ gl_FragColor=vec4(c,1.);}`;
       booth, bones, meshes, lights: lightU, platters,
       setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
       place(pos, angle, scale) { floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
-      setKey(key, energy, now) { if (key === st.key) return false; st.key = key; pick(key, energy, now); return true },
+      setKey(key, energy, now) { if (key === st.key) return false; st.key = key; st.pend = { key, energy, now }; return true },   // applied on the next beat
+      setSpeed(v) { st.speed = Math.max(.2, Math.min(2.5, +v || 1)) },
       update, retarget, forcePair(l, r) { st.forced = l ? [l, r] : null; st.key = null }, /* debug: hold a hand pair */
       forceEv(kind, s = 'L', now = performance.now() / 1000, beats = 0) { st.ev = { kind, s: kind === 'dance' ? 'LR' : s, b0: beats, len: 1e9 }; if (kind === 'dance') { setHand('L', 'danceL', now); setHand('R', 'danceR', now) } else setHand(s, kind === 'twid' ? 'twid' : kind === 'pump' ? 'air' + s : 'flick' + s, now); if (kind === 'twid') st.twidKnob = KNOBS[5] },   // debug: hold a gesture
       debugSet(o) { Object.assign(st, o) }, releaseEv() { if (st.ev) st.ev.len = 0 },   // debug: e.g. {cT:1, cW:1}

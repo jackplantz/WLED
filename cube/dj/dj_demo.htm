@@ -48,6 +48,7 @@ p.note{color:var(--dim);font-size:11px;margin:8px 0 0;letter-spacing:.02em}
   <h2>music</h2>
   <label class="row">bpm <input type="range" id="bpm" min="80" max="170" value="124"><output id="bpmV">124</output></label>
   <label class="row">energy <input type="range" id="en" min="0" max="100" value="30"><output id="enV">30</output></label>
+  <label class="row">dj speed <input type="range" id="sp" min="0.25" max="2" step="0.05" value="0.75"><output id="spV">0.75</output></label>
   <h2>lights</h2>
   <div class="grid" id="lights"><button data-l="0" aria-pressed="true">pink · blue</button><button data-l="1">rainbow chase</button><button data-l="2">teal</button><button data-l="3">white on the beat</button></div>
   <p class="note">Drag to orbit, scroll to zoom. Lights come from where the cube's 12 edges would be. Purely a preview of the DJ in the cube control page.</p>
@@ -81,6 +82,7 @@ let bpm=124,energy=.3,lightMode=0,label='auto',t0=performance.now();
 const beatsNow=()=>(performance.now()-t0)/60000*bpm;
 $('bpm').oninput=e=>{const b=beatsNow();bpm=+e.target.value;t0=performance.now()-b*60000/bpm;$('bpmV').textContent=bpm};
 $('en').oninput=e=>{energy=e.target.value/100;$('enV').textContent=e.target.value};
+$('sp').oninput=e=>{dj.setSpeed(+e.target.value);$('spV').textContent=(+e.target.value).toFixed(2)};dj.setSpeed(.75);
 const MODES=[['subtle bob',{gT:0,sT:0,cT:0}],['full-body bob',{gT:1,sT:0,cT:0}],['subtle + sway',{gT:0,sT:1,cT:0}],['full-body + sway',{gT:1,sT:1,cT:0}],['crouch',{gT:0,sT:0,cT:1}],['crouch + sway',{gT:0,sT:1,cT:1}]];
 const DANCES=['hips','bounce','groove','pump'];
 const GEST=[['fist pump','pump'],['hands-up dance','dance'],['two-finger flick','flick'],['knob twiddle','twid'],['jog spin','spin']];
