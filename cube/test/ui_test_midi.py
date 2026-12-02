@@ -97,9 +97,8 @@ with sync_playwright() as p:
   pg.evaluate("midiDebug.feed([0x99,36,100])");pg.wait_for_timeout(200);ok(pg.locator('#padPanel .mpad[data-pad="pA1"]').count()==1,"a bank A pad flips the drawing back to A")
   # close: strip again, cables run to the arrow
   pg.click('#cueExp');pg.wait_for_timeout(400)
-  ok(not pg.is_visible('#padPanel') and pg.locator('#cueTiles .mpad').count()==4,"the arrow closes it")
-  eb=pg.locator('#cueExp').bounding_box();st=pg.evaluate("[...document.querySelectorAll('#midiWires path.mw')].map(p=>+p.getAttribute('d').split(' ')[0].slice(1))")
-  ok(st and all(abs(x-(eb['x']+eb['width']/2))<2 or x<eb['x'] for x in st),"closed: cables start at the arrow or at visible pads %s"%st[:4])
+  pg.wait_for_timeout(300);ok(pg.evaluate("document.getElementById('padPanel').children.length")==0 and pg.locator('#cueTiles .mpad').count()>=4,"the arrow closes it")
+  ok(pg.locator('#midiWires path.mw').count()==0 and pg.locator('#midiWires .mdot').count()>0,"closed: no cables, just bank-colored dots on wired controls")
   # undo of a swap
   pg.click('#cueExp');pg.wait_for_timeout(400);dragto('#padPanel .mpad[data-pad="pA6"] canvas','#padPanel .mpad[data-pad="pA14"]')
   sw=pg.get_attribute('#padPanel .mpad[data-pad="pA14"] .ctile','data-id');pg.click('#undoB');pg.wait_for_timeout(500)

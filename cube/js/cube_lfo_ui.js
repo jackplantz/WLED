@@ -33,25 +33,27 @@
   const PSH = [(p, k) => Math.exp(-p * rateK(k)), (p, k) => p < .05 + .9 * k ? 1 : 0, (p, k) => 1 - Math.exp(-p * rateK(k)),
     (p, k) => Math.pow(p, 1 + 6 * k), (p, k) => { const w = .2 + .8 * k; return p < w ? Math.sin(Math.PI * p / w) : 0 }];
   const MAX = 6, PULSE = 6;
+  // AI: drum sources (Jack, Dec 2): kick 1+3, snare 2+4, hats 8ths, on the BPM beat; colors outline their toggles and mark their beats on the graphs
+  const DRN = ['kick', 'snare', 'hats'], DRC = ['#FF3B30', '#FF8A00', '#FFE600'];
   // the cube's JSON for a config (a and k in 0..100); null / empty = engine off
-  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100), o: Math.round((x.o == null ? 1 : x.o) * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100), w: Math.round(c.p.w * 100) }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
-  const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1, w: 0 }, pt: [], q: [], col: false });
+  function toPayload(c) { c = norm(c); return { lfo: c.l.map(x => ({ w: x.w, r: x.r, a: Math.round(x.a * 100), o: Math.round((x.o == null ? 1 : x.o) * 100) })), pls: { s: c.p.s, k: Math.round(c.p.k * 100), a: Math.round(c.p.a * 100), w: Math.round(c.p.w * 100), d: c.p.d | 0 }, pt: c.pt.map(w => w.slice()), seq: c.q.slice() } }
+  const blank = () => ({ l: [], p: { s: 0, k: .5, a: 1, w: 0, d: 0 }, pt: [], q: [], col: false });
   const clone = o => JSON.parse(JSON.stringify(o));
 
   function norm(c) {
     const o = blank();
     if (!c || typeof c !== 'object') return o;
     if (Array.isArray(c.l)) o.l = c.l.slice(0, MAX).map((x, i) => ({ w: clampI(x.w, 0, 6, 0), r: clampI(x.r, 0, 12, 6), a: clampF(x.a, 0, 1, .6), o: clampF(x.o, 0, 1, 1), c: clampI(x.c, 0, 5, i) }));
-    if (c.p) o.p = { s: clampI(c.p.s, 0, 4, 0), k: clampF(c.p.k, 0, 1, .5), a: clampF(c.p.a, 0, 1, 1), w: clampF(c.p.w, 0, 1, 0) };
+    if (c.p) o.p = { s: clampI(c.p.s, 0, 4, 0), k: clampF(c.p.k, 0, 1, .5), a: clampF(c.p.a, 0, 1, 1), w: clampF(c.p.w, 0, 1, 0), d: clampI(c.p.d, 0, 7, 0) };
     if (Array.isArray(c.pt)) o.pt = c.pt.filter(w => Array.isArray(w) && validSrc(o, w[0]) && validDst(o, w[1])).slice(0, 32).map(w => [w[0] | 0, w[1] | 0]);
-    if (Array.isArray(c.q) && c.q.some(v => v > 0)) o.q = Array.from({ length: 16 }, (_, i) => clampI(c.q[i], 0, 127, 0));
+    // the 16-step pattern square was removed (Dec 2): saved patterns are dropped so the pulse plays plain again
     o.col = !!c.col;
     return o;
   }
   function clampI(v, lo, hi, d) { v = Number.isFinite(+v) ? Math.round(+v) : d; return Math.max(lo, Math.min(hi, v)) }
   function clampF(v, lo, hi, d) { v = Number.isFinite(+v) ? +v : d; return Math.max(lo, Math.min(hi, v)) }
-  function validSrc(c, s) { return s === PULSE || (s >= 0 && s < c.l.length) }
-  function validDst(c, d) { return (d >= 1 && d <= 5) || d === 48 || d === 49 || (d >= 16 && d < 16 + c.l.length) || (d >= 32 && d < 32 + c.l.length) }
+  function validSrc(c, s) { return s === PULSE || (s >= 7 && s <= 9 && ((c.p.d | 0) >> (s - 7) & 1)) || (s >= 0 && s < c.l.length) }
+  function validDst(c, d) { return (d >= 1 && d <= 5) || d === 48 || d === 49 || d === 50 || (d >= 16 && d < 16 + c.l.length) || (d >= 32 && d < 32 + c.l.length) }
 
   // knob face like the page's knobs (52 px, thin arc); base = grey pointer at the set value when a cable moves it
   // rng = [lo, hi, color]: faint lines at the lowest and highest point the cable can move the knob to
@@ -104,8 +106,15 @@
 .lfo-vsl .vl{position:absolute;left:10.5px;top:5px;bottom:5px;width:1px;background:#fff}
 .lfo-vsl .vd{position:absolute;left:6px;width:10px;height:10px;margin-bottom:-5px;border-radius:50%;background:#fff}
 .lfo-lvl{position:absolute !important;right:4px;top:6px;bottom:6px;height:auto !important;z-index:2}.lfo-lvl .vl{background:var(--vc,#fff);opacity:.5}.lfo-lvl .vd{background:var(--vc,#fff)}
-.lfo-psh{position:absolute;left:6px;right:12px;top:6px;display:flex;gap:4px;align-items:center;z-index:1}
-.lfo-psh button{width:30px;height:22px;border:1px solid transparent;border-radius:6px;color:#8E8E93;display:flex;align-items:center;justify-content:center;background:#000}
+.lfo-psh{display:flex;gap:4px;align-items:center;width:var(--lfo-gw,280px);height:28px}
+#lfoPulse{display:grid !important;grid-template-columns:64px 64px auto;grid-template-rows:var(--sq,105px) 28px;column-gap:var(--lfo-gap,16px);row-gap:8px;align-items:center}
+.lfo-tslot{display:flex;justify-content:center}.lfo-tslot .knob{width:64px}
+#lfoPulse>.lfo-g{grid-column:3;grid-row:1}#lfoPulse>.lfo-g canvas{width:calc(100% - 26px);border-radius:11px 0 0 11px}#lfoPulse>.lfo-g .gl{color:#fff}
+.lfo-drums{grid-column:1/3;grid-row:2;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;height:28px}
+.lfo-drums button{border:1px solid color-mix(in srgb,var(--dc) 35%,transparent);border-radius:7px;background:#000;color:#8E8E93;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:0}
+.lfo-drums button:hover{color:#fff}.lfo-drums button[aria-pressed=true]{border-color:var(--dc);color:#fff}
+#lfoPulse>.lfo-psh{grid-column:3;grid-row:2}
+.lfo-psh button{width:30px;height:28px;border:1px solid transparent;border-radius:6px;color:#8E8E93;display:flex;align-items:center;justify-content:center;background:#000}
 .lfo-psh button:hover{color:#fff}.lfo-psh button[aria-pressed=true]{border-color:#fff;color:#fff}
 .lfo-psh input{-webkit-appearance:none;appearance:none;flex:1;width:auto;min-width:40px;height:22px;margin:0 0 0 10px;background:none;cursor:pointer}
 .lfo-psh input::-webkit-slider-runnable-track{height:1px;background:#fff}
@@ -150,10 +159,10 @@
     const effRate = i => eng ? (E.rateIdx ? E.rateIdx(eng, i) : eng.rateIdx(i)) : cfg.l[i].r;
     const effAmp = i => eng ? (E.amp ? E.amp(eng, i) : eng.amp(i)) : cfg.l[i].a;
     const offset = d => eng ? (E.knobOffset ? E.knobOffset(eng, d) : eng.knobOffset(d)) : 0;
-    const srcCol = s => s === PULSE ? '#fff' : COLS[cfg.l[s] ? cfg.l[s].c : 0];
+    const srcCol = s => s === PULSE ? '#fff' : s >= 7 ? DRC[s - 7] : COLS[cfg.l[s] ? cfg.l[s].c : 0];
     const hasIn = d => cfg.pt.some(w => w[1] === d);
     // the cable into an input: its color and how far it can swing (the source's amp right now, 0..1)
-    const range = d => { const w = cfg.pt.find(z => z[1] === d); return w ? { a: w[0] === PULSE ? cfg.p.a : effAmp(w[0]), col: srcCol(w[0]) } : null };
+    const range = d => { const w = cfg.pt.find(z => z[1] === d); return w ? { a: w[0] >= PULSE ? cfg.p.a : effAmp(w[0]), col: srcCol(w[0]) } : null };
 
     function emit(final) { engSet(); o.change && o.change(clone(cfg), final) }
     const snap = () => o.undo && o.undo.snap(), commit = () => o.undo && o.undo.commit();
@@ -171,10 +180,15 @@
         <button class="lfo-x" data-del="${i}" aria-label="Remove LFO">×</button></div>`
       }).join('');
       rows.innerHTML = h;
-      const outs = [{ s: PULSE, col: '#fff' }].concat(cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;
-      o.pulse.innerHTML = `${stepHTML()}<div class="lfo-kn lfo-vsl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><button class="lfo-jack in" data-in="49" aria-label="Pulse amount input"></button><i class="vl"></i><i class="vd"></i></div>
-        <div class="lfo-g" data-g="p"><canvas></canvas><div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"><div class="lfo-kn lfo-mini" data-kn="sw" tabindex="0" role="slider" aria-label="Swing" title="Swing: delays every other step"><div class="kd"></div><span class="kv"></span><span class="kl">swing</span></div></div>
-        ${outs.map((x, i) => `<button class="lfo-jack out" data-out="${x.s}" style="color:${x.col};${m > 1 ? `top:${(t0 + i * sp + (sp < 18 ? 2 : 0)).toFixed(1)}px;` : ''}${sp < 18 ? 'width:12px;height:12px;right:-22px' : ''}" aria-label="${x.s === PULSE ? 'Pulse' : 'LFO'} output"></button>`).join('')}</div>`;
+      const outs = [{ s: PULSE, col: '#fff' }].concat(DRN.map((nm, k) => ({ s: 7 + k, col: DRC[k], on: (cfg.p.d >> k) & 1 })).filter(x => x.on), cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;
+      // pulse row (Jack, Dec 2): TIMING and SWING in the knob slots, the graph with its amount slider, then drums under the knobs and shapes under the graph
+      o.pulse.innerHTML = `<div class="lfo-tslot"></div>
+        <div class="lfo-kn" data-kn="sw" tabindex="0" role="slider" aria-label="Swing"><div class="kd"></div><span class="kv"></span><span class="kl">swing</span></div>
+        <div class="lfo-g" data-g="p"><canvas></canvas><span class="gl">PULSE</span><div class="lfo-kn lfo-vsl lfo-lvl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><button class="lfo-jack in" data-in="49" aria-label="Pulse amount input"></button><i class="vl"></i><i class="vd"></i></div>
+        ${outs.map((x, i) => `<button class="lfo-jack out" data-out="${x.s}" style="color:${x.col};${m > 1 ? `top:${(t0 + i * sp + (sp < 18 ? 2 : 0)).toFixed(1)}px;` : ''}${sp < 18 ? 'width:12px;height:12px;right:-22px' : ''}" aria-label="${x.s === PULSE ? 'Pulse' : x.s >= 7 ? DRN[x.s - 7] : 'LFO'} output"></button>`).join('')}</div>
+        <div class="lfo-drums" role="group" aria-label="Drum pulses">${DRN.map((nm, k) => `<button data-dr="${k}" aria-pressed="${!!((cfg.p.d >> k) & 1)}" style="--dc:${DRC[k]}">${nm}</button>`).join('')}</div>
+        <div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"></div>`;
+      if (o.timing) o.pulse.querySelector('.lfo-tslot').appendChild(o.timing);
       const add = q('[data-a=add]'), cb = q('[data-a=col]');
       add.disabled = n >= MAX; cb.style.display = n ? '' : 'none'; cb.setAttribute('aria-pressed', cfg.col); cb.querySelector('span').textContent = cfg.col ? 'expand' : 'collapse';
       refresh(); size();
@@ -199,7 +213,7 @@
     function size() { o.stage.querySelectorAll('.lfo-g canvas').forEach(c => { const r = c.getBoundingClientRect(), d = G.devicePixelRatio || 1; c.width = Math.max(1, r.width * d); c.height = Math.max(1, r.height * d) }) }
 
     // ---- per frame
-    let lastB = null, curStep = -1, shownStep = -2;
+    let lastB = null, curStep = -1, shownStep = -2; const bhist = [];
     function frame() {
       if (o.tick) o.tick();
       if (eng) {
@@ -210,7 +224,7 @@
           let ph = ((b * rt) % 1 + 1) % 1, pv;
           if (cfg.q.length) { const c4 = b * rt * 4, si = ((Math.floor(c4) % 16) + 16) % 16, h = cfg.q[si] / 127, p4 = c4 - Math.floor(c4); pv = h ? (cfg.p.s === 2 ? 1 - (1 - PSH[2](p4, cfg.p.k)) * h : PSH[cfg.p.s](p4, cfg.p.k) * h) : (cfg.p.s === 2 ? 1 : 0); curStep = si }
           else { pv = PSH[cfg.p.s](ph, cfg.p.k); curStep = -1 }
-          phist.push(pv); if (phist.length > H) phist.shift();
+          phist.push(pv); if (phist.length > H) phist.shift(); bhist.push(b); if (bhist.length > H) bhist.shift();
         }
         lastB = b;
       }
@@ -237,14 +251,29 @@
       const key = fr.toFixed(3) + col + base + txt + (rng ? rng[0].toFixed(3) + rng[1].toFixed(3) : '');
       if (el._k !== key) { el._k = key; kd.innerHTML = face(fr, col, base, rng); kv.style.color = col; const t = /T$/.test(txt); kv.textContent = t ? txt.slice(0, -1) : txt; if (t) { const sm = doc.createElement('small'); sm.textContent = 'T'; kv.appendChild(sm) } }
     }
+    // light tick marks where the enabled drums hit (kick 1+3, snare 2+4, hats 8ths with swing), same x scale as the lines
+    // hit time of drum k in (b0, b1], or null (kick 1+3, snare 2+4, hats 8ths with swing)
+    function hitIn(b0, b1, k) {
+      if (k === 2) { const sw = cfg.p.w * .25; for (let jj = Math.floor(b0 * 2) - 1; jj <= Math.floor(b1 * 2); jj++) { const t = jj * .5 + ((jj & 1) ? sw : 0); if (t > b0 && t <= b1) return t } return null }
+      const n1 = Math.floor(b1); if (n1 <= b0) return null; const m = ((n1 % 4) + 4) % 4; return (k === 0 ? m === 0 || m === 2 : m === 1 || m === 3) ? n1 : null;
+    }
+    function ticks(x, W, Hh, d) {
+      const n = Math.min(bhist.length, Math.floor(W / (1.5 * d))), last = [-1e9, -1e9, -1e9];   // beats can jitter backwards; each hit is drawn once
+      x.globalAlpha = .35; x.lineWidth = d;
+      for (let i = 1; i < n; i++) { const b0 = bhist[bhist.length - n + i - 1], b1 = bhist[bhist.length - n + i]; if (!(b1 > b0)) continue;
+        for (let k = 0; k < 3; k++) { if (!((cfg.p.d >> k) & 1)) continue; const t = hitIn(b0, b1, k); if (t == null || t <= last[k] + 1e-6) continue; last[k] = t;
+          const px = W - (n - i) * 1.5 * d; x.globalAlpha = k === 2 ? .2 : .4; x.strokeStyle = DRC[k]; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, Hh); x.stroke() } }
+      x.globalAlpha = 1;
+    }
     function graphs() {
       const d = G.devicePixelRatio || 1;
       st.querySelectorAll('.lfo-g').forEach(g => {
         const c = g.querySelector('canvas'), x = c.getContext('2d'), W = c.width, Hh = c.height; x.clearRect(0, 0, W, Hh);
         x.strokeStyle = '#1C1C20'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, Hh / 2); x.lineTo(W, Hh / 2); x.stroke();
+        if (cfg.p.d) ticks(x, W, Hh, d);
         const line = (h, col, map) => { if (!h || !h.length) return; x.strokeStyle = col; x.lineWidth = 1.5 * d; x.lineJoin = 'round'; x.beginPath(); const n = Math.min(h.length, Math.floor(W / (1.5 * d))); for (let i = 0; i < n; i++) { const px = W - (n - i) * 1.5 * d, py = map(h[h.length - n + i]); i ? x.lineTo(px, py) : x.moveTo(px, py) } x.stroke() };
         if (g.dataset.g === 'p') {
-          const top = 34 * d, bot = Hh - 8 * d, mid = v => (top + bot) / 2 - v * (bot - top) / 2;
+          const top = 22 * d, bot = Hh - 8 * d, mid = v => (top + bot) / 2 - v * (bot - top) / 2;
           line(phist, '#fff', v => bot - v * (bot - top));
           if (cfg.col) cfg.l.forEach((l, i) => line(hist[i], COLS[l.c], mid));
         } else { const i = +g.dataset.g, l = cfg.l[i]; if (l) line(hist[i], COLS[l.c], v => Hh / 2 - v * (Hh / 2 - 14 * d)) }
@@ -327,6 +356,7 @@
     o.pulse.addEventListener('pointerdown', e => { const sq = e.target.closest('.lfo-step'); if (sq && !stepSel) { stepSel = true; sq.classList.add('sel') } }, true);
     doc.addEventListener('pointerdown', e => { if (stepSel && !e.target.closest('.lfo-step') && !e.target.closest('#cueExp,.mpad,#padPanel')) { stepSel = false; const sq = o.pulse.querySelector('.lfo-step'); if (sq) sq.classList.remove('sel') } }, true);
     o.pulse.addEventListener('click', e => { const b = e.target.closest('[data-ps]'); if (!b) return; snap(); cfg.p.s = +b.dataset.ps; build(); emit(true); commit() });
+    o.pulse.addEventListener('click', e => { const b = e.target.closest('[data-dr]'); if (!b) return; snap(); const k = +b.dataset.dr; cfg.p.d ^= 1 << k; if (!((cfg.p.d >> k) & 1)) cfg.pt = cfg.pt.filter(w => w[0] !== 7 + k); build(); emit(true); commit() });
     rows.addEventListener('click', e => {
       const b = e.target.closest('[data-w]');
       if (b) { const i = +b.closest('[data-l]').dataset.l, l = cfg.l[i], w = +b.dataset.w; snap(); l.w = w === 2 && (l.w === 2 || l.w === 3) ? (l.w === 2 ? 3 : 2) : w; build(); emit(true); commit(); return }
@@ -341,13 +371,13 @@
     // new LFOs go on top (index 0); cables keep pointing at the same LFOs
     function add() {
       const used = cfg.l.map(l => l.c), c = [0, 1, 2, 3, 4, 5].find(i => !used.includes(i));
-      const sh = v => v === PULSE ? v : v + 1, shD = d => d >= 32 ? d + 1 : d >= 16 ? d + 1 : d;
+      const sh = v => v >= PULSE ? v : v + 1, shD = d => (d >= 16 && d < 16 + MAX) || (d >= 32 && d < 32 + MAX) ? d + 1 : d;
       cfg.pt = cfg.pt.map(w => [sh(w[0]), shD(w[1])]); cfg.l.unshift({ w: 0, r: 6, a: .6, c }); hist.unshift([]);
     }
     function del(i) {
       cfg.pt = cfg.pt.filter(w => w[0] !== i && w[1] !== 16 + i && w[1] !== 32 + i).map(w => {
-        const s = w[0] !== PULSE && w[0] > i ? w[0] - 1 : w[0], d = w[1];
-        return [s, d >= 32 ? (d - 32 > i ? d - 1 : d) : d >= 16 ? (d - 16 > i ? d - 1 : d) : d];
+        const s = w[0] < PULSE && w[0] > i ? w[0] - 1 : w[0], d = w[1];
+        return [s, d >= 32 && d < 32 + MAX ? (d - 32 > i ? d - 1 : d) : d >= 16 && d < 16 + MAX ? (d - 16 > i ? d - 1 : d) : d];
       });
       cfg.l.splice(i, 1); hist.splice(i, 1);
     }

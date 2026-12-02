@@ -42,6 +42,7 @@
 #midiWires{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible}
 #midiWires .hit{pointer-events:none}
 body.midi-off #midiWires .mw{opacity:.3}
+#midiWires .mdot{opacity:.95}
 body.midi-off #midiWires .hit{pointer-events:none}
 .mport{position:absolute;right:-6px;top:-6px;width:13px;height:13px;border-radius:50%;background:#000;border:2px solid #3A3A40;cursor:crosshair;z-index:4;padding:0}
 .mport.on{border-color:#fff}
@@ -141,10 +142,11 @@ body.midi-off #midiWires .hit{pointer-events:none}
     const all = () => wires.map((w, n) => ({ s: w.s, t: w.t, col: col(w.s), hit: w.hit, key: 'k' + n })).concat((o.padWires ? o.padWires() : []).map(w => ({ s: w.s, t: w.t, col: w.col || col(w.s), hit: hits[w.s], key: 'p' + w.s })));
     let portsT = 0;
     function drawWires() {
-      const now = performance.now(), A = all(); let s = '', g = '', df = '', ends = '', n = 0;
+      const now = performance.now(), A = all(), dotAt = new Set(); let s = '', g = '', df = '', ends = '', n = 0;
       for (const w of A) {
         const el = find(w.t); if (!vis(el)) continue;
-        if (!o.open() && isKnob(w.s)) continue;           // knob cables show only with the drawing open
+        // drawing closed (Jack, Dec 2): no cables, just a dot in the bank's color at the wired control's bottom-left corner
+        if (!o.open()) { const r = (el.querySelector && el.querySelector(':scope>svg,:scope>.kd>svg') || el).getBoundingClientRect(); /* knobs: the circle's corner, not the label's */ if (!dotAt.has(el)) { dotAt.add(el); ends += `<circle class="mdot" cx="${(r.left + 6).toFixed(1)}" cy="${(r.bottom - 6).toFixed(1)}" r="3.5" fill="${/^[pk]B/.test(w.s) ? '#4D8DFF' : '#FF5CAD'}"/>` } continue }
         if (o.locked && o.locked(w.s)) continue;           // fixed knobs: the drawn knob mirrors its target instead
         const a = srcPt(w.s); if (!a) continue;
         const b = corner(el, a), P = curve(a, b), c = w.col, d = pathD(P), on = sel === w.key, hot = w.hit && now - w.hit < 300; n++;
