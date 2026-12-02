@@ -15,6 +15,7 @@ function run(name, o) {
   if (o.sw != null) out.push('swing ' + o.sw.toFixed(4));
   if (o.dm != null) out.push('drums ' + o.dm);
   if (o.hue != null) out.push('hue ' + o.hue);
+  if (o.acl != null) out.push('acl ' + o.acl);
   if (o.seq) out.push('seq ' + o.seq.length + ' ' + o.seq.join(' '));
   if (o.mix) out.push(mixCmd(o.mix));
   out.push('patches ' + o.pt.length + ' ' + o.pt.map(function (p) { return p[0] + ' ' + p[1]; }).join(' '));
@@ -168,5 +169,16 @@ run('mix-shrink-inputs', { n: 1, w: [0], r: [5], a: [1], ps: 0, pk: 0.5, pa: 1, 
   ev: { 200: [mixCmd([[0.5, 0.5, 0.5]])], 400: [mixCmd([[0.5, 0.5, 0.5, 0.5]])] } });
 run('mix-gain-change', { n: 1, w: [0], r: [5], a: [1], ps: 0, pk: 0.5, pa: 1, mix: [[0, 1]], pt: [[0, 64], [6, 65], [10, 1]], bpm: 126, rate: 1, frames: 900,
   ev: { 300: [mixCmd([[1, 0], [0.5, 0.5]])], 600: [mixCmd([[0.25, 0.75]])] } });
+// accent level (dst 50, base acl 0..255): base only, LFO / pulse / drum / mixer cabled in, clamped at both ends, combined with hue
+run('acl-base', { n: 0, w: [], r: [], a: [], ps: 0, pk: 0.5, pa: 1, pt: [], acl: 90, bpm: 120, rate: 1, frames: 50 });
+run('acl-default', { n: 1, w: [0], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 50]], bpm: 120, rate: 1, frames: 800 });
+for (var w6 = 0; w6 < 7; w6++) run('acl-lfo' + w6, { n: 2, w: [w6, 0], r: [4, 7], a: [1, 0.5], ps: 0, pk: 0.5, pa: 1, pt: [[0, 50], [1, 50], [1, 2]], acl: 60 + w6 * 30, bpm: 124, rate: 1, frames: 1200 });
+for (var s7 = 0; s7 < 5; s7++) run('acl-pulse' + s7, { n: 0, w: [], r: [], a: [], ps: s7, pk: 0.5, pa: 1, pt: [[6, 50], [6, 1]], acl: 128, bpm: 126, rate: 2, frames: 800 });
+run('acl-clamp-lo', { n: 2, w: [4, 4], r: [6, 6], a: [1, 1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 50], [1, 50]], acl: 10, bpm: 126, rate: 1, frames: 400 });
+run('acl-clamp-hi', { n: 2, w: [4, 4], r: [6, 6], a: [1, 1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 50], [1, 50]], acl: 250, bpm: 126, rate: 1, frames: 400 });
+run('acl-drums', { n: 0, w: [], r: [], a: [], ps: 0, pk: 0.5, pa: 1, pt: [[7, 50], [9, 50]], dm: 7, acl: 100, bpm: 126, rate: 1, frames: 1200 });
+run('acl-mixer', { n: 2, w: [0, 1], r: [4, 6], a: [1, 1], ps: 0, pk: 0.5, pa: 1, mix: [[0.5, 0.5]], pt: [[0, 64], [6, 65], [10, 50], [10, 48]], acl: 128, hue: 40, bpm: 126, rate: 1, frames: 1200 });
+run('acl-missing', { n: 1, w: [0], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[3, 50], [0, 50]], acl: 200, bpm: 126, rate: 1, frames: 400 });
+run('acl-change', { n: 1, w: [2], r: [5], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 50]], acl: 255, bpm: 126, rate: 1, frames: 900, ev: { 300: ['acl 0'], 600: ['acl 77'] } });
 console.log(out.join('\n'));
 // AI: end

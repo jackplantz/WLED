@@ -14,6 +14,7 @@ struct LfoEngine {
   static constexpr uint8_t SRC_KICK = 7, SRC_SNARE = 8, SRC_HATS = 9;   // drum-pattern sources, enabled by the bitmask dm (1 kick, 2 snare, 4 hats)
   static constexpr uint8_t DST_FREQ = 16, DST_AMP = 32;   // dst 1..5 = knobs SX IX C1 C2 C3, 16+i = LFO i freq, 32+i = LFO i amp
   static constexpr uint8_t DST_HUE = 48, DST_PAMP = 49;   // 48 = output hue rotation (+-128 of 256 steps), 49 = pulse amount
+  static constexpr uint8_t DST_ACC = 50;                   // 50 = accent level (+-128 of 255 from the summed cables)
   static constexpr uint8_t MAX_MIX = 7, MAX_MIXIN = 5;     // mixers: up to 7, each with 2..5 inputs
   static constexpr uint8_t SRC_MIX0 = 10, DST_MIX0 = 64;   // src 10+m = output of mixer m; dst 64 + m*8 + k = input k of mixer m
   // beats per cycle for rate index 0..12: 8/1 4/1 2/1 1/1 1/2 1/2T 1/4 1/4T 1/8 1/8T 1/16 1/16T 1/32
@@ -26,7 +27,8 @@ struct LfoEngine {
   double pw = 0;                                   // pulse swing 0..1: odd steps start pw * 0.5 step later (0 = straight)
   uint8_t dm = 0; double dOut[3] = {0, 0, 0};      // drum enable mask and the last outputs (kick, snare, hats), 0..pa; a disabled drum outputs 0
   double ePa = 1.0;                                // effective pulse amount used in the last step (pa + cables into dst 49)
-  uint8_t hue = 0; double hueSum = 0;              // base hue offset 0..255; summed source outputs patched to dst 48
+  uint8_t acl = 255; double accSum = 0;             // base accent level 0..255 (255 = full); summed source outputs patched to dst 50
+  uint8_t hue = 0; double hueSum = 0;            // base hue offset 0..255; summed source outputs patched to dst 48
   static constexpr uint8_t SEQ_LEN = 16;           // pulse step sequencer: 16 steps = 4 master cycles (a bar at 1/4); 0 = step off, 1..127 = height
   uint8_t seq[SEQ_LEN] = {0}; bool seqOn = false; int8_t stepI = -1;
   uint8_t np = 0; uint8_t src[MAX_PATCH], dst[MAX_PATCH];
@@ -54,6 +56,11 @@ struct LfoEngine {
   uint8_t rateIdx(uint8_t i) const { return i < MAX_LFO ? eIdx[i] : 0; }
   double amp(uint8_t i) const { return i < MAX_LFO ? eAmpV[i] : 0.0; }
   double hueOffset() const { return active() ? hueSum * 128.0 : 0.0; }   // hue steps (of 256) from cables, add to the base hue
+  double accOffset() const { return active() ? accSum * 128.0 : 0.0; }   // accent level steps (of 255) from cables
+  uint8_t accEff() const {                         // effective accent level = clamp(base + cable offset, 0, 255)
+    double v = floor(double(acl) + accOffset() + 0.5);
+    return uint8_t(v < 0 ? 0 : (v > 255 ? 255 : v));
+  }
   uint8_t hueEff() const {                         // effective hue = (base + cable offset) mod 256
     long v = long(floor(double(hue) + hueOffset() + 0.5)) % 256; if (v < 0) v += 256;
     return uint8_t(v);
@@ -66,13 +73,14 @@ struct LfoEngine {
     if (c > MAX_LFO) c = MAX_LFO;
     for (uint8_t i = n; i < c; i++) { l[i].ph = 0; l[i].out = 0; }   // new slots start fresh; existing slots keep their phase
     n = c;
-    if (!active()) { started = false; pOut = 0; for (auto& x : dOut) x = 0; hueSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; for (auto& m : mx) m.out = 0; }
+    if (!active()) { started = false; pOut = 0; for (auto& x : dOut) x = 0; hueSum = 0; accSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; for (auto& m : mx) m.out = 0; }
   }
   void setLfo(uint8_t i, uint8_t w, uint8_t r, double a, double o = 1.0) {
     if (i >= MAX_LFO) return;
     l[i].w = w < NUM_WAVES ? w : 0; l[i].r = r < NUM_RATES ? r : NUM_RATES - 1; l[i].a = a < 0 ? 0 : (a > 1 ? 1 : a);
     l[i].o = o < 0 ? 0 : (o > 1 ? 1 : o);
   }
+  void setAcc(int a) { acl = uint8_t(a < 0 ? 0 : (a > 255 ? 255 : a)); }
   void setHue(int h) { hue = uint8_t(h < 0 ? 0 : (h > 255 ? 255 : h)); }
   void setDrums(uint8_t m) { dm = m & 7; }
   void setSwing(double w) { pw = w < 0 ? 0 : (w > 1 ? 1 : w); }
@@ -86,7 +94,7 @@ struct LfoEngine {
   void clearPatches() { np = 0; }
   bool validDst(uint8_t d) const {                 // mixer inputs are valid only while that mixer exists and has the input
     if (d >= DST_MIX0) return d < DST_MIX0 + MAX_MIX * 8 && (d - DST_MIX0) / 8 < nm && (d - DST_MIX0) % 8 < mx[(d - DST_MIX0) / 8].k;
-    return (d >= 1 && d <= 5) || (d >= DST_FREQ && d < DST_FREQ + MAX_LFO) || (d >= DST_AMP && d < DST_AMP + MAX_LFO) || d == DST_HUE || d == DST_PAMP;
+    return (d >= 1 && d <= 5) || (d >= DST_FREQ && d < DST_FREQ + MAX_LFO) || (d >= DST_AMP && d < DST_AMP + MAX_LFO) || d == DST_HUE || d == DST_PAMP || d == DST_ACC;
   }
   bool validSrc(uint8_t s) const { return s <= SRC_HATS || (s >= SRC_MIX0 && s - SRC_MIX0 < nm); }
   bool addPatch(uint8_t s, uint8_t d) { if (np >= MAX_PATCH || !validSrc(s) || !validDst(d)) return false; src[np] = s; dst[np] = d; np++; return true; }
@@ -112,7 +120,7 @@ struct LfoEngine {
     uint8_t w = 0;
     for (uint8_t c = 0; c < np; c++) if (validSrc(src[c]) && validDst(dst[c])) { src[w] = src[c]; dst[w] = dst[c]; w++; }
     np = w;
-    if (!active()) { started = false; pOut = 0; for (auto& x : dOut) x = 0; hueSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; for (auto& m : mx) m.out = 0; }
+    if (!active()) { started = false; pOut = 0; for (auto& x : dOut) x = 0; hueSum = 0; accSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; for (auto& m : mx) m.out = 0; }
   }
   double mixOut(uint8_t m) const { return out(uint8_t(SRC_MIX0 + m)); }
 
@@ -153,21 +161,21 @@ struct LfoEngine {
   // beatsNow = clock position in beats (pulses / pulseRate); pulseRate = show-pulse cycles per beat = master speed:
   // LFO phase advances by dBeats * pulseRate / DIV[idx], so at rate 1 (1/4) the LFO divisions are as labelled. Call once per frame.
   void step(double beatsNow, double pulseRate) {
-    if (!active()) { started = false; pOut = 0; for (auto& x : dOut) x = 0; stepI = -1; hueSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; for (auto& m : mx) m.out = 0; return; }
+    if (!active()) { started = false; pOut = 0; for (auto& x : dOut) x = 0; stepI = -1; hueSum = 0; accSum = 0; ePa = pa; for (auto& k : knobSum) k = 0; for (auto& m : mx) m.out = 0; return; }
     if (pulseRate < 1e-3) pulseRate = 1e-3;
     double pulses = beatsNow * pulseRate, dB = 0;
     if (started) { dB = beatsNow - prevBeats; if (dB < 0 || dB > 8) dB = 0; }   // clock jumps (downbeat, nudge) do not jump the LFOs
     prevBeats = beatsNow; started = true;
     // 1. sum the PREVIOUS outputs of every cable per destination
     double fq[MAX_LFO] = {0}, am[MAX_LFO] = {0}, pm = 0;
-    hueSum = 0;
+    hueSum = 0; accSum = 0;
     for (uint8_t i = 0; i <= 5; i++) knobSum[i] = 0;
     for (uint8_t c = 0; c < np; c++) {
       uint8_t s = src[c], d = dst[c];
       if (missing(s)) continue;
       double o = srcVal(s);
       if (d >= 1 && d <= 5) continue;                                   // effect knobs are summed from the new outputs below
-      if (d == DST_HUE || d >= DST_MIX0) continue;                      // so are the hue and the mixer inputs
+      if (d == DST_HUE || d == DST_ACC || d >= DST_MIX0) continue;      // so are the hue, the accent level and the mixer inputs
       if (d == DST_PAMP) { pm += o; continue; }                         // pulse amount: previous outputs, so a pulse -> pulse cable is a harmless one-frame feedback
       if (d >= DST_AMP) { if (d - DST_AMP < n) am[d - DST_AMP] += o; }
       else if (d >= DST_FREQ && d - DST_FREQ < n) fq[d - DST_FREQ] += o;
@@ -224,8 +232,11 @@ struct LfoEngine {
       if (d < 1 || d > 5 || missing(s)) continue;
       knobSum[d] += srcVal(s);
     }
-    for (uint8_t c = 0; c < np; c++)
-      if (dst[c] == DST_HUE && !missing(src[c])) hueSum += srcVal(src[c]);
+    for (uint8_t c = 0; c < np; c++) {
+      if (missing(src[c])) continue;
+      if (dst[c] == DST_HUE) hueSum += srcVal(src[c]);
+      else if (dst[c] == DST_ACC) accSum += srcVal(src[c]);
+    }
   }
   // Drum patterns on the raw BPM beats (not the master rate); a bar = 4 beats. Kick hits on bar positions 0 and 2, snare on 1 and 3 (1 beat each),
   // hats on every 8th (0.5 beat; swing pw delays the odd 8ths exactly like the pulse's odd steps). Each hit plays pshape(ps, phase 0..1, pk) over its
