@@ -4069,7 +4069,7 @@ for(int i=0;i<${N};i++){vec3 L=lp[i]-wp;float d2=dot(L,L);L*=inversesqrt(d2);flo
 vec3 h=normalize(L+v);float s=pow(max(dot(n,h),0.),sp)*(.25+fr);c+=lc[i]*at*(base*nl+ks*s*nl);env+=lc[i]*at;}
 c+=env*(fr*rim+.004);
 #ifdef REFL
-c*=.32*exp(-(floorY-wp.y)*7.);   // glass floor: a faint reflection that fades within ~15 cm
+c*=.26*exp(-(floorY-wp.y)*11.);   // glass floor: a faint reflection that fades within ~15 cm
 #endif
 gl_FragColor=vec4(c,1.);}`;
 
@@ -4383,7 +4383,7 @@ gl_FragColor=vec4(c,1.);}`;
       //   flick: two fingers flicked in the air (2 beats)  twid: the free hand turns a knob  shift: hands move between knobs and jogs
       if (bar !== st.evBar) { st.evBar = bar; rnd = hash(bar * 104729 + 7); const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();
         const recS = st.hand.R.name.startsWith('rec') ? 'R' : st.hand.L.name.startsWith('rec') ? 'L' : null, free = recS === 'R' ? 'L' : recS === 'L' ? 'R' : (r3 < .5 ? 'L' : 'R');
-        if (!st.ev) {
+        if (!st.ev && !st.noEv) {
           if (bar % 8 === 4 && r1 < .18 + .12 * E) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
           else if (bar % 8 === 0 && r2 < .22 + .18 * E) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
           else if (r4 < .12) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'flick' + free, now) }
@@ -4439,7 +4439,7 @@ gl_FragColor=vec4(c,1.);}`;
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; pick(key, energy, now); return true },
       update, retarget, forcePair(l, r) { st.forced = l ? [l, r] : null; st.key = null }, /* debug: hold a hand pair */
       forceEv(kind, s = 'L', now = performance.now() / 1000, beats = 0) { st.ev = { kind, s: kind === 'dance' ? 'LR' : s, b0: beats, len: 1e9 }; if (kind === 'dance') { setHand('L', 'danceL', now); setHand('R', 'danceR', now) } else setHand(s, kind === 'twid' ? 'twid' : kind === 'pump' ? 'air' + s : 'flick' + s, now); if (kind === 'twid') st.twidKnob = KNOBS[5] },   // debug: hold a gesture
-      debugSet(o) { Object.assign(st, o) },   // debug: e.g. {cT:1, cW:1}
+      debugSet(o) { Object.assign(st, o) }, releaseEv() { if (st.ev) st.ev.len = 0 },   // debug: e.g. {cT:1, cW:1}
       state: () => ({ ev: st.ev && st.ev.kind, move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
       handWorld(s) { return bones[(s === 'L' ? 'Left' : 'Right') + 'Hand'].getWorldPosition(new T.Vector3()) }
     };

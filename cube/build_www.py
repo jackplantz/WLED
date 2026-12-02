@@ -90,6 +90,10 @@ def main():
         with open(os.path.join(OUT, demo_name), "w") as f:
             f.write(demo)
 
+    # DJ motion viewer (stand-alone demo: the DJ and booth with buttons for every mode and gesture)
+    djd = rd("dj/dj_demo.htm").replace("/*DJ_MODELS*/null", json.dumps(dj64)).replace("/*CUBEDJ*/", rd("js/cube_dj.js")).replace("/*THREE*/", three)
+    with open(os.path.join(OUT, "dj-demo.html"), "w") as f:
+        f.write(djd)
     total = 0
     for f in sorted(os.listdir(UP)):
         n = os.path.getsize(os.path.join(UP, f))
