@@ -4,7 +4,8 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const CubeFX = require(path.join(__dirname, '../../js/cube_fx.js'));
-const [id, scen, binf] = process.argv.slice(2);
+const [id, scen, binf, palArg] = process.argv.slice(2);   // palArg 1 = test palette (same table as tfx_run.cpp), default accent only
+let pal = null; if (palArg === '1') { pal = new Uint8Array(768); for (let i = 0; i < 256; i++) for (let c = 0; c < 3; c++) pal[i * 3 + c] = Math.abs(((i + c * 85) % 256) * 2 - 255); }
 const lines = fs.readFileSync(scen, 'utf8').split('\n');
 let knobs = [0.5, 0.5, 0.5, 0.5]; const touches = []; const dumps = [];
 for (const l of lines) {
@@ -35,7 +36,8 @@ for (let now = 0; now <= 3000; now += 25) {
   }
   if (dumps.indexOf(now) < 0) continue;
   out.fill(0);
-  CubeFX.TouchFX.apply(id, s, geo, out, now + OFF, knobs);
+  if (id === 'glitch') for (let i = 0; i < n; i++) { out[i * 3] = (i * 7) & 255; out[i * 3 + 1] = (i * 13 + 90) & 255; out[i * 3 + 2] = (i * 5) % 200; }   // same background as tfx_run.cpp
+  CubeFX.TouchFX.apply(id, s, geo, out, now + OFF, knobs, pal);
   const v = vm[now]; let mx = 0, sum = 0, lit = 0, bad = 0;
   for (let i = 0; i < out.length; i++) { const dd = Math.abs(out[i] - v[i]); if (dd > mx) mx = dd; sum += dd; if (out[i] > 6) lit++; if (dd > 4) bad++; }
   res.push({ now, mx, mean: sum / out.length, lit, bad });

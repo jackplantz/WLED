@@ -1181,6 +1181,17 @@
     function pw(a, b) { return F(Math.pow(Math.abs(a), b)); }
     function sq(x) { return F(Math.sqrt(Math.abs(x))); }
     var c01 = F(0.1), c03 = F(0.3), c12 = F(0.12);
+    // Palette mode: curPal = 256 RGB byte triples (the active palette) or null = every effect uses the touch's accent colour.
+    var curPal = null;
+    function mirror(x) { var f = F(x - Math.floor(x)); return f < 0.5 ? F(f * 2) : F(2 - F(f * 2)); }
+    function palAt(p, c) {
+      var i = Math.trunc(F(F(sat(p) * 255) + F(0.5)));
+      c[0] = F(curPal[i * 3] * K255); c[1] = F(curPal[i * 3 + 1] * K255); c[2] = F(curPal[i * 3 + 2] * K255);
+    }
+    // Colour of a touch at graph distance D from the tap: the accent, or the palette at seed + 0.3 * D (mirrored).
+    function tint(t, D, c) {
+      if (curPal) palAt(mirror(F(t.seed + F(D * c03))), c); else { c[0] = t.r; c[1] = t.g; c[2] = t.b; }
+    }
 
     // Active touches as the firmware's fillFrame reports them (slot order kept).
     function activeTouches(s, now) {
@@ -1210,8 +1221,9 @@
       return list;
     }
     // Graph distance (edge units) from the touch origin to LED i (edge touch: from the tap point).
-    function distD(g, i, e) {
-      var edge = g.edge[i], ca = g.edgeA[edge], cb = g.edgeB[edge], u = F(g.t[i] * K255), A = e.A, B = e.B;
+    function distD(g, i, e) { return distEU(g, g.edge[i], F(g.t[i] * K255), e); }
+    function distEU(g, edge, u, e) {
+      var ca = g.edgeA[edge], cb = g.edgeB[edge], A = e.A, B = e.B;
       if (e.kind === 3) {
         var s = Math.floor(ca / A) & 1, t = Math.floor(cb / A) & 1, off = s === B ? 0 : 1;
         if (s !== t) return F(u + F(off * F(1 - F(2 * u))));
@@ -1245,19 +1257,25 @@
     // ---- glow and rings (shared fade shape life^p, p = 0.25 + 1.5*(1-k)) ----
     function fadeExp(k) { return F(F(0.25) + F(F(1.5) * F(1 - k))); }
     function fadedLife(t, pe) { return t.life < 1 ? F(Math.pow(t.life, pe)) : 1; }
+    // glow: a soft bloom around the tap that fades in and out in place (see TfxGlow in cube_touchfx.h)
     function glow(s, g, outRGB, now, k) {
       k = kf(k);
-      var size = F(F(0.4) + F(F(1.2) * k[0])), w = F(F(0.35) * size), core = F(F(0.15) * size), pe = fadeExp(k[1]);
+      var R = F(F(0.25) + F(F(2.75) * k[0])), soft = k[1], tinv = F(1 / F(F(0.15) + F(F(1.85) * k[2]))), gain = F(F(0.1) + F(F(1.4) * k[3])), c = [0, 0, 0];
       run(s, g, outRGB, now, null, function (i, list, o) {
         for (var m = 0; m < list.length; m++) {
-          var t = list[m], edge = g.edge[i], l2 = fadedLife(t, pe), e1 = l2;
-          if (t.kind === 2) {
-            var d = distD(g, i, t), r = F(t.ageMs / 260), diff = d > r ? F(d - r) : F(r - d);
-            e1 = F(sat(F(1 - F(diff / w))) * l2);
-            if (d < core) e1 = e1 > l2 ? e1 : l2;
-          } else if (t.kind === 3) e1 = edgeOnFace(g, edge, t.id) ? l2 : 0;
-          else e1 = edge === t.id ? l2 : 0;
-          o[0] = F(o[0] + F(t.r * e1)); o[1] = F(o[1] + F(t.g * e1)); o[2] = F(o[2] + F(t.b * e1));
+          var t = list[m];
+          if (t.gv === undefined) {
+            var x = F(t.age * tinv), a;
+            if (x >= 1) t.gv = 0;
+            else { a = x < F(0.2) ? F(x * 5) : F(F(1 - x) * F(1.25)); t.gv = F(F(F(a * a) * F(3 - F(2 * a))) * gain); }
+          }
+          if (t.gv === 0) continue;
+          var D = distD(g, i, t);
+          if (D >= R) continue;
+          var f = sat(F(1 - F(D / R)));
+          var e1 = F(F(F(F(1 - soft) * sat(F(f * 4))) + F(soft * F(F(f * f) * F(3 - F(2 * f))))) * t.gv);
+          tint(t, D, c);
+          o[0] = F(o[0] + F(c[0] * e1)); o[1] = F(o[1] + F(c[1] * e1)); o[2] = F(o[2] + F(c[2] * e1));
         }
       });
     }
@@ -1274,7 +1292,8 @@
             e1 = F(sm * l2);
           } else if (t.kind === 3) e1 = edgeOnFace(g, edge, t.id) ? l2 : 0;
           else e1 = edge === t.id ? l2 : 0;
-          o[0] = F(o[0] + F(t.r * e1)); o[1] = F(o[1] + F(t.g * e1)); o[2] = F(o[2] + F(t.b * e1));
+          var cc = [t.r, t.g, t.b]; if (curPal) tint(t, distD(g, i, t), cc);
+          o[0] = F(o[0] + F(cc[0] * e1)); o[1] = F(o[1] + F(cc[1] * e1)); o[2] = F(o[2] + F(cc[2] * e1));
         }
       });
     }
@@ -1288,7 +1307,8 @@
           var t = list[m], D = distD(g, i, t), x, y, sv, tv;
           if (D < c03) {
             x = F(F(sat(F(1 - F(D / c03))) * sat(F(1 - F(t.age * 4)))) * F(0.7));
-            o[0] = F(o[0] + F(t.r * x)); o[1] = F(o[1] + F(t.g * x)); o[2] = F(o[2] + F(t.b * x));
+            var c0 = [t.r, t.g, t.b]; if (curPal) palAt(mirror(t.seed), c0);
+            o[0] = F(o[0] + F(c0[0] * x)); o[1] = F(o[1] + F(c0[1] * x)); o[2] = F(o[2] + F(c0[2] * x));
           }
           if (D >= P[0]) continue;
           x = sat(F(t.life * P[3]));
@@ -1298,10 +1318,12 @@
           tv = F(F(t.age * P[2]) + sv);
           sv = Math.floor(tv);
           if (hash(F(F(F(F(i * F(0.7311)) + F(sv * F(13.37))) + F(t.seed * 100)) + F(7.7))) >= y) continue;
+          var cs = [t.r, t.g, t.b];
+          if (curPal) palAt(hash(F(F(F(F(i * F(0.5171)) + F(sv * F(9.13))) + F(t.seed * 70)) + F(2.9))), cs);   // each spark picks its own palette colour
           tv = F(tv - sv);
           y = F(F(F(1 - tv) * F(1 - tv)) * F(F(0.4) + F(F(0.6) * x)));
           sv = F(F(F(y * y) * y) * F(0.4));
-          o[0] = F(F(o[0] + F(t.r * y)) + sv); o[1] = F(F(o[1] + F(t.g * y)) + sv); o[2] = F(F(o[2] + F(t.b * y)) + sv);
+          o[0] = F(F(o[0] + F(cs[0] * y)) + sv); o[1] = F(F(o[1] + F(cs[1] * y)) + sv); o[2] = F(F(o[2] + F(cs[2] * y)) + sv);
         }
       });
     }
@@ -1323,7 +1345,8 @@
           var dp = 1; for (var q = 0; q < y; q++) dp = F(dp * P[3]);
           sv = F(F(F(sv * sv) * dp) * sat(F(t.life * 4)));
           tv = F(F(F(F(sv * sv) * sv) * sv) * c03);
-          o[0] = F(F(o[0] + F(t.r * sv)) + tv); o[1] = F(F(o[1] + F(t.g * sv)) + tv); o[2] = F(F(o[2] + F(t.b * sv)) + tv);
+          var cw = [0, 0, 0]; tint(t, D, cw);
+          o[0] = F(F(o[0] + F(cw[0] * sv)) + tv); o[1] = F(F(o[1] + F(cw[1] * sv)) + tv); o[2] = F(F(o[2] + F(cw[2] * sv)) + tv);
         }
       });
     }
@@ -1383,28 +1406,99 @@
                  F(1 - F(F(P[3] * F(0.4)) * hash(F(F(F(F(i * F(0.173)) + F(sv * F(1.7))) + F(t.seed * 17)) + F(0.25))))));
           tv = F(F(F(tv * F(F(0.45) + F(F(0.55) * y))) * t.life) * sq(t.life));
           sv = F(y * F(0.6));
-          o[0] = F(o[0] + F(F(t.r + F(F(1 - t.r) * sv)) * tv));
-          o[1] = F(o[1] + F(F(t.g + F(F(1 - t.g) * sv)) * tv));
-          o[2] = F(o[2] + F(F(t.b + F(F(1 - t.b) * sv)) * tv));
+          var cl = [0, 0, 0]; tint(t, D, cl);
+          o[0] = F(o[0] + F(F(cl[0] + F(F(1 - cl[0]) * sv)) * tv));
+          o[1] = F(o[1] + F(F(cl[1] + F(F(1 - cl[1]) * sv)) * tv));
+          o[2] = F(o[2] + F(F(cl[2] + F(F(1 - cl[2]) * sv)) * tv));
         }
       });
     }
 
+    // ---- glitch: CRT-style glitching of the pixels already in outRGB around the tap (see tfxGlitch in cube_touchfx.h) ----
+    // knobs: intensity, spread, shift (LEDs the tears / RGB split slide), rate (glitch re-randomizes 4..30 per s)
+    function edgeLists(g) {
+      if (g._tfxIx && g._tfxIx.n === g.count) return g._tfxIx.l;
+      var l = []; for (var e = 0; e < NUM_EDGES; e++) l.push([]);
+      for (var i = 0; i < g.count; i++) if (g.edge[i] < NUM_EDGES) l[g.edge[i]].push(i);
+      g._tfxIx = { n: g.count, l: l }; return l;
+    }
+    function dmin(g, t, e) {
+      if (t.kind === 1 && e === t.id) return 0;
+      return mn(distEU(g, e, 0, t), distEU(g, e, 1, t));
+    }
+    function hh(base, a, mul, add) { return hash(F(F(base + F(a * F(mul))) + F(add))); }
+    function cl255(v) { return v < 0 ? 0 : (v > 255 ? 255 : v); }
+    function glitch(s, g, outRGB, now, k) {
+      k = kf(k);
+      var list = drawList(g, activeTouches(s, now)), ix = edgeLists(g);
+      var I0 = F(F(0.15) + F(F(0.85) * k[0])), S = F(F(0.6) + F(F(3.4) * k[1])), maxSh = F(1 + F(15 * k[2])), rate = F(4 + F(26 * k[3])), nc = [0, 0, 0];
+      for (var m = 0; m < list.length; m++) {
+        var t = list[m], amp = F(F(I0 * t.life) * sat(F(t.age * 20))), fr = Math.floor(F(t.age * rate)), base = F(F(t.seed * 97) + F(fr * F(1.731)));
+        for (var e = 0; e < NUM_EDGES; e++) {
+          if (!(F(dmin(g, t, e) - F(0.01)) < S)) continue;
+          var ids = ix[e], cnt = ids.length;
+          if (cnt <= 0 || cnt > 192) continue;
+          var src = [], dst = [], touched = [], q;
+          for (q = 0; q < cnt; q++) { var j = ids[q] * 3; src.push([outRGB[j], outRGB[j + 1], outRGB[j + 2]]); touched.push(false); dst.push(null); }
+          var fe = e;
+          var tearE = hh(base, fe, 3.37, 0.11) < F(F(0.15) + F(F(0.7) * amp));
+          var bc = hh(base, fe, 1.9, 0.7), bw = F(F(0.15) + F(F(0.35) * hh(base, fe, 6.1, 1.4)));
+          var sh = Math.floor(F(F(F(hh(base, fe, 5.1, 2.3) * 2) - 1) * F(maxSh * F(F(0.4) + F(F(0.6) * amp)))));
+          var splitE = hh(base, fe, 2.2, 4.4) < F(F(0.3) + F(F(0.6) * amp));
+          var hf = hh(base, fe, 0.9, 3.3), dropE = hh(base, fe, 4.1, 6.6) < F(amp * F(0.12)), dc = hh(base, fe, 8.8, 7.1);
+          for (q = 0; q < cnt; q++) {
+            var i = ids[q], u = F(g.t[i] * K255), D = distEU(g, e, u, t);
+            if (D >= S) { dst[q] = src[q]; continue; }
+            var w = sat(F(1 - F(D / S))); w = F(F(w * w) * F(3 - F(2 * w)));
+            var wi = F(w * amp), band = tearE && Math.abs(F(u - bc)) < bw, off = band ? sh : 0;
+            var sp = splitE ? Math.floor(F(wi * F(F(0.5) + F(maxSh * F(0.4))))) : 0;
+            var r = src[clampI(q + off - sp, cnt)][0], gg = src[clampI(q + off, cnt)][1], b = src[clampI(q + off + sp, cnt)][2];
+            var blk = q >> 2;
+            if (hash(F(F(F(base + F(fe * F(7.7))) + F(blk * F(1.93))) + F(5.5))) < F(wi * F(0.4))) {
+              var hc = hash(F(F(F(base + F(fe * F(2.9))) + F(blk * F(3.3))) + F(9.9)));
+              if (hc < F(0.25)) { r = gg = b = 0; }
+              else {
+                var nb = F(F(0.35) + F(F(0.65) * hash(F(F(F(base + F(q * F(0.77))) + fe) + F(1.3)))));
+                if (curPal) palAt(hc, nc); else { nc[0] = t.r; nc[1] = t.g; nc[2] = t.b; }
+                nb = F(nb * 255);
+                r = F(r + F(nc[0] * nb)); gg = F(gg + F(nc[1] * nb)); b = F(b + F(nc[2] * nb));
+              }
+            }
+            if (band && off !== 0) {
+              var gh = F(F(wi * F(0.25)) * 255); tint(t, D, nc);
+              r = F(r + F(nc[0] * gh)); gg = F(gg + F(nc[1] * gh)); b = F(b + F(nc[2] * gh));
+            }
+            if (dropE && Math.abs(F(u - dc)) < F(0.2) && w > F(0.2)) { r = gg = b = 0; }
+            var fac = F(((((q + fr) & 3) === 0) ? F(1 - F(F(0.55) * wi)) : 1) * F(1 - F(F(F(0.35) * hf) * wi)));
+            dst[q] = [Math.trunc(F(cl255(F(r * fac)) + F(0.5))), Math.trunc(F(cl255(F(gg * fac)) + F(0.5))), Math.trunc(F(cl255(F(b * fac)) + F(0.5)))];
+            touched[q] = true;
+          }
+          for (q = 0; q < cnt; q++) if (touched[q]) { var o = ids[q] * 3; outRGB[o] = dst[q][0]; outRGB[o + 1] = dst[q][1]; outRGB[o + 2] = dst[q][2]; }
+        }
+      }
+    }
+    function clampI(q, n) { return q < 0 ? 0 : (q >= n ? n - 1 : q); }
+
     var list = [
-      { id: 'glow', name: 'Glow', knobs: ['size', 'fade', '', ''], desc: 'Built-in glow: ring from a corner, whole edge or face.' },
+      { id: 'glow', name: 'Glow', knobs: ['spread', 'softness', 'pulse', 'bright'], desc: 'A soft bloom around the tap that fades in and out in place.' },
       { id: 'rings', name: 'Touch Rings', knobs: ['width', 'speed', 'rings', 'fade'], desc: 'Corner taps send rings along the edges, edge taps glow the edge.' },
       { id: 'lightning', name: 'Lightning', knobs: ['reach', 'speed', 'branches', 'flicker'], desc: 'Bolts race out along the edges and fork at corners, different every tap.' },
       { id: 'sparkle', name: 'Sparkle', knobs: ['spread', 'density', 'twinkle', 'fade'], desc: 'Twinkling sparks around the tap, thinning with distance and time.' },
-      { id: 'wave', name: 'Wave', knobs: ['laps', 'speed', 'width', 'decay'], desc: 'A pulse expands from the tap and laps the cube, dimmer each time.' }
+      { id: 'wave', name: 'Wave', knobs: ['laps', 'speed', 'width', 'decay'], desc: 'A pulse expands from the tap and laps the cube, dimmer each time.' },
+      { id: 'glitch', name: 'Glitch', knobs: ['intensity', 'spread', 'shift', 'rate'], desc: 'CRT glitch around the tap: tearing, color split, noise blocks, dropouts.' }
     ];
-    var ids = { glow: 0, rings: 1, lightning: 2, sparkle: 3, wave: 4 };   // {"cube":{"tfx":N}} numbers
-    var fns = { glow: glow, rings: rings, lightning: lightning, sparkle: sparkle, wave: wave };
+    var ids = { glow: 0, rings: 1, lightning: 2, sparkle: 3, wave: 4, glitch: 5 };   // {"cube":{"tfx":N}} numbers
+    var fns = { glow: glow, rings: rings, lightning: lightning, sparkle: sparkle, wave: wave, glitch: glitch };
     return {
       list: list, ids: ids,
       // id: name ('rings') or number (1, the firmware's tfx value); unknown = glow. k = 4 knobs 0..1.
-      apply: function (id, s, g, outRGB, now, k) {
+      // pal (optional) = 256 RGB byte triples: colour the effect from the palette instead of the accent (firmware {"cube":{"tpal":true}}).
+      // Glitch rewrites the pixels already in outRGB, so call it after the base effect is drawn.
+      apply: function (id, s, g, outRGB, now, k, pal) {
         if (typeof id === 'number') id = list[id] ? list[id].id : 'glow';
+        curPal = pal && pal.length >= 768 ? pal : null;
         (fns[id] || glow)(s, g, outRGB, now >>> 0, k || [0.5, 0.5, 0.5, 0.5]);
+        curPal = null;
       }
     };
   })();
