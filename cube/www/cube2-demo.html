@@ -4047,8 +4047,8 @@ vec3 h=normalize(L+v);float s=pow(max(dot(n,h),0.),sp)*(.25+fr);c+=lc[i]*at*(bas
 c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
 
   // gear layout (metres, DJ frame)
-  const TOP = 0.90, MIX = [0, 0.36], DECK = 0.43;
-  const KNOBS = [], FADER = [0, TOP + 0.085, 0.50];
+  const TOP = 0.88, MIX = [0, 0.40], DECK = 0.385;
+  const KNOBS = [], FADER = [0, TOP + 0.1, 0.225];
 
   function create(T, scene) {
     const LU = n => ({ lp: { value: Array.from({ length: n }, () => new T.Vector3()) }, lc: { value: Array.from({ length: n }, () => new T.Vector3()) } });
@@ -4058,6 +4058,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       gearM = mat(0x0d0d0f, .7, 24, .4, .2, 1), knobM = mat(0x6a6a70, .8, 30, .6, .2, 1), vinyl = mat(0x020202, 1.4, 90, .2, .4, 1), label = mat(0x8a8a8a, .4, 10, .8, .1, 1);
 
     const booth = new T.Group(), rig = new T.Group(); booth.add(rig);
+    const V3 = (x, y, z) => new T.Vector3(x, y, z);
     const bones = {}, B = (name, parent, x, y, z) => { const b = new T.Bone(); b.name = name; b.position.set(x, y, z); (parent ? bones[parent] : rig).add(b); bones[name] = b; return b };
     B('Hips', null, 0, 0.96, 0); B('Spine', 'Hips', 0, 0.10, 0); B('Spine1', 'Spine', 0, 0.12, 0); B('Spine2', 'Spine1', 0, 0.13, 0);
     B('Neck', 'Spine2', 0, 0.16, 0); B('Head', 'Neck', 0, 0.08, 0);
@@ -4088,44 +4089,94 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       put(s + 'Foot', cap(.048, .25, 'z', 1, 1).scale(1, .62, 1), 0, -.035, .06);
     }
 
-    // ---- gear: table, mixer with knobs and crossfader, two turntables
-    const box = (w, h, d, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); booth.add(o); return o };
-    box(1.5, TOP, .55, gearM, 0, TOP / 2, .40);
-    box(.32, .07, .36, gearM, MIX[0], TOP + .035, MIX[1]);
-    const kg = new T.CylinderGeometry(.013, .015, .022, 14);
+    // ---- gear: a thin organic slab on four leaning posts (mid-century lines, Zaha Hadid curves), two CDJs and a mixer
+    const white = mat(0xd6d6d4, 1.3, 70, .32, .35, 1), silver = mat(0x9a9aa0, 1.2, 50, .5, .3, 1);
+    // slab outline: front edge (crowd side, +z) bulges out, back edge curves in toward the DJ, soft corners
+    const SW = .86, SZ0 = .07, SZ1 = .70, SC = .38;
+    const plan = new T.Shape();
+    plan.moveTo(-SW + .12, SZ0 + .04);
+    plan.quadraticCurveTo(0, SZ0 + .1, SW - .12, SZ0 + .04);                       // back edge, scooped toward the DJ
+    plan.bezierCurveTo(SW + .02, SZ0, SW + .04, SZ1 - .1, SW - .1, SZ1);             // right end
+    plan.quadraticCurveTo(0, SZ1 + .09, -SW + .1, SZ1);                              // front edge, bulging to the crowd
+    plan.bezierCurveTo(-SW - .04, SZ1 - .1, -SW - .02, SZ0, -SW + .12, SZ0 + .04);   // left end
+    const slabG = new T.ExtrudeGeometry(plan, { depth: .022, bevelEnabled: true, bevelThickness: .012, bevelSize: .018, bevelSegments: 5, curveSegments: 40 });
+    slabG.rotateX(Math.PI / 2);                                                       // shape y -> +z, extrude goes down
+    const slab = new T.Mesh(slabG, white); slab.position.y = TOP - .012; booth.add(slab);
+    // posts: thin shafts that flare into the slab's underside, leaning inward toward the floor
+    const prof = []; for (let i = 0; i <= 28; i++) { const t = i / 28; prof.push(new T.Vector2(.017 + .012 * Math.pow(1 - t, 8) + .085 * Math.pow(t, 7) + .02 * Math.pow(t, 2.5), t)) }
+    for (const [x, z] of [[.6, .2], [-.6, .2], [.6, .58], [-.6, .58]]) {
+      const top = V3(x, TOP - .03, z), foot = V3(x * .82, 0, SC + (z - SC) * .7), d = top.clone().sub(foot), L = d.length();
+      const g = new T.LatheGeometry(prof.map(v => new T.Vector2(v.x, v.y * L)), 28);
+      const m = new T.Mesh(g, white); m.position.copy(foot); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); booth.add(m);
+    }
+    // rounded box helper (plan w x d, height h, sitting on y0)
+    const rbox = (w, d, h, r, m, x, y0, z) => { const s2 = new T.Shape(), a = w / 2 - r, c = d / 2 - r;
+      s2.moveTo(-a, -d / 2); s2.lineTo(a, -d / 2); s2.quadraticCurveTo(w / 2, -d / 2, w / 2, -c); s2.lineTo(w / 2, c); s2.quadraticCurveTo(w / 2, d / 2, a, d / 2); s2.lineTo(-a, d / 2); s2.quadraticCurveTo(-w / 2, d / 2, -w / 2, c); s2.lineTo(-w / 2, -c); s2.quadraticCurveTo(-w / 2, -d / 2, -a, -d / 2);
+      const g = new T.ExtrudeGeometry(s2, { depth: h - .006, bevelEnabled: true, bevelThickness: .003, bevelSize: .003, bevelSegments: 2, curveSegments: 6 }); g.rotateX(-Math.PI / 2);
+      const o = new T.Mesh(g, m); o.position.set(x, y0 + .003, z); booth.add(o); return o };
+    const cyl = (r, h, m, x, y, z, seg = 20) => { const o = new T.Mesh(new T.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); booth.add(o); return o };
+    const glowM = c => new T.MeshBasicMaterial({ color: c });
+    // mixer (DJM-style): four channels of knobs, upfaders and the crossfader toward the DJ
+    rbox(.40, .40, .09, .015, gearM, MIX[0], TOP, MIX[1]);
     KNOBS.length = 0;
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const o = new T.Mesh(kg, knobM); o.position.set(-.08 + c * .08, TOP + .08, MIX[1] - .13 + r * .06); booth.add(o); KNOBS.push(o) }
-    const fader = new T.Mesh(new T.BoxGeometry(.03, .025, .02), knobM); fader.position.set(FADER[0], TOP + .08, FADER[2]); booth.add(fader);
-    const platters = [];
+    for (let c = 0; c < 4; c++) { for (let r = 0; r < 4; r++) KNOBS.push(cyl(.011, .02, silver, -.105 + c * .07, TOP + .1, .52 - r * .045, 14));
+      rbox(.012, .07, .003, .004, glowM(0x111114), -.105 + c * .07, TOP + .09, .285); cyl(.008, .022, silver, -.105 + c * .07, TOP + .1, .27 + .03 * (c & 1), 10) }
+    rbox(.11, .012, .003, .004, glowM(0x111114), 0, TOP + .09, FADER[2]); cyl(.009, .024, silver, FADER[0] + .01, TOP + .1, FADER[2], 10);
+    cyl(.012, .012, glowM(0x2a5cff), .16, TOP + .095, .24, 16);
+    // two CDJs: jog wheel toward the DJ, screen at the back tilted up, play / cue near the DJ
+    const platters = [], screens = [];
     for (const k of [1, -1]) {
-      box(.45, .1, .36, gearM, DECK * k, TOP + .05, .38);
-      const p = new T.Group(); p.position.set(DECK * k - .02 * k, TOP + .105, .38); booth.add(p);
-      const rec = new T.Mesh(new T.CylinderGeometry(.152, .152, .01, 48), vinyl); p.add(rec);
-      const lab = new T.Mesh(new T.CylinderGeometry(.045, .045, .012, 24), label); lab.position.x = .03; p.add(lab);   // off-centre so the spin shows
-      const arm = new T.Mesh(new T.CylinderGeometry(.006, .006, .22, 8), knobM); arm.rotation.x = Math.PI / 2; arm.rotation.z = .35 * k; arm.position.set(DECK * k + .17 * k, TOP + .125, .36); booth.add(arm);
-      platters.push(p);
+      const x = DECK * k;
+      for (const [fx, fz] of [[-.13, .23], [.13, .23], [-.13, .57], [.13, .57]]) cyl(.022, .016, silver, x + fx, TOP + .008, fz, 16);
+      rbox(.33, .45, .075, .02, gearM, x, TOP + .016, .40);
+      const jy = TOP + .091, jog = new T.Group(); jog.position.set(x + .012 * k, jy, .35); booth.add(jog);
+      const jw = new T.Mesh(new T.CylinderGeometry(.1, .102, .014, 48), vinyl); jw.position.y = .007; jog.add(jw);
+      const ring = new T.Mesh(new T.TorusGeometry(.104, .005, 8, 48), silver); ring.rotation.x = Math.PI / 2; ring.position.y = .01; jog.add(ring);
+      const hub = new T.Mesh(new T.CylinderGeometry(.03, .03, .016, 24), label); hub.position.y = .008; jog.add(hub);
+      platters.push(jog);
+      // screen housing and screen
+      const sx = x - .01 * k, hous = rbox(.23, .03, .15, .01, gearM, sx, TOP + .09, .575); hous.rotation.x = .35; hous.position.y = TOP + .07;
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), new T.MeshBasicMaterial({ map: tex })); scr.position.set(sx, TOP + .155, .561); scr.rotation.x = Math.PI + .35; scr.rotation.z = Math.PI; booth.add(scr);
+      screens.push({ cv, ctx: cv.getContext('2d'), tex, seed: k > 0 ? 3 : 11, hue: k > 0 ? 0 : 1 });
+      // play and cue (glowing rings) and a tempo fader
+      const bx = x + .135 * k;
+      cyl(.017, .01, glowM(0x1fd36b), bx, TOP + .096, .215, 20); cyl(.017, .01, glowM(0xffa200), bx, TOP + .096, .26, 20);
+      rbox(.012, .12, .003, .004, glowM(0x111114), x - .14 * k, TOP + .091, .34); cyl(.008, .02, silver, x - .14 * k, TOP + .1, .33, 10);
     }
     // soft dark patch on the floor under the booth (darkens the floor glow)
-    const sh = new T.Mesh(new T.PlaneGeometry(2.2, 1.6), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u;void main(){float d=length(u*vec2(1.,1.1));gl_FragColor=vec4(0.,0.,0.,.85*smoothstep(1.,.35,d));}` }));
-    sh.rotation.x = -Math.PI / 2; sh.position.set(0, .004, .2); booth.add(sh);
+    const sh = new T.Mesh(new T.PlaneGeometry(2.0, 1.2), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u;void main(){float d=length(u*vec2(1.,1.1));gl_FragColor=vec4(0.,0.,0.,.55*smoothstep(1.,.3,d));}` }));
+    sh.rotation.x = -Math.PI / 2; sh.position.set(0, .004, SC); booth.add(sh);
+    // scrolling waveform on each CDJ screen, locked to the beat (8 beats across, playhead in the middle)
+    function drawScreens(beats) {
+      for (const S of screens) { const c = S.ctx, W = 256, H = 160, mid = 88, pb = 32;
+        c.fillStyle = '#050608'; c.fillRect(0, 0, W, H);
+        c.fillStyle = '#16181d'; c.fillRect(0, 0, W, 22); c.fillStyle = '#9aa0a8'; c.font = '11px monospace'; c.fillText(S.hue ? 'DECK 2  128.0' : 'DECK 1  128.0', 8, 15);
+        for (let px = 0; px < W; px++) { const b = beats + (px - W / 2) / pb, f = b - Math.floor(b), n = Math.floor(b * 8), h1 = (Math.sin(n * 12.9898 + S.seed * 78.233) * 43758.5453) % 1, rnd2 = Math.abs(h1);
+          const kick = Math.pow(1 - f, 4), amp = Math.min(1, .25 + .55 * kick + .3 * rnd2) * 34, lo = amp * (.4 + .6 * kick);
+          c.fillStyle = S.hue ? '#2a6dff' : '#ff3d6e'; c.fillRect(px, mid - amp, 1, amp * 2);
+          c.fillStyle = S.hue ? '#9fd0ff' : '#ffb0c0'; c.fillRect(px, mid - lo * .45, 1, lo * .9) }
+        c.fillStyle = 'rgba(255,255,255,.35)'; for (let k2 = Math.ceil(beats - 4); k2 <= beats + 4; k2++) { const px = W / 2 + (k2 - beats) * pb; c.fillRect(px, 40, 1, k2 % 4 === 0 ? 96 : 8) }
+        c.fillStyle = '#ff2a2a'; c.fillRect(W / 2 - 1, 30, 2, 116);
+        c.fillStyle = '#9aa0a8'; c.fillText('-02:55.0', 8, 154); S.tex.needsUpdate = true }
+    }
     scene.add(booth);
 
     // ---- hand targets (palm contact points, DJ frame); records get filled in from the platters
-    const V3 = (x, y, z) => new T.Vector3(x, y, z);
     const HT = {
-      knobsL: () => V3(.07, TOP + .1, MIX[1] - .06), knobsR: () => V3(-.07, TOP + .1, MIX[1] - .03),
-      recL: () => V3(DECK - .02 - .06, TOP + .125, .29), recR: () => V3(-DECK + .02 + .06, TOP + .125, .29),
-      fader: () => V3(FADER[0] + .02, TOP + .1, FADER[2] - .02),
+      knobsL: () => V3(.05, TOP + .12, MIX[1] + .02), knobsR: () => V3(-.06, TOP + .12, MIX[1]),
+      recL: () => V3(DECK - .03, TOP + .11, .28), recR: () => V3(-DECK + .03, TOP + .11, .28),
+      fader: () => V3(FADER[0] + .02, TOP + .12, FADER[2]),
       earL: () => V3(.12, 1.6, .02), earR: () => V3(-.12, 1.6, .02),
       airL: () => V3(.3, 1.95, .2), airR: () => V3(-.3, 1.95, .2),
-      restL: () => V3(.22, TOP + .03, .17), restR: () => V3(-.22, TOP + .03, .17)
+      restL: () => V3(.22, TOP + .03, .14), restR: () => V3(-.22, TOP + .03, .14)
     };
     // hand pairs [left, right]; the first entries suit calm music, the later ones high energy
     const PAIRS = [['knobsL', 'recR'], ['recL', 'knobsR'], ['knobsL', 'knobsR'], ['earL', 'recR'], ['recL', 'earR'], ['fader', 'recR'], ['airL', 'recR'], ['recL', 'airR']];
     const MOVES = ['nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
-    const st = { move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, platAng: [0, 0], lastBar: -1, t: 0 };
+    const st = { move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
     for (const s of ['L', 'R']) { const p = HT[st.pair[s === 'L' ? 0 : 1]](); st.hand[s] = { from: p.clone(), to: p.clone(), t0: -1, name: st.pair[s === 'L' ? 0 : 1] } }
     let rnd = 1;
     const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 };
@@ -4208,8 +4259,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
         const flat = h.name.startsWith('ear') ? V3(0, 1, -.2) : h.name.startsWith('air') ? V3(0, 1, .1) : V3(-.25 * k, -.25, 1);
         aim(bones[nm + 'Hand'], k > 0 ? X : NX, dirW(flat));
       }
-      // platters: 33 rpm, a push during a spin
-      for (let i = 0; i < 2; i++) { const s = i ? 'R' : 'L', push = st.spin && st.spin.s === s && spinK >= 0 ? Math.sin(Math.PI * spinK) * 9 : 0; st.platAng[i] += dt * (3.49 + push); platters[i].rotation.y = -st.platAng[i] }
+      drawScreens(beats);   // jog wheels stay still; the screens scroll on the beat
       rig.updateMatrixWorld(true);
     }
 
