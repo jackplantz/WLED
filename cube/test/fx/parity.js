@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const CubeFX = require(path.join(__dirname, '../../js/cube_fx.js'));
 const [scen, binf, tolArg] = process.argv.slice(2), TOL = tolArg ? +tolArg : 4;
 const ACCENT = 0x40C0FF;
-const lines = fs.readFileSync(scen, 'utf8').split('\n').filter(l => l.startsWith('fx '));
+const lines = fs.readFileSync(scen, 'utf8').split('\n').filter(l => l.startsWith('fx ') || l.startsWith('fxa '));
 const d = fs.readFileSync(binf);
 const ns = d.readUInt32LE(0), n = d.readUInt32LE(4);
 if (ns !== lines.length) throw new Error('scenario count mismatch ' + ns + ' vs ' + lines.length);
@@ -18,8 +18,8 @@ const bands = new Uint8Array(16);
 let off = 8;
 const perFx = {}; let allOk = true;
 lines.forEach((ln, si) => {
-  const w = ln.trim().split(/\s+/), v = w.slice(1, 15).map(Number), label = w.slice(15).join(' ');
-  const [id, sx, ix, c1, c2, c3, o1, o2, o3, up, bpm, acc, au, t0] = v;
+  const w = ln.trim().split(/\s+/), hasAl = w[0] === 'fxa', nv = hasAl ? 16 : 15, v = w.slice(1, nv).map(Number), label = w.slice(nv).join(' ');
+  const [id, sx, ix, c1, c2, c3, o1, o2, o3, up, bpm, acc, au, t0] = v, accLvl = hasAl ? v[14] : 255;   // "fxa" lines: accent level after t0
   const nd = d.readUInt32LE(off); off += 4;
   const run = CubeFX.createRunner(geo, cfg), outp = new Uint8Array(n * 3);
   CubeFX.seedRand(12345 + si);
@@ -28,7 +28,7 @@ lines.forEach((ln, si) => {
     const now = t0 + fr * 25;
     if (au) for (let i = 0; i < 16; i++) bands[i] = ((((now >>> 4) * (i * 7 + 3)) >>> 0) + i * 13) & 255;
     run.render(id, { speed: sx, intensity: ix, c1, c2, c3, o1: !!o1, o2: !!o2, o3: !!o3, usePal: !!up, pal: testPal, accent: ACCENT,
-      bpm, beats: now * bpm / 60000, accOn: !!acc, bands: au ? bands : null }, now, outp);
+      bpm, beats: now * bpm / 60000, accOn: !!acc, accLvl, bands: au ? bands : null }, now, outp);
     if (fr % 10) continue;
     const base = off + dumpNo * n * 3; dumpNo++;
     for (let k = 0; k < n * 3; k++) { const df = Math.abs(outp[k] - d[base + k]); if (df > worst) worst = df; sum += df; cnt++; lit += d[base + k]; if (df > TOL) bad++; }

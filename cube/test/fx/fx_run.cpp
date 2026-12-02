@@ -49,6 +49,7 @@ struct MockCtx {
   float bpm = 120.f;                      // show pulse (BPM x rate)
   double beats = 0;                       // beat clock position at now, in pulses
   bool accOn = true;                      // accent colour enabled
+  uint8_t accLvl = 255;                   // accent level
   bool hasAudio = false;
   uint32_t stepV = 0; uint16_t a0 = 0, a1 = 0; std::vector<uint8_t> buf; std::vector<uint32_t>* px = nullptr;
   uint32_t& step() { return stepV; }
@@ -82,16 +83,18 @@ int main(int argc, char** argv) {
   FILE* sf = fopen(argv[1], "r"); if (!sf) { fprintf(stderr, "cannot open %s\n", argv[1]); return 2; }
   FILE* of = fopen(argv[2], "wb");
   std::vector<std::string> lines; char line[512];
-  while (fgets(line, sizeof line, sf)) { if (!strncmp(line, "fx ", 3)) lines.push_back(line); }
+  while (fgets(line, sizeof line, sf)) { if (!strncmp(line, "fx ", 3) || !strncmp(line, "fxa ", 4)) lines.push_back(line); }
   fclose(sf);
   uint32_t ns = uint32_t(lines.size()), cnt = geo.count;
   fwrite(&ns, 4, 1, of); fwrite(&cnt, 4, 1, of);
   for (uint32_t si = 0; si < ns; si++) {
-    int id, sx, ix, c1, c2, c3, o1, o2, o3, up, acc, au; float bpm; unsigned t0;
-    if (sscanf(lines[si].c_str(), "fx %d %d %d %d %d %d %d %d %d %d %f %d %d %u", &id, &sx, &ix, &c1, &c2, &c3, &o1, &o2, &o3, &up, &bpm, &acc, &au, &t0) != 14
+    int id, sx, ix, c1, c2, c3, o1, o2, o3, up, acc, au, al = 255; float bpm; unsigned t0;
+    bool al_ = !strncmp(lines[si].c_str(), "fxa ", 4);   // "fxa" lines carry the accent level after t0
+    if ((al_ ? sscanf(lines[si].c_str(), "fxa %d %d %d %d %d %d %d %d %d %d %f %d %d %u %d", &id, &sx, &ix, &c1, &c2, &c3, &o1, &o2, &o3, &up, &bpm, &acc, &au, &t0, &al) != 15
+             : sscanf(lines[si].c_str(), "fx %d %d %d %d %d %d %d %d %d %d %f %d %d %u", &id, &sx, &ix, &c1, &c2, &c3, &o1, &o2, &o3, &up, &bpm, &acc, &au, &t0) != 14)
         || id < 0 || id >= int(sizeof(FX) / sizeof(FX[0]))) { fprintf(stderr, "bad line %u: %s", si, lines[si].c_str()); return 2; }
     MockCtx c; std::vector<uint32_t> px(geo.count, 0); c.px = &px; c.len = geo.count;
-    c.speed = sx; c.intensity = ix; c.c1 = c1; c.c2 = c2; c.c3 = c3; c.o1 = o1; c.o2 = o2; c.o3 = o3; c.usePal = up; c.bpm = bpm; c.accOn = acc; c.hasAudio = au;
+    c.speed = sx; c.intensity = ix; c.c1 = c1; c.c2 = c2; c.c3 = c3; c.o1 = o1; c.o2 = o2; c.o3 = o3; c.usePal = up; c.bpm = bpm; c.accOn = acc; c.accLvl = uint8_t(al < 0 ? 0 : (al > 255 ? 255 : al)); c.hasAudio = au;
     rs = 12345u + si;
     std::vector<uint8_t> out;
     uint32_t nd = 0;

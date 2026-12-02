@@ -25,5 +25,11 @@ CubeFX.effects.forEach((fx, id) => {
   add(id, base, 960, 1, 0, 1000, nm + '/fast_pulse');
   [60, 120, 180, 240].forEach(c1 => add(id, Object.assign({}, base, { c1 }), 120, 1, au, 1000, nm + '/c1=' + c1));
 });
+// accent level (fxa lines: accent level 0..255 after t0), appended so the earlier scenarios are unchanged
+CubeFX.effects.forEach((fx, id) => {
+  const d = CubeFX.presetsFromMeta(fx.meta).defaults, k = { sx: d.sx, ix: d.ix, c1: d.c1, c2: d.c2, c3: d.c3, o1: true, o2: true, o3: true, pal: false };
+  const au = /^Cube: Root EQ/.test(fx.name) ? 1 : 0, nm = fx.name.replace(/\s+/g, '_');
+  [128, 40, 0].forEach(al => out.push(['fxa', id, k.sx, k.ix, k.c1, k.c2, k.c3, 1, 1, 1, 0, 120, 1, au, 1000, al, nm + '/acl=' + al].join(' ')));
+});
 console.log(out.join('\n'));
 // AI: end
