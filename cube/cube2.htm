@@ -518,6 +518,7 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
  #padPanel .pgrid{grid-area:1/5/5/9;margin:0;grid-template-columns:repeat(4,var(--q));grid-template-rows:repeat(4,var(--q));gap:10px}
  #padPanel .pside{grid-area:1/9/5/10;gap:6px;justify-content:space-between}
  #padPanel .mside{max-height:none}
+ #stage.padopen #knobs{display:grid;grid-template-columns:auto auto;gap:10px 18px}   /* pad open: less room above, so the four knobs sit 2 x 2 beside the pulse graph */
  #padWiresB{grid-area:4/10;align-self:end;justify-self:end;height:28px}
  body.padopen.padwires-off #midiWires{display:none}   /* option: no cables at all while the pad is open */
  #stage.padopen #eknobs .knob{height:auto}
