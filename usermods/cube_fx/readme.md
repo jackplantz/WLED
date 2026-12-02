@@ -39,6 +39,12 @@ Use the effects on one segment covering the whole strip, with no reverse, mirror
     The step clock is free-running (beats x rate x 4, never reset). Inside an active step the pulse shape `s` / `k` plays over the step's own 0..1 phase, scaled by height/127 (duck scales the dip depth instead);
     inactive steps output the rest value (0, or 1 for duck = no dip). The `seq` key is echoed in state (`[]` when none). The engine exposes `stepIdx()` (0..15, -1 = no sequence) for a step highlight.
   - Every frame the effective rates and amps come from the previous frame's outputs, so feedback loops are safe. State echoes `lfo`, `pls` and `pt`.
+  - Mic EQ bands (src 17..22, AI-written): `{"cube":{"eq":[5,10]}}` = cutoffs, the first GEQ bin (1..15) of each band after the first, at most 5 (6 bands), `[]` = one band; default 3 bands. Band level = mean of its bins / 255,
+    smoothed (attack 20 ms, release 120 ms). Bands read the AudioReactive GEQ bins (zero without audio). `{"cube":{"eqs":true}}` makes the cube send the 16 bins to the page about 20 times a second as a binary websocket
+    message (`'E'` + 16 bytes). Cables from vanished bands are dropped.
+  - Corner inputs (dst 128..135 = cube corner 0..7): when the summed signal rises to the corner's threshold (`{"cube":{"ct":[50,50,...]}}`, percent, 5..95, default 50) the cube fires that corner's touch once, in the accent colour;
+    the signal level (0..1) sets the strength (colour x 0.2..1, length x 0.5..1). A corner re-arms 0.05 below its threshold; a corner without a cable never fires and a new cable waits for the signal to fall first.
+    `{"cube":{"tdur":2000}}` = touch length in ms, `{"cube":{"tcf":false}}` = corner cables do not fire. State echoes `eq` and `ct`.
 - State includes a `cube` object with the current layout, `bpm`, `rate`, `beat`, `acc`, `autobpm`, `abpm` (estimated tempo) and `aconf` (0..1), plus the `lfo`, `pls`, `pt`, `seq` echo.
 
 Corner index = X*4 + Y*2 + Z. Edges are numbered by corner a = 0..7, then bit 4, 2, 1 where the bit is clear in a.

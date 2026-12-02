@@ -549,6 +549,7 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
  #padPanel .mside{max-height:none}
  #stage.padopen #knobs{display:grid;grid-template-columns:auto auto;gap:10px 18px}   /* pad open: less room above, so the four knobs sit 2 x 2 beside the pulse graph */
  #padWiresB{grid-area:4/12;align-self:end;justify-self:end;height:28px}
+ #padEqB{grid-area:4/12;align-self:end;justify-self:end;height:28px;margin-bottom:52px}   /* AI: SHOW EQ sits just above HIDE WIRES */
  body.padopen.padwires-off #midiWires{display:none}   /* option: no cables at all while the pad is open */
  #stage.padopen #eknobs .knob{height:auto}
  #tempo{transition:bottom .42s cubic-bezier(.16,1,.3,1)}#lfoStack{transition:bottom .25s}
@@ -1074,14 +1075,16 @@ async function connect(){
   setTimeout(preloadCue,1500);
   // AI: end
   setInfo();openWs(host);loadPalettes();loadPresets();
+  if(hasCube)sendNow({cube:{eqs:true,tcf:!!touchOn}});   // AI: start the spectrum stream, tell the cube whether corner cables may fire touches
   if(info.leds.count!==N)$('layMsg').textContent=`The controller has ${info.leds.count} LEDs; this layout expects ${N}.`;
   toast(hasCube?'connected':'connected · cube fx firmware not installed yet, tests still work',4000);
  }catch(e){connected=false;setInfo();toast('could not reach the cube · check the ip and wi-fi',4000)}
 }
 function openWs(host){
  try{ws=new WebSocket('ws://'+host+'/ws');ws.binaryType='arraybuffer'}catch(e){ws=null;return}
- ws.onmessage=e=>{if(typeof e.data!=='string'){const b=new Uint8Array(e.data);if(b[0]===76){const off=b[1]===2?4:2;liveBuf=b.subarray(off);liveAt=performance.now()}}};
- ws.onopen=()=>{if(live)ws.send('{"lv":true}')};
+ ws.onmessage=e=>{if(typeof e.data!=='string'){const b=new Uint8Array(e.data);if(b[0]===76){const off=b[1]===2?4:2;liveBuf=b.subarray(off);liveAt=performance.now()}
+  else if(b[0]===69&&b.length>=17){eqBins=b.slice(1,17);eqAt=performance.now()}}};   // AI: 'E' + 16 GEQ bins (mic EQ)
+ ws.onopen=()=>{if(live)ws.send('{"lv":true}');if(hasCube)ws.send('{"cube":{"eqs":true}}')};
  ws.onclose=()=>{liveBuf=null;setTimeout(()=>{if(connected)openWs(host)},2000)};
 }
 let liveAt=0;
@@ -2053,10 +2056,11 @@ const LFO_DST={sx:1,ix:2,c1:3,c2:4,c3:5};
 const lfoInst=()=>ed||curInst();
 // LFOs carry over between effects (Jack, Nov 30): an item with its own LFOs brings them; any other item keeps the running LFOs
 // but drops the cables into effect knobs (cables between LFOs stay). Carried LFOs are written into an item only when it's edited.
-const lfoHas=c=>!!(c&&c.l&&c.l.length);
+const lfoHas=c=>!!(c&&((c.l&&c.l.length)||(c.pt&&c.pt.some(w=>w[0]>=17||w[1]>=128))));   // AI: a stack that only wires mic EQ bands or cube corners is the item's own too
 const lfoStrip=c=>c?Object.assign({},c,{pt:(c.pt||[]).filter(w=>w[1]>=16)}):null;
 const lfoFor=x=>x&&lfoHas(x.lfo)?x.lfo:lfoStrip(lfoUI?lfoUI.get():null);
-const lfoPay=x=>Object.assign(window.CubeLFOUI?CubeLFOUI.toPayload(lfoFor(x)):{lfo:[],pt:[]},{hue:hueBase,acl:accLvl});
+const lfoTdur=x=>{try{return touchDef(tOf(x).fx).dur[1]}catch(e){return 2000}};   // AI: length of a corner touch (ms) for the cube's own corner triggers
+const lfoPay=x=>Object.assign(window.CubeLFOUI?CubeLFOUI.toPayload(lfoFor(x)):{lfo:[],pt:[]},{hue:hueBase,acl:accLvl,tdur:lfoTdur(x),tcf:!!touchOn});
 let lfoSeen=null,lfoSeenFx=null,lfoJson='';
 function lfoTargets(){const out=[];for(const [el,x] of [[$('knobs'),curInst()],[$('eknobs'),ed]]){if(!x)continue;const l=instKnobs(x);
   el.querySelectorAll('.knob').forEach(k=>{const it=l[+k.dataset.k];if(it&&LFO_DST[it.key])out.push({el:k,dst:LFO_DST[it.key],name:it.label})})}
@@ -2104,7 +2108,7 @@ let lfoLT=0;
 function lfoLayout(){const t=performance.now();if(t-lfoLT<250)return;lfoLT=t;const S=$('stage').getBoundingClientRect(),T=$('tempo').getBoundingClientRect();if(!T.height)return;
  $('lfoStack').style.bottom=Math.round(S.bottom-T.top+10)+'px';
  // six rows may not fit above the tempo row: the rows get shorter (the knob labels go) so the stack stays on the stage
- const n=$('lfoStack').querySelectorAll('.lfo-row').length,hd=$('lfoStack').querySelector('.lfo-head'),vroom=T.top-S.top-(ed?120:104)-(hd?hd.offsetHeight+10:40),rh=n?Math.max(54,Math.min(105,Math.floor((vroom-10*(n-1))/n))):105;
+ const n=$('lfoStack').querySelectorAll('.lfo-row').length,hd=$('lfoStack').querySelector('.lfo-head'),eqh=(()=>{const q=$('lfoStack').querySelector('.lfo-eq');return q&&!q.hidden?q.offsetHeight+10:0})(),vroom=T.top-S.top-(ed?120:104)-(hd?hd.offsetHeight+10:40)-eqh,rh=n?Math.max(54,Math.min(105,Math.floor((vroom-10*(n-1))/n))):105;
  {const mb=$('mkCol').getBoundingClientRect().bottom,kr=Math.max(54,Math.min(n?rh:105,Math.floor((T.top-10-mb-24-30)/4)));$('stage').style.setProperty('--krh',kr+'px')}   // effect knobs: LFO row height, smaller if they'd reach the master knob
 $('stage').classList.toggle('ktight',parseInt($('stage').style.getPropertyValue('--krh'))<90);{const pgr=$('lfoPulse').querySelector('.lfo-g');$('ctl').style.bottom=!ed&&pgr?Math.round(S.bottom-pgr.getBoundingClientRect().bottom)+'px':''}   // effect knobs: the lower pair ends level with the pulse graph
 {const re=$('lfoStack').querySelector('.lfo-rows'),mx=$('stage').querySelector('.lfo-mixers'),sc=n&&n*(rh+10)-10>vroom;   // too tall: the LFO rows (and mixers) scroll; tempo row stays put
@@ -2116,7 +2120,26 @@ if($('lfoStack').style.getPropertyValue('--lfo-rh')!==rh+'px'){$('lfoStack').sty
  if($('stage').style.getPropertyValue('--lfo-gw')!==w+'px'){$('stage').style.setProperty('--lfo-gw',w+'px');lfoUI&&lfoUI.size()}
  // mixers (Dec 2): rows line up with the LFO rows, centered between the LFO outputs and the effect knobs
  if(mb){mb.style.setProperty('--lfo-rh',rh+'px');{const pgr=$('lfoPulse').querySelector('.lfo-g');mb.style.bottom=pgr?Math.round(S.bottom-pgr.getBoundingClientRect().bottom)+'px':$('lfoStack').style.bottom}const gr=g.getBoundingClientRect().right+40,kl=K.width?K.left:S.right-16;mb.style.left=Math.round((gr+kl)/2-mb.offsetWidth/2-S.left)+'px'}}
+// AI: below section was generated by an AI
+// Mic EQ (Dec 2): the 16 spectrum bins come from the cube over the websocket ('E' message, about 20 a second); without them (demo, stock firmware) the page plays a simulated spectrum on the beat
+let eqBins=null,eqAt=0;const eqSim=new Uint8Array(16);
+function eqBinsNow(){if(connected&&hasCube&&eqBins&&performance.now()-eqAt<1500)return eqBins;
+ const b=performance.now()*bpm/60000+bpmPhase,f=b-Math.floor(b),kick=Math.exp(-7*f),sn=(Math.floor(b)&1)?Math.exp(-9*f):0,h8=b*2-Math.floor(b*2),hat=Math.exp(-14*h8),t=performance.now()/1000;
+ for(let i=0;i<16;i++){const tilt=95*Math.exp(-i/9),wob=.5+.5*Math.sin(t*1.7+i*.9)*Math.sin(t*.6+i*.35);
+  let v=tilt*(.55+.45*wob)+kick*(i<6?240*(1-i*.14):0)+sn*(i>=4&&i<11?200*(1-Math.abs(i-7.5)*.14):0)+hat*(i>=10?170*(.6+(i-10)*.08):0);
+  eqSim[i]=Math.max(0,Math.min(255,Math.round(v)))}
+ return eqSim}
+// a corner cable fired in the preview: the touch effect plays on the 3D cube like a tap, strength = signal level (the cube fires its own from the same cable)
+window.__cornerFires=[];
+function cornerFire(c,lvl){window.__cornerFires.push({c,lvl:+lvl.toFixed(3)});if(window.__cornerFires.length>200)window.__cornerFires.shift();if(!touchOn||!R||!geo)return;
+ const x=curInst(),tc=(pbOn?pbAcc:((y=>y&&y.ownCol?y.col:look().col)(x))[2])||'FFFFFF',sc=.2+.8*Math.max(0,Math.min(1,lvl)),rgb=parseInt(tc,16),
+  col=((Math.round(((rgb>>16)&255)*sc)<<16)|(Math.round(((rgb>>8)&255)*sc)<<8)|Math.round((rgb&255)*sc))>>>0,tf=touchDef(tOf(x).fx);
+ FX.Touch.add(touch,2,c,col,Math.round(tf.dur[1]*(.5+.5*lvl)),performance.now()|0,0,Math.random())}
+function lfoCornerPts(){if(!R||!geo||!$('cv').offsetParent)return null;const S=$('stage').getBoundingClientRect(),C=$('cv').getBoundingClientRect(),o=[];
+ for(let k=0;k<8;k++){const q=R.project(geo.cornerW[k]);o.push([C.left-S.left+q[0],C.top-S.top+q[1]])}return o}
+// AI: end
 var lfoUI=window.CubeLFOUI?CubeLFOUI.mount({stage:$('stage'),stack:$('lfoStack'),pulse:$('lfoPulse'),timing:$('rateK'),targets:lfoTargets,
+ bins:eqBinsNow,corners:lfoCornerPts,fire:cornerFire,onEq:v=>{const b=$('padEqB');if(b){b.setAttribute('aria-pressed',v);b.textContent=v?'hide eq':'show eq'}},relayout:()=>{lfoLT=0},
  beats:()=>performance.now()*bpm/60000+bpmPhase,rate:()=>rateOf(lfoInst()),undo:{snap:()=>window.Undo&&Undo.snap(),commit:()=>window.Undo&&Undo.commit()},
  tick(){lfoLayout();midiPush();const x=lfoInst();if(!lfoUI)return;
   if(x!==lfoSeen){lfoSeen=x;lfoSeenFx=x&&x.fx;lfoJson=JSON.stringify(x&&x.lfo||null);lfoUI.load(lfoFor(x))}
@@ -2124,7 +2147,7 @@ var lfoUI=window.CubeLFOUI?CubeLFOUI.mount({stage:$('stage'),stack:$('lfoStack')
   else{const j=JSON.stringify(x&&x.lfo||null);if(j!==lfoJson){lfoJson=j;if(x&&x.lfo)lfoUI.load(x.lfo)}}
   lfoFaces()},
  change(cfg,final){const x=lfoInst();if(!x)return;x.lfo=cfg;lfoJson=JSON.stringify(cfg);if(final)touched(x);else if(inShow(x))saveSoon();liveSend(x,{cube:lfoPay(x)})}}):null;   // LFO change: the full page refresh (knobs, colors, cue icons) only when a drag ends
-window.lfoDebug={ui:lfoUI,inst:()=>lfoInst()};   // for the UI tests
+window.lfoDebug={ui:lfoUI,inst:()=>lfoInst(),corners:()=>lfoCornerPts(),bins:()=>Array.from(eqBinsNow()),touches:()=>touch.t.filter(t=>t.kind).map(t=>({kind:t.kind,id:t.id,col:t.col,dur:t.dur}))};   // AI: test hooks   // for the UI tests
 // AI: below section was generated by an AI
 // The cue is the SMC-PAD (Jack, Dec 1). 16 pad slots per bank (A, B), laid out like the controller (PAD1 bottom left).
 // The strip shows the top row (pads 13-16); the arrow right of CUT/FADE opens the whole controller above it: 16 pads,
@@ -2172,11 +2195,11 @@ function knobCell(id){const n=+id.slice(2),locked=!!KNOB_DEF[id];
  return`<div class="mknob" data-knob="${id}" role="slider" tabindex="0"><div class="mkf"></div><span class="mkv"></span><span class="mkl cap"></span>${locked?'':`<button class="mport" data-src="${id}" aria-label="Wire knob ${n}"></button>`}</div>`}
 function buildPadPanel(){const P=$('padPanel');if(!P)return;
  const rows=[13,9,5,1].map(r=>[r,r+1,r+2,r+3]);
- P.innerHTML=`<div class="phead"><b class="cap">smc-pad</b><span id="midiSt" class="cap dim">not connected</span><span class="sp"></span><button class="btn cap" id="midiConn">connect</button></div><button class="btn cap" id="padWiresB" aria-pressed="${!!store.get('v2.padWiresOff',false)}">hide wires</button>
+ P.innerHTML=`<div class="phead"><b class="cap">smc-pad</b><span id="midiSt" class="cap dim">not connected</span><span class="sp"></span><button class="btn cap" id="midiConn">connect</button></div><button class="btn cap" id="padEqB" aria-pressed="${!!(lfoUI&&lfoUI.eqShown())}">${lfoUI&&lfoUI.eqShown()?'hide eq':'show eq'}</button><button class="btn cap" id="padWiresB" aria-pressed="${!!store.get('v2.padWiresOff',false)}">hide wires</button>
   <div class="pbody"><div class="mknobs">${[7,8,5,6,3,4,1,2].map(n=>knobCell('k'+knobBank+n)).join('')}</div>
   <div class="pgrid">${rows.flat().map(n=>cardHTML('p'+padBank+n)).join('')}</div>
   <div class="pside">${SIDE.map((s,i)=>{const bank=i===1?'p':i===2?'k':null,wire=i>=3&&i<=7;return`<div class="mside"><button class="sbtn cap"${bank?` data-bank="${bank}"`:''}${i===0?' id="midiBt"':''} aria-label="${s}">${bank?(bank==='p'?'pad ':'knob ')+(bank==='p'?padBank:knobBank):s}</button>${wire?`<button class="mport" data-src="b${i}" aria-label="Wire ${s}"></button>`:''}</div>`}).join('')}</div></div>`;
- $('midiBt').onclick=()=>midi&&midi.connect();$('padWiresB').onclick=e=>{const v=!store.get('v2.padWiresOff',false);store.set('v2.padWiresOff',v);e.currentTarget.setAttribute('aria-pressed',v);document.body.classList.toggle('padwires-off',v)};paintMidiConn(midiStText);padCanvases()}
+ $('midiBt').onclick=()=>midi&&midi.connect();$('padEqB').onclick=()=>lfoUI&&lfoUI.eqToggle();$('padWiresB').onclick=e=>{const v=!store.get('v2.padWiresOff',false);store.set('v2.padWiresOff',v);e.currentTarget.setAttribute('aria-pressed',v);document.body.classList.toggle('padwires-off',v)};paintMidiConn(midiStText);padCanvases()}
 let midiStText='',midiOk=false;
 setTimeout(()=>{const h=$('midiHd');if(h)h.onclick=()=>typeof midi!=='undefined'&&midi&&midi.connect()},0);
 // AI: SMC-PAD connection (Dec 2): BT on the drawing connects and shows a red x or a blue check; the header shows it beside the cube's status
@@ -2363,7 +2386,7 @@ const showAnim=()=>{$('animOn').setAttribute('aria-pressed',animOn);$('animOn').
 $('animOn').onclick=()=>{animOn=!animOn;store.set('v2.animOn',animOn);showAnim();tiles.concat(ctiles).forEach(t=>t.still=null)};showAnim();
 // AI: end
 const showTouchOn=()=>{$('touchOn').setAttribute('aria-pressed',touchOn);$('touchOn').textContent=touchOn?'touch effects on':'touch effects off'};
-$('touchOn').onclick=()=>{touchOn=!touchOn;store.set('touchOn',touchOn);showTouchOn()};showTouchOn();
+$('touchOn').onclick=()=>{touchOn=!touchOn;store.set('touchOn',touchOn);showTouchOn();if(connected&&hasCube)sendSoon({cube:{tcf:!!touchOn}})};showTouchOn();
 
 // ---------- presets ----------
 async function loadPresets(){try{const p=await api('/presets.json');const ids=Object.keys(p).filter(k=>k!=='0'&&p[k].n);
@@ -2560,6 +2583,7 @@ function setTouchPal(v){const x=touchTarget(),t=tOf(x);t.pal=v;store.set('v2.tou
 function markTpal(){const b=$('tpalBtn');if(!b)return;const v=!!tOf(touchTarget()).pal;b.setAttribute('aria-pressed',v);b.textContent=v?'full palette':'accent only'}
 // put an instance's touch effect on the cube: swap /touch.cvm only when it changes (a reload restarts playing scripts)
 async function syncTouch(x){if(!connected||!hasCube)return;const t=tOf(x),d=touchDef(t.fx);
+ sendSoon({cube:{tdur:d.dur[1]}});   // AI: corner cables fire a touch this long
  if(cubeTpal!==!!t.pal){cubeTpal=!!t.pal;sendNow({cube:{tpal:cubeTpal}})}
  // firmware v3: the touch effects are built in; pick one by number, no file upload
  if(cubeTfxOn){const ids={glow:0,rings:1,lightning:2,sparkle:3,wave:4,glitch:5};if(cubeTouchFx!==t.fx){cubeTouchFx=t.fx;sendNow({cube:{tfx:ids[t.fx]||0}})}

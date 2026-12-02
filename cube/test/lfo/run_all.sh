@@ -12,6 +12,7 @@ rc=0
 $NODE "$T/parity.js" "$W/scenarios.txt" "$W/cpp.bin" ${TOL:-1e-3} || rc=1
 $NODE "$T/drum_hits.js" || rc=1
 $NODE "$T/align.js" || rc=1   # AI: beat-grid alignment
+$NODE "$T/eq_corner.js" || rc=1   # AI: mic EQ bands and corner triggers
 g++ -std=c++17 -O1 -Wall -I"$R/usermods/cube_fx" "$T/hue_pix_run.cpp" -o "$W/hue_pix_run"
 "$W/hue_pix_run" "$W/hue.bin"
 $NODE "$T/hue_pix.js" "$W/hue.bin" || rc=1
