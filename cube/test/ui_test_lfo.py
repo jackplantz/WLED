@@ -99,7 +99,7 @@ with sync_playwright() as p:
   # swing knob, pulse amount input, hue knob and the color wheel's hue input (Dec 1)
   a2=len(posts());pg.focus('#lfoPulse .lfo-kn[data-kn=sw]');[pg.keyboard.press('ArrowUp') for _ in range(4)];pg.wait_for_timeout(500)
   cp=[x for x in cubeposts(a2) if 'pls' in x];ok(cp and cp[-1]['pls'].get('w',0)>0,"swing goes to the cube as pls.w %s"%(cp[-1:] and cp[-1]['pls']))
-  ok(pg.locator('#lfoPulse .lfo-vsl .lfo-jack.in[data-in="49"]').count()==1 and pg.locator('#hueKn .lfo-jack.in[data-in="48"]').count()==1 and pg.locator('#accK .lfo-jack.in[data-in="50"]').count()==1,"inputs on the pulse amount slider and the hue and accent knobs")
+  ok(pg.locator('#lfoPulse .lfo-vsl .lfo-jack.in[data-in="49"]').count()==0 and pg.locator('#hueKn .lfo-jack.in[data-in="48"]').count()==1 and pg.locator('#accK .lfo-jack.in[data-in="50"]').count()==1,"no input on the pulse amount slider; inputs on the hue and accent knobs")
   if pg.locator('#colp.on').count()==0: pg.click('#colTab')
   pg.wait_for_timeout(400);a2=len(posts());pg.focus('#hueKn .knob');pg.keyboard.press('PageUp');pg.wait_for_timeout(500)
   cp=[x for x in cubeposts(a2) if 'hue' in x];ok(cp and cp[-1]['hue']==32,"hue knob sends cube.hue %s"%cp[-1:])

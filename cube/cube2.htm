@@ -166,7 +166,7 @@ ol.note{padding-left:18px}ol.note li{margin-bottom:4px}
 /* ---------- v2: cue strip ---------- */
 :root{--strip:144px}
 #stage canvas#cv,#stage>canvas{top:0;bottom:auto;height:calc(100% - var(--strip));transition:transform .45s cubic-bezier(.2,.7,.2,1),filter .45s,opacity .45s;transform-origin:50% 45%}
-#tempo,#ctl{bottom:calc(var(--strip) + 18px)}
+#tempo,#ctl{bottom:calc(var(--strip) + 8px)}
 #strip{position:absolute;left:16px;right:16px;bottom:16px;height:calc(var(--strip) - 28px);display:flex;align-items:stretch;gap:10px;border-top:1px solid #fff;padding-top:10px}
 #strip .slbl{writing-mode:vertical-rl;transform:rotate(180deg);text-align:right;flex:none;font-size:11px}
 #cueTiles{flex:1;display:flex;gap:10px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity}
@@ -291,10 +291,11 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
 #go .fl{color:#fff;text-transform:none;letter-spacing:.04em;font-family:var(--jura);cursor:ns-resize;touch-action:none;user-select:none}
 #go .sc{color:#fff;flex:none;display:flex;align-items:center;gap:3px}#go .sc svg{flex:none}#go .sc i{flex:1;border-top:1.5px dashed #fff;height:0;opacity:.8}
 /* undo / redo next to the master brightness knob */
-#briBox{display:flex;align-items:flex-start;gap:10px}
-#mkCol{display:flex;flex-direction:column;align-items:flex-start;gap:8px}   /* master, accent level, hue rotation (Dec 2): compact, circle left of the number */
-#mkCol .knob{display:grid;grid-template-columns:36px auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;width:auto;height:auto;gap:0 8px}
-#mkCol .knob svg{grid-row:1/3;width:36px;height:36px}#mkCol .knob .kv{font-size:22px;line-height:20px;height:20px;margin:0;justify-self:start}#mkCol .knob .kl{margin:2px 0 0;justify-self:start}
+#briBox{display:flex;flex-direction:column;align-items:flex-end;gap:10px}   /* undo / redo above MASTER (Dec 2) */
+/* master, accent, hue and the effect knobs (Dec 2): circle left, number and label right; two knobs fill one row (cue square / LFO graph height) */
+#mkCol{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+#mkCol .knob,#knobs .knob{display:grid;grid-template-columns:44px auto;grid-template-rows:1fr auto auto 1fr;column-gap:10px;align-items:center;width:auto;height:calc((var(--sq,105px) - 10px) / 2);gap:0 10px}
+#mkCol .knob svg,#knobs .knob svg{grid-column:1;grid-row:1/5;width:44px;height:44px}#mkCol .knob .kv,#knobs .knob .kv{grid-column:2;grid-row:2;font-size:28px;line-height:24px;height:24px;margin:0;justify-self:start}#mkCol .knob .kl,#knobs .knob .kl{grid-column:2;grid-row:3;margin:3px 0 0;justify-self:start}
 #undoBox{display:flex;gap:6px;margin-top:6px}
 .ubtn{width:34px;height:26px;border:1px solid var(--line);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;background:#000}
 .ubtn:hover{border-color:var(--dim)}.ubtn[disabled]{opacity:.35;cursor:default;border-color:var(--line)}
@@ -481,16 +482,13 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
 /* effect knobs stack vertically like the SMC-PAD's right knob column: the bottom knob lines up with the pulse row,
    the ones above with the LFO rows (same height and gap). Number and label sit left of the circle. */
 @media (min-width:901px){
- #knobs,#eknobs{flex-direction:column-reverse;gap:10px;align-items:center}
- #stage:not(.editing) #ctl>#opts{position:absolute;top:100%;right:0;margin-top:calc(10px + var(--sq,105px) + 8px);height:28px;flex-direction:row;align-items:stretch;gap:6px}   /* option buttons: under the knob column, in line with the drum and shape buttons */
+ #knobs{flex-direction:column;gap:10px;align-items:flex-start}#eknobs{flex-direction:column-reverse;gap:10px;align-items:center}
+ /* top to bottom: knobs 3, 4, then 1, 2 level with the pulse graph */
+ #knobs .knob[data-k="1"]{order:1}#knobs .knob[data-k="0"]{order:2}#knobs .knob[data-k="3"]{order:3}#knobs .knob[data-k="2"]{order:4}
+ #stage:not(.editing) #ctl>#opts{position:absolute;top:100%;right:0;margin-top:8px;flex-wrap:nowrap;width:max-content;height:28px;flex-direction:row;align-items:stretch;gap:6px}   /* option buttons: under the knob column, in line with the drum and shape buttons */
  #stage:not(.editing) #ctl>#opts button{height:28px;padding:0 10px}
  /* pad open: the effect knobs sit in the strip's free space, one per pad row */
- #stage.padopen #ctl{bottom:16px;right:calc(16px + var(--strip) - 39px + 20px - var(--sw,0px));z-index:36}
- #stage.padopen #knobs .knob{height:calc(var(--strip) - 39px)}#stage.padopen #ctl>#opts{display:none}
  #cueTiles .rsep{flex:none;width:1px;align-self:stretch;margin:9px 0 0;background:#fff;opacity:.8}
- #knobs .knob,#eknobs .knob{height:var(--krh,105px);justify-content:center}
- #stage.ktight #knobs .knob .kl{display:none}#stage.ktight #knobs .knob .kv{font-size:24px;line-height:22px;height:22px}
- #stage.ktight #knobs .knob svg{width:min(52px,calc(var(--krh) - 26px));height:min(52px,calc(var(--krh) - 26px))}
 }
 /* AI: end */
 /* AI: below section was generated by an AI */
@@ -520,6 +518,9 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
  #padPanel .pgrid{grid-area:1/5/5/9;margin:0;grid-template-columns:repeat(4,var(--q));grid-template-rows:repeat(4,var(--q));gap:10px}
  #padPanel .pside{grid-area:1/9/5/10;gap:6px;justify-content:space-between}
  #padPanel .mside{max-height:none}
+ #padWiresB{grid-area:4/10;align-self:end;justify-self:end;height:28px}
+ body.padopen.padwires-off #midiWires{display:none}   /* option: no cables at all while the pad is open */
+ #stage.padopen #eknobs .knob{height:auto}
  #tempo{transition:bottom .42s cubic-bezier(.16,1,.3,1)}#lfoStack{transition:bottom .25s}
  #stage.padopen #tempo{bottom:calc(var(--strip) + 18px + 3 * (var(--strip) - 29px))}   /* tempo row and LFO stack ride up above the open pad so their knobs can still be wired */
  #side{transition:margin-bottom .42s cubic-bezier(.16,1,.3,1)}
@@ -1998,15 +1999,23 @@ const midiOn=()=>typeof midi!=="undefined"&&midi;
 function ekIdx(key){const x=lfoInst();return x?instKnobs(x).findIndex(z=>z.key===key):-1}
 const midiOff=key=>{if(!midiOn())return 0;const i=ekIdx(key);return i<0?0:midi.offset('ekn:'+i)};
 const midiRange=key=>{if(!midiOn()||!show.slots)return null;const i=ekIdx(key);if(i<0)return null;let b=null;for(const [id,v] of Object.entries(show.slots))if(v&&v.k==='pulse'&&v.t.t==='ekn'&&v.t.v===i){const a=v.a==null?.5:v.a;if(!b||a>b.a)b={a,col:padCol(id),dn:(v.s|0)===2}}return b};
+// AI: below section was generated by an AI
+// one knob face with its modulation drawn: range lines (lo..hi), the moving value (cur) and a stub at the set value (v); col = cable or pad color, null = plain
+function faceKnob(k,v,col,lo,hi,cur){const kb=k.querySelector('.kb');
+ if(!col){if(kb){kb.remove();k.querySelectorAll('.kr').forEach(e=>e.remove());const a=arcPath(v);k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=k.dataset.col0||k.style.color}return}
+ if(!kb){k.dataset.col0=k.style.color;const b=arcPath(v),svg=k.querySelector('svg');svg.insertAdjacentHTML('afterbegin',`<line class="kr" x1="${b.c}" y1="${b.c}" stroke-width="1" stroke-linecap="round" opacity=".4"/><line class="kr" x1="${b.c}" y1="${b.c}" stroke-width="1" stroke-linecap="round" opacity=".4"/>`);svg.insertAdjacentHTML('beforeend',`<line class="kb" x1="${b.c}" y1="${b.c}" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>`)}
+ k.querySelectorAll('.kr').forEach((e,n)=>{const q=arcPath(Math.max(0,Math.min(255,n?hi:lo)));e.setAttribute('x2',q.kx);e.setAttribute('y2',q.ky);e.setAttribute('stroke',col)});
+ const a=arcPath(Math.max(0,Math.min(255,Math.round(cur)))),b=arcPath(v),g=k.querySelector('.kb'),c=b.c,ang=Math.atan2(b.ky-c,b.kx-c);
+ g.setAttribute('x2',c+19*Math.cos(ang));g.setAttribute('y2',c+19*Math.sin(ang));k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=col}
 function lfoFaces(){if(!lfoUI)return;const x=lfoInst();
  for(const [el,y] of [[$('knobs'),curInst()],[$('eknobs'),ed]]){if(!y)continue;const l=instKnobs(y);
-  el.querySelectorAll('.knob').forEach(k=>{const it=l[+k.dataset.k];if(!it)return;const d=LFO_DST[it.key],mine=y===x&&d,lc=mine?lfoUI.patched(d):null,mr=mine?midiRange(it.key):null,col=lc||(mr&&mr.col),kb=k.querySelector('.kb');
-   if(!col){if(kb){kb.remove();k.querySelectorAll('.kr').forEach(e=>e.remove());const a=arcPath(it.v);k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=k.dataset.col0||k.style.color}return}
-   if(!kb){k.dataset.col0=k.style.color;const b=arcPath(it.v),svg=k.querySelector('svg');svg.insertAdjacentHTML('afterbegin',`<line class="kr" x1="${b.c}" y1="${b.c}" stroke-width="1" stroke-linecap="round" opacity=".4"/><line class="kr" x1="${b.c}" y1="${b.c}" stroke-width="1" stroke-linecap="round" opacity=".4"/>`);svg.insertAdjacentHTML('beforeend',`<line class="kb" x1="${b.c}" y1="${b.c}" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round" opacity=".55"/>`)}
-   const A=lc?lfoUI.range(d):{a:0},lo=it.v-127*A.a-(mr&&mr.dn?127*mr.a:0),hi=it.v+127*A.a+(mr&&!mr.dn?127*mr.a:0);
-   k.querySelectorAll('.kr').forEach((e,n)=>{const q=arcPath(Math.max(0,Math.min(255,n?hi:lo)));e.setAttribute('x2',q.kx);e.setAttribute('y2',q.ky);e.setAttribute('stroke',col)});
-   const v=Math.max(0,Math.min(255,Math.round(it.v+(lc?lfoUI.offset(d):0)+midiOff(it.key)))),a=arcPath(v),b=arcPath(it.v),g=k.querySelector('.kb'),c=b.c,ang=Math.atan2(b.ky-c,b.kx-c);
-   g.setAttribute('x2',c+19*Math.cos(ang));g.setAttribute('y2',c+19*Math.sin(ang));k.querySelector('.kp').setAttribute('d',a.val);const ln=k.querySelector('.kn');ln.setAttribute('x2',a.kx);ln.setAttribute('y2',a.ky);k.style.color=col})}}
+  el.querySelectorAll('.knob').forEach(k=>{const it=l[+k.dataset.k];if(!it)return;const d=LFO_DST[it.key],mine=y===x&&d,lc=mine?lfoUI.patched(d):null,mr=mine?midiRange(it.key):null,col=lc||(mr&&mr.col);
+   if(!col)return faceKnob(k,it.v,null);const A=lc?lfoUI.range(d):{a:0},lo=it.v-127*A.a-(mr&&mr.dn?127*mr.a:0),hi=it.v+127*A.a+(mr&&!mr.dn?127*mr.a:0);
+   faceKnob(k,it.v,col,lo,hi,it.v+(lc?lfoUI.offset(d):0)+midiOff(it.key))})}
+ // hue (dst 48) and accent (dst 50) under master show their cables the same way (Dec 2)
+ for(const [id,v,d,off] of [['hueKn',hueBase,48,()=>lfoUI.hueOff()],['accK',accLvl,50,()=>lfoUI.accOff()]]){const k=$(id)&&$(id).querySelector('.knob');if(!k)continue;const lc=lfoUI.patched(d);
+  if(!lc){faceKnob(k,v,null);continue}const A=lfoUI.range(d);faceKnob(k,v,lc,v-128*A.a,v+128*A.a,v+off())}}
+// AI: end
 // the effect knobs with the cables and pad pulses applied, for the page's own previews of the item on screen
 function lfoP(x,p){if(!lfoUI||x!==lfoInst())return p;const o=lfoUI.offset,c=v=>Math.max(0,Math.min(255,Math.round(v)));
  const add=(f,d,key)=>{const m=midiOff(key);if(lfoUI.patched(d)||m)p[f]=c(p[f]+(lfoUI.patched(d)?o(d):0)+m)};
@@ -2028,7 +2037,7 @@ function lfoLayout(){const t=performance.now();if(t-lfoLT<250)return;lfoLT=t;con
  // six rows may not fit above the tempo row: the rows get shorter (the knob labels go) so the stack stays on the stage
  const n=$('lfoStack').querySelectorAll('.lfo-row').length,hd=$('lfoStack').querySelector('.lfo-head'),vroom=T.top-S.top-(ed?120:104)-(hd?hd.offsetHeight+10:40),rh=n?Math.max(54,Math.min(105,Math.floor((vroom-10*(n-1))/n))):105;
  {const mb=$('mkCol').getBoundingClientRect().bottom,kr=Math.max(54,Math.min(n?rh:105,Math.floor((T.top-10-mb-24-30)/4)));$('stage').style.setProperty('--krh',kr+'px')}   // effect knobs: LFO row height, smaller if they'd reach the master knob
-$('stage').classList.toggle('ktight',parseInt($('stage').style.getPropertyValue('--krh'))<90);$('ctl').style.bottom=!ed&&!padOpen?Math.round(S.bottom-T.top+10)+'px':'';   // effect knobs line up with LFO rows 1-4
+$('stage').classList.toggle('ktight',parseInt($('stage').style.getPropertyValue('--krh'))<90);{const pgr=$('lfoPulse').querySelector('.lfo-g');$('ctl').style.bottom=!ed&&pgr?Math.round(S.bottom-pgr.getBoundingClientRect().bottom)+'px':''}   // effect knobs: the lower pair ends level with the pulse graph
 {const re=$('lfoStack').querySelector('.lfo-rows'),mx=$('stage').querySelector('.lfo-mixers'),sc=n&&n*(rh+10)-10>vroom;   // too tall: the LFO rows (and mixers) scroll; tempo row stays put
  for(const e of [re,mx])if(e){e.style.maxHeight=sc?Math.max(60,vroom)+'px':'';e.style.overflowY=sc?'auto':''}}
 if($('lfoStack').style.getPropertyValue('--lfo-rh')!==rh+'px'){$('lfoStack').style.setProperty('--lfo-rh',rh+'px');$('lfoStack').classList.toggle('lfo-tight',rh<90);lfoUI&&lfoUI.size()}
@@ -2037,7 +2046,7 @@ if($('lfoStack').style.getPropertyValue('--lfo-rh')!==rh+'px'){$('lfoStack').sty
  const room=Math.round((K.width?K.left:S.right-16)-g.getBoundingClientRect().left-44-mw),w=Math.max(120,Math.min(300,room));
  if($('stage').style.getPropertyValue('--lfo-gw')!==w+'px'){$('stage').style.setProperty('--lfo-gw',w+'px');lfoUI&&lfoUI.size()}
  // mixers (Dec 2): rows line up with the LFO rows, centered between the LFO outputs and the effect knobs
- if(mb){mb.style.setProperty('--lfo-rh',rh+'px');mb.style.bottom=$('lfoStack').style.bottom;const gr=g.getBoundingClientRect().right+40,kl=K.width?K.left:S.right-16;mb.style.left=Math.round((gr+kl)/2-mb.offsetWidth/2-S.left)+'px'}}
+ if(mb){mb.style.setProperty('--lfo-rh',rh+'px');{const pgr=$('lfoPulse').querySelector('.lfo-g');mb.style.bottom=pgr?Math.round(S.bottom-pgr.getBoundingClientRect().bottom)+'px':$('lfoStack').style.bottom}const gr=g.getBoundingClientRect().right+40,kl=K.width?K.left:S.right-16;mb.style.left=Math.round((gr+kl)/2-mb.offsetWidth/2-S.left)+'px'}}
 var lfoUI=window.CubeLFOUI?CubeLFOUI.mount({stage:$('stage'),stack:$('lfoStack'),pulse:$('lfoPulse'),timing:$('rateK'),targets:lfoTargets,
  beats:()=>performance.now()*bpm/60000+bpmPhase,rate:()=>rateOf(lfoInst()),undo:{snap:()=>window.Undo&&Undo.snap(),commit:()=>window.Undo&&Undo.commit()},
  tick(){lfoLayout();midiPush();const x=lfoInst();if(!lfoUI)return;
@@ -2094,11 +2103,11 @@ function knobCell(id){const n=+id.slice(2),locked=!!KNOB_DEF[id];
  return`<div class="mknob" data-knob="${id}" role="slider" tabindex="0"><div class="mkf"></div><span class="mkv"></span><span class="mkl cap"></span>${locked?'':`<button class="mport" data-src="${id}" aria-label="Wire knob ${n}"></button>`}</div>`}
 function buildPadPanel(){const P=$('padPanel');if(!P)return;
  const rows=[13,9,5,1].map(r=>[r,r+1,r+2,r+3]);
- P.innerHTML=`<div class="phead"><b class="cap">smc-pad</b><span id="midiSt" class="cap dim">not connected</span><span class="sp"></span><button class="btn cap" id="midiConn">connect</button></div>
+ P.innerHTML=`<div class="phead"><b class="cap">smc-pad</b><span id="midiSt" class="cap dim">not connected</span><span class="sp"></span><button class="btn cap" id="midiConn">connect</button></div><button class="btn cap" id="padWiresB" aria-pressed="${!!store.get('v2.padWiresOff',false)}">hide wires</button>
   <div class="pbody"><div class="mknobs">${[7,8,5,6,3,4,1,2].map(n=>knobCell('k'+knobBank+n)).join('')}</div>
   <div class="pgrid">${rows.flat().map(n=>cardHTML('p'+padBank+n)).join('')}</div>
   <div class="pside">${SIDE.map((s,i)=>{const bank=i===1?'p':i===2?'k':null,wire=i>=3&&i<=7;return`<div class="mside"><button class="sbtn cap"${bank?` data-bank="${bank}"`:''}${i===0?' id="midiBt"':''} aria-label="${s}">${bank?(bank==='p'?'pad ':'knob ')+(bank==='p'?padBank:knobBank):s}</button>${wire?`<button class="mport" data-src="b${i}" aria-label="Wire ${s}"></button>`:''}</div>`}).join('')}</div></div>`;
- $('midiBt').onclick=()=>midi&&midi.connect();paintMidiConn(midiStText);padCanvases()}
+ $('midiBt').onclick=()=>midi&&midi.connect();$('padWiresB').onclick=e=>{const v=!store.get('v2.padWiresOff',false);store.set('v2.padWiresOff',v);e.currentTarget.setAttribute('aria-pressed',v);document.body.classList.toggle('padwires-off',v)};paintMidiConn(midiStText);padCanvases()}
 let midiStText='',midiOk=false;
 setTimeout(()=>{const h=$('midiHd');if(h)h.onclick=()=>typeof midi!=='undefined'&&midi&&midi.connect()},0);
 // AI: SMC-PAD connection (Dec 2): BT on the drawing connects and shows a red x or a blue check; the header shows it beside the cube's status
@@ -2161,7 +2170,7 @@ var midi=window.CubeMIDI?CubeMIDI.mount({root:$('stage'),open:()=>padOpen,anchor
 function slotRehome(id){const v=(show.slots||{})[id];if(v&&v.k==='cue'){const f=freeSlot();delete show.slots[id];if(f)show.slots[f]=v;else{const x=inst(v.id);if(x)show.instances=show.instances.filter(z=>z!==x)}}}
 window.midiDebug=midi;
 // open / close the controller drawing (the arrow right of CUT / FADE)
-function setPadOpen(v){padOpen=!!v;store.set('v2.padOpen',padOpen);$('stage').classList.toggle('padopen',padOpen);document.body.classList.toggle('padopen',padOpen);document.body.classList.toggle('midi-off',!padOpen);
+function setPadOpen(v){padOpen=!!v;document.body.classList.toggle('padwires-off',!!store.get('v2.padWiresOff',false));store.set('v2.padOpen',padOpen);$('stage').classList.toggle('padopen',padOpen);document.body.classList.toggle('padopen',padOpen);document.body.classList.toggle('midi-off',!padOpen);
  $('cueExp').setAttribute('aria-expanded',padOpen);clearTimeout(setPadOpen.t);if(padOpen){$('stage').classList.add('padshow');buildPadPanel();buildCue()}else setPadOpen.t=setTimeout(()=>{if(!padOpen){$('stage').classList.remove('padshow');const P=$('padPanel');if(P)P.innerHTML='';buildCue()}},430)}
 $('cueExp').onclick=()=>setPadOpen(!padOpen);
 document.body.classList.toggle('midi-off',!padOpen);

@@ -136,7 +136,8 @@ body.midi-off #midiWires .hit{pointer-events:none}
     function srcPt(id) { const p = portEl(id); if (vis(p) && (o.open() || id[0] === 'p')) return ctr(p); const a = o.anchor && o.anchor(); return vis(a) ? ctr(a) : null }
     // where a cable lands: the corner of the control nearest where the cable comes from, a little inside it
     function corner(el, from) { const r = el.getBoundingClientRect(), i = 3; return [from[0] < r.left + r.width / 2 ? r.left + i : r.right - i, from[1] < r.top + r.height / 2 ? r.top + i : r.bottom - i] }
-    const curve = (a, b) => { const dx = Math.max(60, Math.abs(b[0] - a[0]) * .3); return [a, [a[0] + dx * .2, a[1] - 80], [b[0] - dx * .3, b[1] - 60], b] };
+    // cables leave and arrive horizontally and sag a little in the middle (Jack, Dec 2)
+    const curve = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(40, Math.abs(b[0] - a[0]) * .45), sg = Math.min(80, d * .12), sx = b[0] >= a[0] ? 1 : -1; return [a, [a[0] + sx * k, a[1] + sg], [b[0] - sx * k, b[1] + sg], b] };
     const bz = (P, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k]) };
     const pathD = P => `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)} C${P[1][0].toFixed(1)} ${P[1][1].toFixed(1)},${P[2][0].toFixed(1)} ${P[2][1].toFixed(1)},${P[3][0].toFixed(1)} ${P[3][1].toFixed(1)}`;
     const all = () => wires.map((w, n) => ({ s: w.s, t: w.t, col: col(w.s), hit: w.hit, key: 'k' + n })).concat((o.padWires ? o.padWires() : []).map(w => ({ s: w.s, t: w.t, col: w.col || col(w.s), hit: hits[w.s], key: 'p' + w.s })));

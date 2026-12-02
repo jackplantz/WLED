@@ -100,7 +100,6 @@
 .lfo-kn:focus-visible{outline:1px solid var(--c,#00AEEF);outline-offset:2px;border-radius:8px}
 .lfo-g{position:relative;width:var(--lfo-gw,280px);height:var(--sq,105px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000}
 .lfo-g canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:11px}
-.lfo-row .lfo-g canvas{width:calc(100% - 26px);border-radius:11px 0 0 11px}
 .lfo-g .gl{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.12em}
 .lfo-step{position:relative;width:var(--sq,105px);height:var(--sq,105px);flex:none;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);border:1px solid var(--line,#3A3A40);border-radius:12px;overflow:hidden;background:#000}
 .lfo-step.sel{border-color:#fff}
@@ -116,7 +115,7 @@
 .lfo-psh{display:flex;gap:4px;align-items:center;width:var(--lfo-gw,280px);height:28px}
 #lfoPulse{display:grid !important;grid-template-columns:64px 64px auto;grid-template-rows:var(--sq,105px) 28px;column-gap:var(--lfo-gap,16px);row-gap:8px;align-items:center}
 .lfo-tslot{display:flex;justify-content:center}.lfo-tslot .knob{width:64px}
-#lfoPulse>.lfo-g{grid-column:3;grid-row:1}#lfoPulse>.lfo-g canvas{width:calc(100% - 26px);border-radius:11px 0 0 11px}#lfoPulse>.lfo-g .gl{color:#fff}
+#lfoPulse>.lfo-g{grid-column:3;grid-row:1}#lfoPulse>.lfo-g .gl{color:#fff}
 #lfoPulse{grid-template-columns:64px 64px auto auto !important}
 #lfoPulse>.mx-add{grid-column:4;grid-row:2;margin-left:30px;height:28px;align-self:center}
 .lfo-mixers{position:absolute;display:flex;flex-direction:column;gap:10px;z-index:6}
@@ -128,9 +127,9 @@
 .mx-sl .lfo-vsl{height:auto !important;position:relative}.mx-s .vl{background:var(--vc);opacity:.5}.mx-s .vd{background:var(--vc)}
 .mx-o{height:calc(var(--lfo-rh,105px) - 12px) !important}.mx-o .vl{background:var(--vc);opacity:.5}.mx-o .vd{background:var(--vc)}
 .mx-out{position:relative !important;right:auto !important;top:auto !important}
-.lfo-mx .lfo-x{position:absolute;right:-26px;top:4px}
+.lfo-mx{padding-right:0}.lfo-mx .lfo-x{position:absolute;right:-2px;top:calc(50% - 34px)}
 .lfo-drums{grid-column:1/3;grid-row:2;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;height:28px}
-.lfo-drums button{border:1px solid color-mix(in srgb,var(--dc) 35%,transparent);border-radius:7px;background:#000;color:#8E8E93;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:0}
+.lfo-drums button{text-indent:.12em;display:flex;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--dc) 35%,transparent);border-radius:7px;background:#000;color:#8E8E93;font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:0}
 .lfo-drums button:hover{color:#fff}.lfo-drums button[aria-pressed=true]{border-color:var(--dc);color:#fff}
 #lfoPulse>.lfo-psh{grid-column:3;grid-row:2}
 .lfo-psh button{width:30px;height:28px;border:1px solid transparent;border-radius:6px;color:#8E8E93;display:flex;align-items:center;justify-content:center;background:#000}
@@ -146,7 +145,7 @@
 .lfo-jack.out{right:-24px;top:calc(50% - 8px);border-color:currentColor}
 .lfo-jack.hot{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .lfo-wires{position:absolute;inset:0;pointer-events:none;z-index:31;width:100%;height:100%;overflow:visible;transition:opacity .25s}
-.lfo-wires .hit{pointer-events:stroke;cursor:pointer}
+.lfo-wires .hit{pointer-events:none}
 .lfo-dimw .lfo-wires{opacity:.18}
 `;
 
@@ -207,16 +206,17 @@
         <button class="lfo-x" data-del="${i}" aria-label="Remove LFO">×</button></div>`
       }).join('');
       rows.innerHTML = h;
-      const outs = [{ s: PULSE, col: '#fff' }].concat(DRN.map((nm, k) => ({ s: 7 + k, col: DRC[k], on: (cfg.p.d >> k) & 1 })).filter(x => x.on), cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;
+      const outs = [{ s: PULSE, col: '#fff' }].concat(DRN.map((nm, k) => ({ s: 7 + k, col: DRC[k], on: (cfg.p.d >> k) & 1 })).filter(x => x.on), cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })).concat(cfg.mx.map((x, m) => ({ s: SRCM + m, col: mixCol(m, 0) }))) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;   // collapsed: LFO and mixer outputs stack on the pulse graph
       // pulse row (Jack, Dec 2): TIMING and SWING in the knob slots, the graph with its amount slider, then drums under the knobs and shapes under the graph
       o.pulse.innerHTML = `<div class="lfo-tslot"></div>
         <div class="lfo-kn" data-kn="sw" tabindex="0" role="slider" aria-label="Swing"><div class="kd"></div><span class="kv"></span><span class="kl">swing</span></div>
-        <div class="lfo-g" data-g="p"><canvas></canvas><span class="gl">PULSE</span><div class="lfo-kn lfo-vsl lfo-lvl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><button class="lfo-jack in" data-in="49" aria-label="Pulse amount input"></button><i class="vl"></i><i class="vd"></i></div>
-        ${outs.map((x, i) => `<button class="lfo-jack out" data-out="${x.s}" style="color:${x.col};${m > 1 ? `top:${(t0 + i * sp + (sp < 18 ? 2 : 0)).toFixed(1)}px;` : ''}${sp < 18 ? 'width:12px;height:12px;right:-22px' : ''}" aria-label="${x.s === PULSE ? 'Pulse' : x.s >= 7 ? DRN[x.s - 7] : 'LFO'} output"></button>`).join('')}</div>
+        <div class="lfo-g" data-g="p"><canvas></canvas><span class="gl">PULSE</span><div class="lfo-kn lfo-vsl lfo-lvl" data-kn="pa" tabindex="0" role="slider" aria-label="Pulse amount" aria-valuemin="0" aria-valuemax="100"><i class="vl"></i><i class="vd"></i></div>
+        ${outs.map((x, i) => `<button class="lfo-jack out" data-out="${x.s}" style="color:${x.col};${m > 1 ? `top:${(t0 + i * sp + (sp < 18 ? 2 : 0)).toFixed(1)}px;` : ''}${sp < 18 ? 'width:12px;height:12px;right:-22px' : ''}" aria-label="${x.s === PULSE ? 'Pulse' : x.s >= SRCM ? 'Mixer' : x.s >= 7 ? DRN[x.s - 7] : 'LFO'} output"></button>`).join('')}</div>
         <div class="lfo-drums" role="group" aria-label="Drum pulses">${DRN.map((nm, k) => `<button data-dr="${k}" aria-pressed="${!!((cfg.p.d >> k) & 1)}" style="--dc:${DRC[k]}">${nm}</button>`).join('')}</div>
         <div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"></div>`;
       if (o.timing) o.pulse.querySelector('.lfo-tslot').appendChild(o.timing);
       o.pulse.insertAdjacentHTML('beforeend', `<button class="lfo-tb mx-add" data-a="mix" aria-label="Add a mixer"${cfg.mx.length >= MAXMIX ? ' disabled' : ''}>+ mixer</button>`);
+      mxBox.style.display = cfg.col ? 'none' : '';
       mxBox.innerHTML = cfg.mx.map((x, m) => { const ni = mxIns(cfg, m), mc = mixCol(m, 0);
         return `<div class="lfo-mx" data-m="${m}"><div class="mx-ins">${Array.from({ length: ni }, (_, k) => { const d = DSTM + m * 8 + k, c = inCol(d); return `<button class="lfo-jack in mxj" data-in="${d}" aria-label="Mixer ${m + 1} input ${k + 1}"${c ? ` style="border-color:${c};background:${c}"` : ''}></button>` }).join('')}</div>
           <div class="lfo-g mx-g" data-g="m${m}"><canvas></canvas><span class="gl">MIX ${m + 1}</span><div class="mx-sl">${Array.from({ length: ni }, (_, k) => { const c = inCol(DSTM + m * 8 + k) || '#ffffff'; return `<div class="lfo-kn lfo-vsl mx-s" data-kn="g${m}_${k}" tabindex="0" role="slider" aria-label="Mixer ${m + 1} input ${k + 1} level" aria-valuemin="0" aria-valuemax="100" style="--vc:${c}"><i class="vl"></i><i class="vd"></i></div>` }).join('')}</div></div>
@@ -270,7 +270,7 @@
       o.stack.querySelectorAll('[data-kn]').forEach(el => paint(el));
       o.pulse.querySelectorAll('[data-kn]').forEach(el => paint(el));
       mxBox.querySelectorAll('[data-kn]').forEach(el => paint(el));
-      o.stack.parentNode && st.querySelectorAll('.lfo-jack.in').forEach(j => { const w = cfg.pt.find(z => z[1] === +j.dataset.in); j.style.borderColor = w ? srcCol(w[0]) : ''; j.classList.toggle('hot', !!(drag && drag.over === j)) });
+      o.stack.parentNode && st.querySelectorAll('.lfo-jack.in').forEach(j => { const w = cfg.pt.find(z => z[1] === +j.dataset.in); const wc = w ? srcCol(w[0]) : ''; j.style.borderColor = wc; j.style.background = wc; j.classList.toggle('hot', !!(drag && drag.over === j)) });
     }
     function paint(el) {
       if (el.classList.contains('lfo-vsl')) { const kk = el.dataset.kn, mg = /^g(\d)_(\d)$/.exec(kk), lv = kk === 'pa' ? cfg.p.a : mg ? ((cfg.mx[+mg[1]] || { g: [] }).g[+mg[2]] ?? 1) : kk.startsWith('mo') ? ((cfg.mx[+kk.slice(2)] || {}).o ?? 1) : ((cfg.l[+kk.slice(1)] || {}).o ?? 1), d = el.querySelector('.vd'); d.style.bottom = `calc(5px + ${lv.toFixed(3)} * (100% - 10px))`; el.setAttribute('aria-valuenow', Math.round(lv * 100)); return }
@@ -317,7 +317,8 @@
     }
     // ---- cables
     const ctr = el => { const a = st.getBoundingClientRect(), r = el.getBoundingClientRect(); return [r.left - a.left + r.width / 2, r.top - a.top + r.height / 2] };
-    const ctl = (a, b) => { const dy = Math.max(60, Math.abs(b[0] - a[0]) * .35); return [a, [a[0] + 60, a[1] + dy], [b[0] - 20, b[1] - dy], b] };
+    // cables leave the output going right, arrive at the input coming from the left, and sag a little in the middle (Jack, Dec 2)
+    const ctl = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(40, Math.abs(b[0] - a[0]) * .45), sg = Math.min(80, d * .12); return [a, [a[0] + k, a[1] + sg], [b[0] - k, b[1] + sg], b] };
     const bez = (P, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * P[0][k] + 3 * u * u * t * P[1][k] + 3 * u * t * t * P[2][k] + t * t * t * P[3][k]) };
     const cable = (P, col, dash, on, key) => {
       const d = `M${P[0][0]} ${P[0][1]} C${P[1][0]} ${P[1][1]},${P[2][0]} ${P[2][1]},${P[3][0]} ${P[3][1]}`;
@@ -347,8 +348,10 @@
       // cables sit on top of everything; a jack under the pointer still wins over a cable crossing it
       const under = doc.elementsFromPoint(e.clientX, e.clientY).find(el => el.classList && el.classList.contains('lfo-jack'));
       // a button under a cable also wins: press it instead of grabbing the cable
-      if (!under && e.target.closest('.lfo-wires')) { const b = doc.elementsFromPoint(e.clientX, e.clientY).find(el => el.tagName === 'BUTTON' && !el.disabled); if (b) { e.preventDefault(); e.stopPropagation(); b.click(); return } }
-      const hw = under ? null : e.target.closest('.lfo-wires [data-w]'); sel = hw ? hw.dataset.w : null; if (hw) { e.preventDefault(); e.stopPropagation(); return }
+      // cables never block what's under them; a press on empty space on a cable selects it (Dec 2)
+      let hw = null;
+      if (!under && !e.target.closest('button,input,.lfo-kn,.knob,[role=slider],.mpad')) { const m = svg.getScreenCTM(); if (m) { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); hw = [...svg.querySelectorAll('.hit')].find(h => h.isPointInStroke && h.isPointInStroke(p)) || null } }
+      sel = hw ? hw.dataset.w : null; if (hw) { e.preventDefault(); e.stopPropagation(); return }
       const tgt = under || e.target;
       const ob = tgt.closest('.lfo-jack.out');
       if (ob) { snap(); const s = +ob.dataset.out; drag = { from: s, col: srcCol(s), a: ctr(ob), b: pt(e) }; e.preventDefault(); e.stopPropagation(); return }
@@ -360,7 +363,7 @@
         return;
       }
       const k = e.target.closest('.lfo-kn');
-      if (k && (o.stack.contains(k) || o.pulse.contains(k))) { snap(); kd = { el: k, y: e.clientY, acc: 0 }; k.setPointerCapture && k.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation() }
+      if (k && (o.stack.contains(k) || o.pulse.contains(k) || mxBox.contains(k))) { snap(); kd = { el: k, y: e.clientY, acc: 0 }; k.setPointerCapture && k.setPointerCapture(e.pointerId); e.preventDefault(); e.stopPropagation() }
     }, true);
     G.addEventListener('pointermove', e => {
       if (drag) { drag.b = pt(e); drag.over = jackAt(...drag.b) }
@@ -437,6 +440,7 @@
       range,
       setExt, lfoCount: () => cfg.l.length,
       hueEff: b => { if (eng && eng.hueEff) { if (eng.setHue) eng.setHue(b | 0); return eng.hueEff() } return (b | 0) & 255 },   // base hue + cables into the color wheel (dst 48)
+      hueOff: () => eng && eng.hueOffset ? eng.hueOffset() : 0, accOff: () => eng && eng.accOffset ? eng.accOffset() : 0,
       patched: d => { const w = cfg.pt.find(z => z[1] === d); return w ? srcCol(w[0]) : null },
       active: () => cfg.l.length > 0 || cfg.pt.length > 0,
     };
