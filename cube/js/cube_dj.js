@@ -218,11 +218,11 @@ gl_FragColor=vec4(c,1.);}`;
     // hand pairs [left, right]; the first entries suit calm music, the later ones high energy
     const PAIRS = [['knobsL', 'recR'], ['recL', 'knobsR'], ['knobsL', 'knobsR'], ['knobsL', 'fader'], ['recL', 'fader'], ['fader', 'recR'], ['airL', 'recR'], ['recL', 'airR']];   // hands stay on the gear (no hand-to-ear: Jack, 4:07 pm), one hand up only at high energy
     const GEAR = PAIRS.filter(p => !/air/.test(p.join()));
-    const HIMOVES = ['hips', 'bounce', 'groove', 'pump'];   // high energy
+    const DANCES = ['hips', 'bounce', 'groove', 'pump'];   // the dance moves that play every so often
     const MOVES = ['hips', 'nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
-    const st = { gW: 0, gT: 0, segEnd: -1, ev: null, evBar: -1, twidKnob: null, move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
+    const st = { sW: 0, sT: 0, gW: 0, gT: 0, segEnd: -1, ev: null, evBar: -1, twidKnob: null, move: 'base', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
     for (const s of ['L', 'R']) { const p = HT[st.pair[s === 'L' ? 0 : 1]](); st.hand[s] = { from: p.clone(), to: p.clone(), t0: -1, name: st.pair[s === 'L' ? 0 : 1] } }
     let rnd = 1;
     const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 };
@@ -231,9 +231,8 @@ gl_FragColor=vec4(c,1.);}`;
     // choose a move and hands for a key (the playing effect); energetic music skews to the later entries
     function pick(key, energy, now) {
       rnd = hash(key) || 1; rand();
-      const hi = energy > .5, mv = hi ? HIMOVES[Math.floor(rand() * 4)] : MOVES[Math.floor(rand() * 3)];
       const pool = GEAR, pr = pool[Math.floor(rand() * pool.length)];   // hands start on the gear; going up is a gesture now
-      const fp = st.forced || pr; st.move = mv; st.pair = fp; setHand('L', fp[0], now); setHand('R', fp[1], now);
+      const fp = st.forced || pr; st.pair = fp; setHand('L', fp[0], now); setHand('R', fp[1], now);
     }
     const tmp = new T.Vector3();
     function handPos(s, now) {
@@ -324,10 +323,12 @@ gl_FragColor=vec4(c,1.);}`;
       const m = st.move, amp = .35 + .65 * E;
       // the base groove alternates every 8 bars between the head-and-knees bob and the whole-body version (hips sway, shoulders counter-turn)
       // each dance segment (base groove and move) lasts a random 4..16 bars
-      if (beats >= st.segEnd || beats < st.segEnd - 80) { rnd = hash(Math.floor(beats) * 7727 + 3); st.gT = rand() < .5 ? 0 : 1; st.segEnd = Math.floor(beats / 4) * 4 + 4 * (4 + Math.floor(rand() * 13));
-        const hi = E > .5; st.move = hi ? HIMOVES[Math.floor(rand() * 4)] : MOVES[Math.floor(rand() * 3)] }
-      st.gW += ((st.gT || 0) - st.gW) * .02;
-      const gW = st.gW;
+      // Normal DJing cycles between 4 base modes: subtle or whole-body bob, each with or without a side-to-side sway that lands on
+      // a new side every other beat. Now and then a dance move plays instead (hips, bounce, groove, pump; more often on high energy).
+      if (beats >= st.segEnd || beats < st.segEnd - 80) { rnd = hash(Math.floor(beats) * 7727 + 3); st.gT = rand() < .5 ? 0 : 1; st.sT = rand() < .5 ? 0 : 1; st.segEnd = Math.floor(beats / 4) * 4 + 4 * (4 + Math.floor(rand() * 13));
+        st.move = rand() < .22 + .25 * E ? DANCES[Math.floor(rand() * DANCES.length)] : 'base' }
+      st.gW += ((st.gT || 0) - st.gW) * .02; st.sW += ((st.sT || 0) - st.sW) * .02;
+      const gW = st.gW, sW = st.sW, sc = Math.cos(Math.PI * beats / 2), side = .035 * sW * Math.sign(sc) * Math.pow(Math.abs(sc), .55);   // lands left on beat 1, right on beat 3
       let bounce = .012 + .006 * gW, nod = .12, sway = .025 * gW, twist = .07 * gW, lean = .2, swayS = Math.sin(Math.PI * b2);
       if (m === 'nod') { nod = .16 }
       if (m === 'sway') { sway = .05; swayS = Math.sin(Math.PI * b2); nod = .1 }
@@ -337,13 +338,13 @@ gl_FragColor=vec4(c,1.);}`;
       if (m === 'pump') { bounce = .06; nod = .22; twist = .06; swayS = Math.sin(Math.PI * b2) }
       if (st.ev && st.ev.kind === 'dance') { bounce = Math.max(bounce, .045); sway = Math.max(sway, .045); twist = Math.max(twist, .12); nod = Math.max(nod, .2); lean = .08 }
       const A = actor, Bn = A.b, isc = 1 / A.scale, dip = bounce * amp * beatDip;
-      Bn.Hips.position.copy(A.hipsRest).add(V3(sway * amp * swayS * isc, (-.005 - dip) * isc, A.hipsZ * isc));
-      Bn.Hips.quaternion.setFromEuler(new T.Euler(0, twist * amp * swayS * .5, -sway * amp * swayS * 1.2));
-      Bn.Spine.quaternion.setFromEuler(new T.Euler(lean * .5 + dip * 1.5, twist * amp * swayS * .5, sway * amp * swayS * .8));
+      Bn.Hips.position.copy(A.hipsRest).add(V3((sway * amp * swayS + side) * isc, (-.005 - dip) * isc, A.hipsZ * isc));
+      Bn.Hips.quaternion.setFromEuler(new T.Euler(0, twist * amp * swayS * .5, -sway * amp * swayS * 1.2 - side * 2.2));
+      Bn.Spine.quaternion.setFromEuler(new T.Euler(lean * .5 + dip * 1.5, twist * amp * swayS * .5, sway * amp * swayS * .8 + side * 1.4));
       Bn.Spine1.quaternion.setFromEuler(new T.Euler(lean * .3, 0, 0));
       Bn.Spine2.quaternion.setFromEuler(new T.Euler(lean * .2 - dip * .8, -twist * amp * swayS * .3, 0));
       Bn.Neck.quaternion.setFromEuler(new T.Euler(-.1 + nod * amp * beatDip * .4, 0, 0));
-      Bn.Head.quaternion.setFromEuler(new T.Euler(.1 + nod * amp * beatDip, twist * amp * swayS * -.4, sway * amp * swayS * -.6));
+      Bn.Head.quaternion.setFromEuler(new T.Euler(.1 + nod * amp * beatDip, twist * amp * swayS * -.4, sway * amp * swayS * -.6 + side * .9));
       A.group.updateMatrixWorld(true);
       // feet planted
       for (const [s, k] of [['Left', 1], ['Right', -1]]) {
