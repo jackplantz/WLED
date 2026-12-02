@@ -35,6 +35,16 @@ def main():
     gz(three.encode(), os.path.join(UP, "three.js.gz"))
     for f in FONTS:
         shutil.copy(os.path.join(HERE, "vendor", f), os.path.join(UP, f))
+    # DJ models (Jack's rigged dancers), packed small; the cube serves dj_m.bin / dj_f.bin, the demo inlines them
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pack_djm", os.path.join(HERE, "dj", "pack_djm.py"))
+    pk = importlib.util.module_from_spec(spec); spec.loader.exec_module(pk)
+    dj64 = {}
+    for path in pk.main():
+        key = os.path.basename(path)[3]
+        raw = open(path, "rb").read()
+        gz(raw, os.path.join(UP, os.path.basename(path) + ".gz"))
+        dj64[key] = base64.b64encode(raw).decode()
     fonts64 = {f: base64.b64encode(rd("vendor/" + f, "rb")).decode() for f in FONTS}
 
     # built-in scripts for v2: every cube/scripts/*.cvm except the touch layer and test-only scripts
@@ -72,7 +82,7 @@ def main():
         # LFO engine (same math as the firmware's cube_lfo.h) and the LFO stack UI, inlined too
         page = page.replace('<script src="cubelfo.js"></script>', "<script>\n" + rd("js/cube_lfo.js") + "\n" + rd("js/cube_lfo_ui.js") + "\n" + rd("js/cube_midi.js") + "\n" + rd("js/cube_dj.js") + "\n</script>")
         gz(page.encode(), os.path.join(UP, src + ".gz"))
-        demo = page
+        demo = page.replace("/*DJ_MODELS*/null", json.dumps(dj64))
         for f in FONTS:
             demo = demo.replace(f"url({f})", f"url(data:font/woff;base64,{fonts64[f]})")
         demo = demo.replace('<script src="cubefx.js"></script>',

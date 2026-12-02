@@ -20,6 +20,16 @@
   'use strict';
   const NL = 48;                                   // light samples from the cube (4 per edge)
   const VS = `varying vec3 wp;varying vec3 wn;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;wn=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}`;
+  // the same lighting for skinned bodies (three.js adds USE_SKINNING for a SkinnedMesh)
+  const VSK = `#include <common>
+#include <skinning_pars_vertex>
+varying vec3 wp;varying vec3 wn;void main(){
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+vec4 p=modelMatrix*vec4(transformed,1.);wp=p.xyz;wn=normalize(mat3(modelMatrix)*objectNormal);gl_Position=projectionMatrix*viewMatrix*p;}`;
   const NG = 12;                                   // the gear (big flat areas) uses one light per edge: cheaper on slow GPUs
   const FS = N => `uniform vec3 lp[${N}];uniform vec3 lc[${N}];uniform vec3 base;uniform float ks,sp,amb,rim;varying vec3 wp;varying vec3 wn;
 void main(){vec3 n=normalize(wn),v=normalize(cameraPosition-wp);if(!gl_FrontFacing)n=-n;float nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);
@@ -35,11 +45,13 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
   function create(T, scene) {
     const LU = n => ({ lp: { value: Array.from({ length: n }, () => new T.Vector3()) }, lc: { value: Array.from({ length: n }, () => new T.Vector3()) } });
     const lightU = LU(NL), gearU = LU(NG);
-    const mat = (base, ks, sp, amb, rim, gear) => new T.ShaderMaterial({ uniforms: Object.assign({ base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: VS, fragmentShader: FS(gear ? NG : NL) });
+    const mat = (base, ks, sp, amb, rim, gear, skinned) => new T.ShaderMaterial({ uniforms: Object.assign({ base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: skinned ? VSK : VS, fragmentShader: FS(gear ? NG : NL) });
+    // Jack's dancer materials (GlossyBlack roughness .2, Chrome, Leather) in this lighting model
+    const MODEL_MATS = { GlossyBlack: () => mat(0x010101, 2.8, 110, .1, .7, 0, 1), Chrome: () => mat(0x202024, 3.2, 70, .2, 1.4), Leather: () => mat(0x080808, .35, 14, .3, .15) };
     const skin = mat(0x050506, 2.2, 70, .25, .5),        // glossy black mannequin
       gearM = mat(0x0d0d0f, .7, 24, .4, .2, 1), knobM = mat(0x6a6a70, .8, 30, .6, .2, 1), vinyl = mat(0x020202, 1.4, 90, .2, .4, 1), label = mat(0x8a8a8a, .4, 10, .8, .1, 1);
 
-    const booth = new T.Group(), rig = new T.Group(); booth.add(rig);
+    const booth = new T.Group(), rig = new T.Group(); booth.add(rig);   // rig: the mannequin's skeleton (Mixamo names)
     const V3 = (x, y, z) => new T.Vector3(x, y, z);
     const bones = {}, B = (name, parent, x, y, z) => { const b = new T.Bone(); b.name = name; b.position.set(x, y, z); (parent ? bones[parent] : rig).add(b); bones[name] = b; return b };
     B('Hips', null, 0, 0.96, 0); B('Spine', 'Hips', 0, 0.10, 0); B('Spine1', 'Spine', 0, 0.12, 0); B('Spine2', 'Spine1', 0, 0.13, 0);
@@ -49,6 +61,28 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       B(s + 'UpLeg', 'Hips', 0.10 * k, -0.04, 0); B(s + 'Leg', s + 'UpLeg', 0, -0.44, 0); B(s + 'Foot', s + 'Leg', 0, -0.42, 0); B(s + 'ToeBase', s + 'Foot', 0, -0.05, 0.12);
     }
     rig.updateMatrixWorld(true);
+    // An actor = a skeleton the motion code can drive, by role (Mixamo names). Any skeleton whose bones rest with no
+    // rotation works: each bone's rest direction is taken from its child's offset.
+    const ROLES = ['Hips', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head'].concat(...['Left', 'Right'].map(s => ['Arm', 'ForeArm', 'Hand', 'UpLeg', 'Leg', 'Foot'].map(r => s + r)));
+    function makeActor(group, bone, tipHand, tipFoot, scale, hipsZ) {
+      const A = { group, b: {}, rest: {}, palm: {}, curl: {}, fingers: { L: [], R: [] }, scale, hipsZ };
+      for (const r of ROLES) A.b[r] = bone(r);
+      const next = { Arm: 'ForeArm', ForeArm: 'Hand', UpLeg: 'Leg', Leg: 'Foot' };
+      for (const s of ['Left', 'Right']) {
+        for (const [a, c] of Object.entries(next)) A.rest[s + a] = A.b[s + c].position.clone().normalize();
+        A.rest[s + 'Hand'] = tipHand(s).f.clone().normalize(); A.palm[s] = tipHand(s).palm.clone().normalize();
+        A.rest[s + 'Foot'] = tipFoot(s).clone().normalize();
+        A.curl[s] = new T.Vector3().crossVectors(A.rest[s + 'Hand'], A.palm[s]).normalize();
+        A.fingers[s[0]] = tipHand(s).fingers || [];
+      }
+      A.hipsRest = A.b.Hips.position.clone();
+      group.updateMatrixWorld(true);
+      A.footRest = {}; for (const s of ['Left', 'Right']) A.footRest[s] = booth.worldToLocal(A.b[s + 'Foot'].getWorldPosition(new T.Vector3()));
+      return A;
+    }
+    const mannequin = makeActor(rig, r => bones[r], s => ({ f: V3(s === 'Left' ? 1 : -1, 0, 0), palm: V3(0, -1, 0) }), s => bones[s + 'ToeBase'].position, 1, -.02);
+    let actor = mannequin;
+    const actors = { x: mannequin };
 
     // ---- mannequin: smooth capsules and ellipsoids, roughly a humanoid robot, no face
     const meshes = [];
@@ -73,21 +107,18 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
 
     // ---- gear: a thin organic slab on four leaning posts (mid-century lines, Zaha Hadid curves), two CDJs and a mixer
     const white = mat(0xd6d6d4, 1.3, 70, .32, .35, 1), silver = mat(0x9a9aa0, 1.2, 50, .5, .3, 1);
-    // slab outline: front edge (crowd side, +z) bulges out, back edge curves in toward the DJ, soft corners
-    const SW = .86, SZ0 = .07, SZ1 = .70, SC = .38;
+    // slab: a perfect rectangle with soft rounded corners (Apple-like); the posts carry the curves
+    const SW = .61, SZ0 = .14, SZ1 = .66, SC = .40, CR = .07;   // just past the CDJs
     const plan = new T.Shape();
-    plan.moveTo(-SW + .12, SZ0 + .04);
-    plan.quadraticCurveTo(0, SZ0 + .1, SW - .12, SZ0 + .04);                       // back edge, scooped toward the DJ
-    plan.bezierCurveTo(SW + .02, SZ0, SW + .04, SZ1 - .1, SW - .1, SZ1);             // right end
-    plan.quadraticCurveTo(0, SZ1 + .09, -SW + .1, SZ1);                              // front edge, bulging to the crowd
-    plan.bezierCurveTo(-SW - .04, SZ1 - .1, -SW - .02, SZ0, -SW + .12, SZ0 + .04);   // left end
+    plan.moveTo(-SW + CR, SZ0); plan.lineTo(SW - CR, SZ0); plan.quadraticCurveTo(SW, SZ0, SW, SZ0 + CR); plan.lineTo(SW, SZ1 - CR); plan.quadraticCurveTo(SW, SZ1, SW - CR, SZ1);
+    plan.lineTo(-SW + CR, SZ1); plan.quadraticCurveTo(-SW, SZ1, -SW, SZ1 - CR); plan.lineTo(-SW, SZ0 + CR); plan.quadraticCurveTo(-SW, SZ0, -SW + CR, SZ0);
     const slabG = new T.ExtrudeGeometry(plan, { depth: .022, bevelEnabled: true, bevelThickness: .012, bevelSize: .018, bevelSegments: 5, curveSegments: 40 });
     slabG.rotateX(Math.PI / 2);                                                       // shape y -> +z, extrude goes down
     const slab = new T.Mesh(slabG, white); slab.position.y = TOP - .012; booth.add(slab);
-    // posts: thin shafts that flare into the slab's underside, leaning inward toward the floor
+    // posts: thin shafts that flare into the slab's underside; they lean in toward the top and stand wide on the floor
     const prof = []; for (let i = 0; i <= 28; i++) { const t = i / 28; prof.push(new T.Vector2(.017 + .012 * Math.pow(1 - t, 8) + .085 * Math.pow(t, 7) + .02 * Math.pow(t, 2.5), t)) }
-    for (const [x, z] of [[.6, .2], [-.6, .2], [.6, .58], [-.6, .58]]) {
-      const top = V3(x, TOP - .03, z), foot = V3(x * .82, 0, SC + (z - SC) * .7), d = top.clone().sub(foot), L = d.length();
+    for (const [x, z] of [[.43, .27], [-.43, .27], [.43, .53], [-.43, .53]]) {
+      const top = V3(x, TOP - .03, z), foot = V3(x * 1.3, 0, SC + (z - SC) * 1.75), d = top.clone().sub(foot), L = d.length();
       const g = new T.LatheGeometry(prof.map(v => new T.Vector2(v.x, v.y * L)), 28);
       const m = new T.Mesh(g, white); m.position.copy(foot); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); booth.add(m);
     }
@@ -117,9 +148,9 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       const hub = new T.Mesh(new T.CylinderGeometry(.03, .03, .016, 24), label); hub.position.y = .008; jog.add(hub);
       platters.push(jog);
       // screen housing and screen
-      const sx = x - .01 * k, hous = rbox(.23, .03, .15, .01, gearM, sx, TOP + .09, .575); hous.rotation.x = .35; hous.position.y = TOP + .07;
+      const sx = x - .01 * k, SA = .62, hous = rbox(.23, .03, .15, .01, gearM, sx, TOP + .09, .575); hous.rotation.x = SA; hous.position.y = TOP + .07;   // screen leans back SA rad from upright
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
-      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), new T.MeshBasicMaterial({ map: tex })); scr.position.set(sx, TOP + .155, .561); scr.rotation.x = Math.PI + .35; scr.rotation.z = Math.PI; booth.add(scr);
+      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), new T.MeshBasicMaterial({ map: tex })); scr.position.set(sx, TOP + .07 + Math.cos(SA) * .078 + Math.sin(SA) * .017, .575 + Math.sin(SA) * .078 - Math.cos(SA) * .017); scr.rotation.x = Math.PI + SA; scr.rotation.z = Math.PI; booth.add(scr);
       screens.push({ cv, ctx: cv.getContext('2d'), tex, seed: k > 0 ? 3 : 11, hue: k > 0 ? 0 : 1 });
       // play and cue (glowing rings) and a tempo fader
       const bx = x + .135 * k;
@@ -186,16 +217,68 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(qp).invert();
       bone.quaternion.setFromUnitVectors(rest, w3.copy(dirW).normalize().applyQuaternion(qp)); bone.updateMatrixWorld(true);
     }
-    function ik(a, b, c, rest, targetW, poleW) {
-      a.updateWorldMatrix(true, false); const S = a.getWorldPosition(new T.Vector3()), sc = booth.scale.x;
-      const la = b.position.length() * sc, lb = c.position.length() * sc, d0 = targetW.clone().sub(S), d = Math.min(Math.max(d0.length(), .02), (la + lb) * .999), u = d0.normalize();
+    function ik(a, b, c, restA, restB, targetW, poleW) {
+      a.updateWorldMatrix(true, false); c.updateWorldMatrix(true, false); const S = a.getWorldPosition(new T.Vector3());
+      const la = S.distanceTo(b.getWorldPosition(new T.Vector3())), lb = b.getWorldPosition(new T.Vector3()).distanceTo(c.getWorldPosition(new T.Vector3())), d0 = targetW.clone().sub(S), d = Math.min(Math.max(d0.length(), .02), (la + lb) * .999), u = d0.normalize();
       const ca = (la * la + d * d - lb * lb) / (2 * la * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
       const v = poleW.clone().sub(u.clone().multiplyScalar(poleW.dot(u))).normalize();
       const E = S.clone().add(u.clone().multiplyScalar(la * ca)).add(v.multiplyScalar(la * sa)), T2 = S.clone().add(u.clone().multiplyScalar(d));
-      aim(a, rest, w1.copy(E).sub(S)); aim(b, rest, w2.copy(T2).sub(E));
+      aim(a, restA, w1.copy(E).sub(S)); aim(b, restB, w2.copy(T2).sub(E));
       return T2;
     }
+    // aim a bone's rest direction along fW and turn it about that line so its rest "up" points along uW
+    const m0 = new T.Matrix4(), m1 = new T.Matrix4(), q0 = new T.Quaternion(), xa = new T.Vector3(), ya = new T.Vector3();
+    function aimRoll(bone, restF, restU, fW, uW) {
+      bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(qp).invert();
+      const f = fW.clone().normalize().applyQuaternion(qp), u = uW.clone().normalize().applyQuaternion(qp);
+      xa.crossVectors(u, f).normalize(); ya.crossVectors(f, xa); m1.makeBasis(xa, ya, f);
+      const x0 = new T.Vector3().crossVectors(restU, restF).normalize(), y0 = new T.Vector3().crossVectors(restF, x0); m0.makeBasis(x0, y0, restF);
+      bone.quaternion.setFromRotationMatrix(m1).multiply(q0.setFromRotationMatrix(m0).invert()); bone.updateMatrixWorld(true);
+    }
     const toW = p => booth.localToWorld(p.clone()), dirW = d => d.clone().transformDirection(booth.matrixWorld);
+
+    // ---- Jack's rigged dancers, packed by cube/dj/pack_djm.py ("DJM1" + json + int16/int8/uint8 data)
+    const MODEL_MAP = { Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03', Neck: 'neck_01', Head: 'head' };
+    for (const [s, x] of [['Left', 'l'], ['Right', 'r']]) Object.assign(MODEL_MAP, { [s + 'Arm']: 'upperarm_' + x, [s + 'ForeArm']: 'lowerarm_' + x, [s + 'Hand']: 'hand_' + x, [s + 'UpLeg']: 'thigh_' + x, [s + 'Leg']: 'calf_' + x, [s + 'Foot']: 'foot_' + x });
+    const MODEL_H = { m: 1.84, f: 1.72 };   // shown heights (m); the files are 2.11 m and 1.85 m tall
+    function buildGeo(buf, e, skinned) {
+      const g = new T.BufferGeometry(), q = e.q, src = new Uint16Array(buf, e.pos, e.v * 3), P = new Float32Array(e.v * 3);
+      for (let i = 0; i < e.v * 3; i++) P[i] = q[i % 3] + src[i] * q[3 + i % 3];
+      g.setAttribute('position', new T.BufferAttribute(P, 3));
+      g.setAttribute('normal', new T.BufferAttribute(new Int8Array(buf, e.nrm, e.v * 3), 3, true));
+      g.setIndex(new T.BufferAttribute(new Uint16Array(buf, e.idx, e.i), 1));
+      if (skinned) { g.setAttribute('skinIndex', new T.BufferAttribute(new Uint8Array(buf, e.jnt, e.v * 4), 4)); g.setAttribute('skinWeight', new T.BufferAttribute(new Uint8Array(buf, e.wgt, e.v * 4), 4, true)) }
+      g.computeBoundingSphere(); return g;
+    }
+    function loadModel(key, buf) {
+      const dv = new DataView(buf); if (dv.getUint32(0, true) !== 0x314d4a44) throw new Error('not a DJM1 file');
+      const jl = dv.getUint32(4, true), J = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, jl))), o0 = (8 + jl + 3) & ~3;
+      const data = buf.slice(o0), shift = e => Object.assign({}, e);   // offsets are relative to the blob
+      const group = new T.Group(); booth.add(group);
+      const bl = J.bones.map(b => { const x = new T.Bone(); x.name = b.n; x.position.fromArray(b.t); return x });
+      J.bones.forEach((b, i) => (b.p >= 0 ? bl[b.p] : group).add(bl[i]));
+      const ibm = new Float32Array(data, J.ibm, bl.length * 16), inv = bl.map((_, i) => new T.Matrix4().fromArray(ibm, i * 16));
+      const body = new T.SkinnedMesh(buildGeo(data, shift(J.body), true), (MODEL_MATS[J.body.m] || MODEL_MATS.GlossyBlack)());
+      body.frustumCulled = false; group.add(body); group.updateMatrixWorld(true); body.bind(new T.Skeleton(bl, inv), new T.Matrix4());
+      const by = n => bl.find(b => b.name === n), head = by('head');
+      for (const part of J.phones) { const g = new T.Group(); g.position.fromArray(part.t); head.add(g); for (const pr of part.prims) g.add(new T.Mesh(buildGeo(data, pr, false), (MODEL_MATS[pr.m] || MODEL_MATS.GlossyBlack)())) }
+      // size and place: shown height, pelvis a little behind the table edge
+      let top = 0; for (const b of J.bones) top = Math.max(top, b.t[1]);
+      const sc = MODEL_H[key] / (key === 'm' ? 2.11 : 1.85); group.scale.setScalar(sc);
+      group.updateMatrixWorld(true); const pz = booth.worldToLocal(by('pelvis').getWorldPosition(new T.Vector3())).z; group.position.z = -.02 - pz;
+      const hand = s => { const x = s[0].toLowerCase(), h = by('hand_' + x), f = by('middle_01_' + x).position.clone(), a = by('pinky_01_' + x).position.clone().sub(by('index_01_' + x).position);
+        const palm = new T.Vector3().crossVectors(f, a).normalize().multiplyScalar(s === 'Left' ? -1 : 1);
+        const fingers = []; for (const n of ['index', 'middle', 'ring', 'pinky']) for (const j of ['01', '02', '03']) fingers.push(by(n + '_' + j + '_' + x));
+        return { f, palm, fingers, h } };
+      const A = makeActor(group, r => by(MODEL_MAP[r]), hand, s => by('ball_' + s[0].toLowerCase()).position, sc, 0);
+      actors[key] = A; return A;
+    }
+    function setModel(key, buf) {
+      if (buf && !actors[key]) loadModel(key, buf);
+      const A = actors[key] || mannequin; actor = A;
+      for (const k in actors) actors[k].group.visible = actors[k] === A;
+      return A !== mannequin || key === 'x';
+    }
 
     // ---- per-frame pose. beats: running beat count; energy 0..1
     function gearLights() { const a = lightU.lp.value, c = lightU.lc.value; for (let e = 0; e < NG; e++) { const p = gearU.lp.value[e].set(0, 0, 0), q = gearU.lc.value[e].set(0, 0, 0); for (let j = 0; j < 4; j++) { p.addScaledVector(a[e * 4 + j], .25); q.add(c[e * 4 + j]) } q.multiplyScalar(.85) } }
@@ -211,38 +294,41 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       if (m === 'bounce') { bounce = .045; nod = .14 }
       if (m === 'groove') { bounce = .03; twist = .12; sway = .03; swayS = Math.sin(Math.PI * b2); nod = .18 }
       if (m === 'pump') { bounce = .06; nod = .22; twist = .06; swayS = Math.sin(Math.PI * b2) }
-      const hips = bones.Hips, dip = bounce * amp * beatDip;
-      hips.position.set(sway * amp * swayS, .955 - dip, -.02);
-      hips.quaternion.setFromEuler(new T.Euler(0, twist * amp * swayS * .5, -sway * amp * swayS * 1.2));
-      bones.Spine.quaternion.setFromEuler(new T.Euler(lean * .5 + dip * 1.5, twist * amp * swayS * .5, sway * amp * swayS * .8));
-      bones.Spine1.quaternion.setFromEuler(new T.Euler(lean * .3, 0, 0));
-      bones.Spine2.quaternion.setFromEuler(new T.Euler(lean * .2 - dip * .8, -twist * amp * swayS * .3, 0));
-      bones.Neck.quaternion.setFromEuler(new T.Euler(-.25 + nod * amp * beatDip * .4, 0, 0));
-      bones.Head.quaternion.setFromEuler(new T.Euler(nod * amp * beatDip, twist * amp * swayS * -.4, sway * amp * swayS * -.6));
-      rig.updateMatrixWorld(true);
+      const A = actor, Bn = A.b, isc = 1 / A.scale, dip = bounce * amp * beatDip;
+      Bn.Hips.position.copy(A.hipsRest).add(V3(sway * amp * swayS * isc, (-.005 - dip) * isc, A.hipsZ * isc));
+      Bn.Hips.quaternion.setFromEuler(new T.Euler(0, twist * amp * swayS * .5, -sway * amp * swayS * 1.2));
+      Bn.Spine.quaternion.setFromEuler(new T.Euler(lean * .5 + dip * 1.5, twist * amp * swayS * .5, sway * amp * swayS * .8));
+      Bn.Spine1.quaternion.setFromEuler(new T.Euler(lean * .3, 0, 0));
+      Bn.Spine2.quaternion.setFromEuler(new T.Euler(lean * .2 - dip * .8, -twist * amp * swayS * .3, 0));
+      Bn.Neck.quaternion.setFromEuler(new T.Euler(-.1 + nod * amp * beatDip * .4, 0, 0));
+      Bn.Head.quaternion.setFromEuler(new T.Euler(.1 + nod * amp * beatDip, twist * amp * swayS * -.4, sway * amp * swayS * -.6));
+      A.group.updateMatrixWorld(true);
       // feet planted
       for (const [s, k] of [['Left', 1], ['Right', -1]]) {
-        const tgt = toW(V3(.14 * k, .085, -.03)), pole = dirW(V3(.15 * k, 0, 1));
-        ik(bones[s + 'UpLeg'], bones[s + 'Leg'], bones[s + 'Foot'], NY, tgt, pole);
-        aim(bones[s + 'Foot'], NY, dirW(V3(0, -1, 0)));
+        const tgt = toW(A.footRest[s].clone().add(V3(.035 * k, .012, -.01))), pole = dirW(V3(.15 * k, 0, 1));
+        ik(Bn[s + 'UpLeg'], Bn[s + 'Leg'], Bn[s + 'Foot'], A.rest[s + 'UpLeg'], A.rest[s + 'Leg'], tgt, pole);
+        aim(Bn[s + 'Foot'], A.rest[s + 'Foot'], dirW(V3(0, -.45, 1)));
       }
-      // occasional record spin: on some bar lines a hand on a record pushes it round
+      // occasional record spin: on some bar lines a hand on a jog wheel pushes it round
       if (bar !== st.lastBar) { st.lastBar = bar; rnd = hash(bar * 7919 + (st.key || 0)); if (!st.spin && bar % 2 === 0 && rand() < .35 + .35 * E) { const s = st.hand.R.name === 'recR' ? 'R' : st.hand.L.name === 'recL' ? 'L' : null; if (s) st.spin = { s, b0: beats } } }
       let spinK = -1; if (st.spin) { spinK = (beats - st.spin.b0) / 1.5; if (spinK >= 1) { st.spin = null; spinK = -1 } }
-      // arms
+      // arms, hands and fingers
       for (const [s, k, nm] of [['L', 1, 'Left'], ['R', -1, 'Right']]) {
         let p = handPos(s, now).clone(); const h = st.hand[s];
         if (h.name.startsWith('air')) p.y += .08 * E * beatDip;
         if (h.name.startsWith('knobs')) p.x += .012 * Math.sin(now * 1.7 + k), p.z += .01 * Math.sin(now * 1.1 + k);
         if (h.name.startsWith('rec') && st.spin && st.spin.s === s && spinK >= 0) { const a = Math.sin(Math.PI * spinK) * .9, c = HT[h.name](), pc = platters[s === 'L' ? 0 : 1].position; const r = Math.hypot(c.x - pc.x, c.z - pc.z), a0 = Math.atan2(c.z - pc.z, c.x - pc.x) + a * k; p.x = pc.x + r * Math.cos(a0); p.z = pc.z + r * Math.sin(a0) }
         if (h.name.startsWith('rec')) p.y += .03 * beatDip * (1 - E) * .3;
-        const wrist = toW(p.add(V3(0, .035, -.05))), pole = dirW(V3(.9 * k, -1, -.35));
-        const W = ik(bones[nm + 'Arm'], bones[nm + 'ForeArm'], bones[nm + 'Hand'], k > 0 ? X : NX, wrist, pole);
-        const flat = h.name.startsWith('ear') ? V3(0, 1, -.2) : h.name.startsWith('air') ? V3(0, 1, .1) : V3(-.25 * k, -.25, 1);
-        aim(bones[nm + 'Hand'], k > 0 ? X : NX, dirW(flat));
+        const ear = h.name.startsWith('ear'), air = h.name.startsWith('air');
+        const wrist = toW(p.add(ear || air ? V3(0, -.06, 0) : V3(0, .035, -.06))), pole = dirW(V3(.9 * k, -1, -.35));
+        ik(Bn[nm + 'Arm'], Bn[nm + 'ForeArm'], Bn[nm + 'Hand'], A.rest[nm + 'Arm'], A.rest[nm + 'ForeArm'], wrist, pole);
+        const fwd = ear ? V3(0, 1, -.2) : air ? V3(0, 1, .1) : V3(-.25 * k, -.25, 1), palm = ear ? V3(-k, 0, 0) : air ? V3(0, 0, 1) : V3(0, -1, .2);
+        aimRoll(Bn[nm + 'Hand'], A.rest[nm + 'Hand'], A.palm[nm], dirW(fwd), dirW(palm));
+        const curl = air ? 1.25 : ear ? .7 : .35;
+        A.fingers[s].forEach((f, i) => f.quaternion.setFromAxisAngle(A.curl[nm], curl * (i % 3 ? 1 : .6)));
       }
       drawScreens(beats);   // jog wheels stay still; the screens scroll on the beat
-      rig.updateMatrixWorld(true);
+      actor.group.updateMatrixWorld(true);
     }
 
     // retarget a skinned model with the same bone names: copy each bone's world rotation (model in T-pose at rest)
@@ -257,7 +343,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
 
     return {
       booth, bones, meshes, lights: lightU, platters,
-      setVisible(v) { booth.visible = !!v },
+      setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
       place(pos, angle, scale) { booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; pick(key, energy, now); return true },
       update, retarget, state: () => ({ move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
