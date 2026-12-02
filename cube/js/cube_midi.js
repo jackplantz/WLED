@@ -141,6 +141,7 @@ body.midi-off #midiWires .hit{pointer-events:none}
     const pathD = P => `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)} C${P[1][0].toFixed(1)} ${P[1][1].toFixed(1)},${P[2][0].toFixed(1)} ${P[2][1].toFixed(1)},${P[3][0].toFixed(1)} ${P[3][1].toFixed(1)}`;
     const all = () => wires.map((w, n) => ({ s: w.s, t: w.t, col: col(w.s), hit: w.hit, key: 'k' + n })).concat((o.padWires ? o.padWires() : []).map(w => ({ s: w.s, t: w.t, col: w.col || col(w.s), hit: hits[w.s], key: 'p' + w.s })));
     let portsT = 0;
+    let wsvgLast = '';
     function drawWires() {
       const now = performance.now(), A = all(), dotAt = new Set(); let s = '', g = '', df = '', ends = '', n = 0;
       for (const w of A) {
@@ -154,11 +155,10 @@ body.midi-off #midiWires .hit{pointer-events:none}
         s += (on ? `<path d="${d}" fill="none" stroke="#fff" stroke-width="7" opacity=".35" stroke-linecap="round"/>` : '') +
           `<path class="mw" d="${d}" fill="none" stroke="url(#mg${n})" stroke-width="${hot ? 3 : 2}" stroke-linecap="round"/><path class="hit" data-w="${w.key}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
         ends += `<circle cx="${b[0].toFixed(1)}" cy="${b[1].toFixed(1)}" r="4" fill="${c}"/>`;
-        const [x, y] = bz(P, (now / 1250 + n * .29) % 1);
-        g += `<g class="mw"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" fill="#fff" opacity=".2"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2" fill="#fff" opacity=".8"/></g>`;
+
       }
       if (drag) s += `<path d="${pathD(curve(drag.a, drag.b))}" fill="none" stroke="${col(drag.s)}" stroke-width="2" stroke-dasharray="4 5"/>`;
-      wsvg.innerHTML = `<defs>${df}</defs>` + s + g + ends;
+      const h = `<defs>${df}</defs>` + s + g + ends; if (h !== wsvgLast) { wsvgLast = h; wsvg.innerHTML = h }   // only repaint the full-screen layer when something changed
       if (now - portsT > 200) { portsT = now; const on = new Set(A.map(w => w.s)); o.root.querySelectorAll('.mport').forEach(p => p.classList.toggle('on', on.has(p.dataset.src))) }
     }
     function target(x, y, s) {
