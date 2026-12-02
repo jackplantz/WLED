@@ -2256,7 +2256,7 @@ function djFrame(dj,src,V,T3){dj.setVisible(djSet.on&&!!geo);if(!djSet.on||!geo)
   for(let j=0;j<4;j++){const t=(j+.5)/4,c0=stripCol(src,e,0,j,4),c1=stripCol(src,e,1,j,4);lp[n].copy(V([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]));lc[n].set((c0[0]+c1[0])/510*1.4,(c0[1]+c1[1])/510*1.4,(c0[2]+c1[2])/510*1.4);n++}}
  const x=playInst(),now=performance.now()/1000,en=djEnergy(x);
  dj.setKey(x?x.id||x.fx:'none',en,now);dj.update(now,nowBeats(),en);djDbg=dj}
-window.djDebug={state:()=>djDbg&&djDbg.state(),model:()=>djDbg&&djDbg.model(),visible:()=>!!(djDbg&&djDbg.booth.visible),hand:s=>djDbg&&djDbg.handWorld(s).toArray(),bones:()=>djDbg?Object.keys(djDbg.bones):[]};
+window.djDebug={dj:()=>djDbg,state:()=>djDbg&&djDbg.state(),model:()=>djDbg&&djDbg.model(),visible:()=>!!(djDbg&&djDbg.booth.visible),hand:s=>djDbg&&djDbg.handWorld(s).toArray(),bones:()=>djDbg?Object.keys(djDbg.bones):[]};
 // AI: end
 const pulseKey=t=>t.t==='ekn'?'ekn:'+t.v:t.t==='bri'?'bri':t.t==='lkn'?'lkn:'+t.v:JSON.stringify(t);
 // a cube corner by where it is on screen: the 4 nearest are the front, then top/bottom and left/right as you see them

@@ -4068,7 +4068,8 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
     // Jack's dancer materials (GlossyBlack roughness .2, Chrome, Leather) in this lighting model
     const MODEL_MATS = { GlossyBlack: () => mat(0x010101, 2.8, 110, .1, .7, 0, 1), Chrome: () => mat(0x202024, 3.2, 70, .2, 1.4), Leather: () => mat(0x080808, .35, 14, .3, .15) };
     const skin = mat(0x050506, 2.2, 70, .25, .5),        // glossy black mannequin
-      gearM = mat(0x0d0d0f, .7, 24, .4, .2, 1), knobM = mat(0x6a6a70, .8, 30, .6, .2, 1), vinyl = mat(0x020202, 1.4, 90, .2, .4, 1), label = mat(0x8a8a8a, .4, 10, .8, .1, 1);
+      gearM = mat(0x010101, 2.8, 110, .1, .7),   // the dancers' GlossyBlack, on the CDJs and mixer
+      knobM = mat(0x6a6a70, .8, 30, .6, .2, 1), vinyl = mat(0x020202, 1.4, 90, .2, .4, 1), label = mat(0x8a8a8a, .4, 10, .8, .1, 1);
 
     const booth = new T.Group(), rig = new T.Group(); booth.add(rig);   // rig: the mannequin's skeleton (Mixamo names)
     const V3 = (x, y, z) => new T.Vector3(x, y, z);
@@ -4125,7 +4126,8 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
     }
 
     // ---- gear: a thin organic slab on four leaning posts (mid-century lines, Zaha Hadid curves), two CDJs and a mixer
-    const white = mat(0xd6d6d4, 1.3, 70, .32, .35, 1), silver = mat(0x9a9aa0, 1.2, 50, .5, .3, 1);
+    const white = mat(0x010101, 2.8, 110, .1, .7),   // slab and posts: GlossyBlack too (Jack, 4:07 pm)
+      silver = mat(0x9a9aa0, 1.2, 50, .5, .3, 1);
     // slab: a perfect rectangle with soft rounded corners (Apple-like); the posts carry the curves
     const SW = .61, SZ0 = .14, SZ1 = .66, SC = .40, CR = .07;   // just past the CDJs
     const plan = new T.Shape();
@@ -4167,9 +4169,9 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       const hub = new T.Mesh(new T.CylinderGeometry(.03, .03, .016, 24), label); hub.position.y = .008; jog.add(hub);
       platters.push(jog);
       // screen housing and screen
-      const sx = x - .01 * k, SA = .62, hous = rbox(.23, .03, .15, .01, gearM, sx, TOP + .09, .575); hous.rotation.x = SA; hous.position.y = TOP + .07;   // screen leans back SA rad from upright
+      const sx = x - .01 * k, SA = 1.22, ZP = .475, YP = TOP + .088, hous = rbox(.23, .03, .15, .01, gearM, sx, 0, 0); hous.rotation.x = SA; hous.position.set(sx, YP, ZP);   // screen 20 deg off horizontal, rising toward the back
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
-      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), new T.MeshBasicMaterial({ map: tex })); scr.position.set(sx, TOP + .07 + Math.cos(SA) * .078 + Math.sin(SA) * .017, .575 + Math.sin(SA) * .078 - Math.cos(SA) * .017); scr.rotation.x = Math.PI + SA; scr.rotation.z = Math.PI; booth.add(scr);
+      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), new T.MeshBasicMaterial({ map: tex })); scr.position.set(sx, YP + Math.cos(SA) * .075 + Math.sin(SA) * .024, ZP + Math.sin(SA) * .075 - Math.cos(SA) * .024); scr.rotation.x = Math.PI + SA; scr.rotation.z = Math.PI; booth.add(scr);
       screens.push({ cv, ctx: cv.getContext('2d'), tex, seed: k > 0 ? 3 : 11, hue: k > 0 ? 0 : 1 });
       // play and cue (glowing rings) and a tempo fader
       const bx = x + .135 * k;
@@ -4195,16 +4197,17 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
     scene.add(booth);
 
     // ---- hand targets (palm contact points, DJ frame); records get filled in from the platters
+    const headAt = dx => { const h = booth.worldToLocal(actor.b.Head.getWorldPosition(new T.Vector3())); return h.add(V3(dx, .02, .03)) };   // beside the ear
     const HT = {
       knobsL: () => V3(.05, TOP + .12, MIX[1] + .02), knobsR: () => V3(-.06, TOP + .12, MIX[1]),
       recL: () => V3(DECK - .03, TOP + .11, .28), recR: () => V3(-DECK + .03, TOP + .11, .28),
       fader: () => V3(FADER[0] + .02, TOP + .12, FADER[2]),
-      earL: () => V3(.12, 1.6, .02), earR: () => V3(-.12, 1.6, .02),
+      earL: () => headAt(.1), earR: () => headAt(-.1),
       airL: () => V3(.3, 1.95, .2), airR: () => V3(-.3, 1.95, .2),
       restL: () => V3(.22, TOP + .03, .14), restR: () => V3(-.22, TOP + .03, .14)
     };
     // hand pairs [left, right]; the first entries suit calm music, the later ones high energy
-    const PAIRS = [['knobsL', 'recR'], ['recL', 'knobsR'], ['knobsL', 'knobsR'], ['earL', 'recR'], ['recL', 'earR'], ['fader', 'recR'], ['airL', 'recR'], ['recL', 'airR']];
+    const PAIRS = [['knobsL', 'recR'], ['recL', 'knobsR'], ['knobsL', 'knobsR'], ['knobsL', 'fader'], ['recL', 'fader'], ['fader', 'recR'], ['airL', 'recR'], ['recL', 'airR']];   // hands stay on the gear (no hand-to-ear: Jack, 4:07 pm), one hand up only at high energy
     const MOVES = ['nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
@@ -4219,7 +4222,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       rnd = hash(key) || 1; rand();
       const hi = energy > .5, mv = hi ? MOVES[2 + Math.floor(rand() * 3)] : MOVES[Math.floor(rand() * 3)];
       const pool = hi ? PAIRS : PAIRS.slice(0, 6), pr = pool[Math.floor(rand() * pool.length)];
-      st.move = mv; st.pair = pr; setHand('L', pr[0], now); setHand('R', pr[1], now);
+      const fp = st.forced || pr; st.move = mv; st.pair = fp; setHand('L', fp[0], now); setHand('R', fp[1], now);
     }
     const tmp = new T.Vector3();
     function handPos(s, now) {
@@ -4339,7 +4342,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
         if (h.name.startsWith('rec') && st.spin && st.spin.s === s && spinK >= 0) { const a = Math.sin(Math.PI * spinK) * .9, c = HT[h.name](), pc = platters[s === 'L' ? 0 : 1].position; const r = Math.hypot(c.x - pc.x, c.z - pc.z), a0 = Math.atan2(c.z - pc.z, c.x - pc.x) + a * k; p.x = pc.x + r * Math.cos(a0); p.z = pc.z + r * Math.sin(a0) }
         if (h.name.startsWith('rec')) p.y += .03 * beatDip * (1 - E) * .3;
         const ear = h.name.startsWith('ear'), air = h.name.startsWith('air');
-        const wrist = toW(p.add(ear || air ? V3(0, -.06, 0) : V3(0, .035, -.06))), pole = dirW(V3(.9 * k, -1, -.35));
+        const wrist = toW(p.add(ear ? V3(.02 * k, -.07, .02) : air ? V3(0, -.06, 0) : V3(0, .035, -.06))), pole = dirW(ear ? V3(k, .1, .5) : air ? V3(k, -.3, .4) : V3(.9 * k, -1, -.35));
         ik(Bn[nm + 'Arm'], Bn[nm + 'ForeArm'], Bn[nm + 'Hand'], A.rest[nm + 'Arm'], A.rest[nm + 'ForeArm'], wrist, pole);
         const fwd = ear ? V3(0, 1, -.2) : air ? V3(0, 1, .1) : V3(-.25 * k, -.25, 1), palm = ear ? V3(-k, 0, 0) : air ? V3(0, 0, 1) : V3(0, -1, .2);
         aimRoll(Bn[nm + 'Hand'], A.rest[nm + 'Hand'], A.palm[nm], dirW(fwd), dirW(palm));
@@ -4365,7 +4368,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
       place(pos, angle, scale) { booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; pick(key, energy, now); return true },
-      update, retarget, state: () => ({ move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
+      update, retarget, forcePair(l, r, now) { st.forced = l ? [l, r] : null; st.key = null },   // debug: hold a hand pair state: () => ({ move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
       handWorld(s) { return bones[(s === 'L' ? 'Left' : 'Right') + 'Hand'].getWorldPosition(new T.Vector3()) }
     };
   }
@@ -5794,7 +5797,7 @@ function djFrame(dj,src,V,T3){dj.setVisible(djSet.on&&!!geo);if(!djSet.on||!geo)
   for(let j=0;j<4;j++){const t=(j+.5)/4,c0=stripCol(src,e,0,j,4),c1=stripCol(src,e,1,j,4);lp[n].copy(V([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]));lc[n].set((c0[0]+c1[0])/510*1.4,(c0[1]+c1[1])/510*1.4,(c0[2]+c1[2])/510*1.4);n++}}
  const x=playInst(),now=performance.now()/1000,en=djEnergy(x);
  dj.setKey(x?x.id||x.fx:'none',en,now);dj.update(now,nowBeats(),en);djDbg=dj}
-window.djDebug={state:()=>djDbg&&djDbg.state(),model:()=>djDbg&&djDbg.model(),visible:()=>!!(djDbg&&djDbg.booth.visible),hand:s=>djDbg&&djDbg.handWorld(s).toArray(),bones:()=>djDbg?Object.keys(djDbg.bones):[]};
+window.djDebug={dj:()=>djDbg,state:()=>djDbg&&djDbg.state(),model:()=>djDbg&&djDbg.model(),visible:()=>!!(djDbg&&djDbg.booth.visible),hand:s=>djDbg&&djDbg.handWorld(s).toArray(),bones:()=>djDbg?Object.keys(djDbg.bones):[]};
 // AI: end
 const pulseKey=t=>t.t==='ekn'?'ekn:'+t.v:t.t==='bri'?'bri':t.t==='lkn'?'lkn:'+t.v:JSON.stringify(t);
 // a cube corner by where it is on screen: the 4 nearest are the front, then top/bottom and left/right as you see them
