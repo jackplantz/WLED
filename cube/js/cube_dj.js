@@ -20,10 +20,11 @@
   'use strict';
   const NL = 48;                                   // light samples from the cube (4 per edge)
   const VS = `varying vec3 wp;varying vec3 wn;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;wn=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}`;
-  const FS = `uniform vec3 lp[${NL}];uniform vec3 lc[${NL}];uniform vec3 base;uniform float ks,sp,amb,rim;varying vec3 wp;varying vec3 wn;
+  const NG = 12;                                   // the gear (big flat areas) uses one light per edge: cheaper on slow GPUs
+  const FS = N => `uniform vec3 lp[${N}];uniform vec3 lc[${N}];uniform vec3 base;uniform float ks,sp,amb,rim;varying vec3 wp;varying vec3 wn;
 void main(){vec3 n=normalize(wn),v=normalize(cameraPosition-wp);if(!gl_FrontFacing)n=-n;float nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);
 vec3 c=base*amb,env=vec3(0.);
-for(int i=0;i<${NL};i++){vec3 L=lp[i]-wp;float d2=dot(L,L);L*=inversesqrt(d2);float at=1./(1.+d2*1.6),nl=max(dot(n,L),0.);
+for(int i=0;i<${N};i++){vec3 L=lp[i]-wp;float d2=dot(L,L);L*=inversesqrt(d2);float at=1./(1.+d2*1.6),nl=max(dot(n,L),0.);
 vec3 h=normalize(L+v);float s=pow(max(dot(n,h),0.),sp)*(.25+fr);c+=lc[i]*at*(base*nl+ks*s*nl);env+=lc[i]*at;}
 c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
 
@@ -32,10 +33,11 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
   const KNOBS = [], FADER = [0, TOP + 0.085, 0.50];
 
   function create(T, scene) {
-    const lightU = { lp: { value: Array.from({ length: NL }, () => new T.Vector3()) }, lc: { value: Array.from({ length: NL }, () => new T.Vector3()) } };
-    const mat = (base, ks, sp, amb, rim) => new T.ShaderMaterial({ uniforms: Object.assign({ base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, lightU), vertexShader: VS, fragmentShader: FS });
+    const LU = n => ({ lp: { value: Array.from({ length: n }, () => new T.Vector3()) }, lc: { value: Array.from({ length: n }, () => new T.Vector3()) } });
+    const lightU = LU(NL), gearU = LU(NG);
+    const mat = (base, ks, sp, amb, rim, gear) => new T.ShaderMaterial({ uniforms: Object.assign({ base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: VS, fragmentShader: FS(gear ? NG : NL) });
     const skin = mat(0x050506, 2.2, 70, .25, .5),        // glossy black mannequin
-      gearM = mat(0x0d0d0f, .7, 24, .4, .2), knobM = mat(0x6a6a70, .8, 30, .6, .2), vinyl = mat(0x020202, 1.4, 90, .2, .4), label = mat(0x8a8a8a, .4, 10, .8, .1);
+      gearM = mat(0x0d0d0f, .7, 24, .4, .2, 1), knobM = mat(0x6a6a70, .8, 30, .6, .2, 1), vinyl = mat(0x020202, 1.4, 90, .2, .4, 1), label = mat(0x8a8a8a, .4, 10, .8, .1, 1);
 
     const booth = new T.Group(), rig = new T.Group(); booth.add(rig);
     const bones = {}, B = (name, parent, x, y, z) => { const b = new T.Bone(); b.name = name; b.position.set(x, y, z); (parent ? bones[parent] : rig).add(b); bones[name] = b; return b };
@@ -145,7 +147,9 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
     const toW = p => booth.localToWorld(p.clone()), dirW = d => d.clone().transformDirection(booth.matrixWorld);
 
     // ---- per-frame pose. beats: running beat count; energy 0..1
+    function gearLights() { const a = lightU.lp.value, c = lightU.lc.value; for (let e = 0; e < NG; e++) { const p = gearU.lp.value[e].set(0, 0, 0), q = gearU.lc.value[e].set(0, 0, 0); for (let j = 0; j < 4; j++) { p.addScaledVector(a[e * 4 + j], .25); q.add(c[e * 4 + j]) } q.multiplyScalar(.85) } }
     function update(now, beats, energy) {
+      gearLights();
       st.eSm += (energy - st.eSm) * .03; const E = st.eSm, dt = Math.min(.1, Math.max(0, now - (st.t || now))); st.t = now;
       const ph = beats - Math.floor(beats), b2 = beats / 2, bar = Math.floor(beats / 4);
       const beatDip = Math.pow(Math.cos(Math.PI * ph), 2);          // 1 on the beat, 0 on the off-beat

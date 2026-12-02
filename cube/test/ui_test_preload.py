@@ -28,7 +28,7 @@ with sync_playwright() as p:
       if m: slot_of[int(m.group(1))]=m.group(2).strip()
   scan(posts())
   for step in range(18):
-    n0=len(posts()); pg.click('#padPanel .ctile >> nth=%d'%(step%9)); pg.wait_for_timeout(1800)
+    n0=len(posts()); pg.click('#padPanel .ctile >> nth=%d'%(step%9)); pg.wait_for_timeout(2600)   # room for the background preload on slow headless rendering
     new=posts()[n0:]; name=pg.inner_text('#actName').strip()
     before=[l for l in new]; fxs=[json.loads(l)['seg'][0]['fx'] for l in new if l.startswith('{') and '"seg"' in l and '"fx"' in l]
     # uploads that happened before the fx post belong to GO (a miss); after it, to the preload
