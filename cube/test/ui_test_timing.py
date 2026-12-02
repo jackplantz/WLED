@@ -8,7 +8,7 @@ def ok(c,m):
 def posts(): return [l.strip() for l in open("posts.log")]
 def cubeposts(a): return [json.loads(l)["cube"] for l in posts()[a:] if l.startswith("{") and '"cube"' in l]
 def rates(a): return [c['rate'] for c in cubeposts(a) if 'rate' in c]
-LAB=['8/1','4/1','2/1','1/1','1/2','1/2T','1/4','1/4T','1/8','1/8T','1/16','1/16T','1/32']
+LAB=['8/1','4/1','2/1','1/1','1/2','1/2T','1/4','1/4T','1/8','1/8T','1/16','1/16T','1/32','1/32T','1/64']
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
   pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
@@ -21,8 +21,8 @@ with sync_playwright() as p:
   for _ in range(8): pg.keyboard.press('ArrowDown')
   ok(txt()=='8/1',"arrow down stops at 8/1 (%s)"%txt())
   seen=[txt()]
-  for _ in range(14): pg.keyboard.press('ArrowUp');seen.append(txt())
-  ok(seen[:13]==LAB and seen[-1]=='1/32',"13 steps in order %s"%seen[:13])
+  for _ in range(16): pg.keyboard.press('ArrowUp');seen.append(txt())
+  ok(seen[:15]==LAB and seen[-1]=='1/64',"15 steps in order, up to 1/64 %s"%seen[:15])
   # rates sent live
   def goto(lab,a=None):
     cur=LAB.index(txt());t=LAB.index(lab)
@@ -64,7 +64,7 @@ with sync_playwright() as p:
   pg.reload();pg.wait_for_timeout(2500);got=[]
   for i in range(2):
     pg.dblclick(f'#cueTiles .ctile >> nth={i}');pg.wait_for_timeout(500);got.append(txt());pg.click('#eClose')
-  ok(got==['1/32','2/1'],"old rate 16 -> 1/32, old 1/8 -> 2/1 %s"%got)
+  ok(got==['1/64','2/1'],"old rate 16 -> 1/64, old 1/8 -> 2/1 %s"%got)
   # PREVIEW label
   ok(pg.inner_text('#previewTile .tn').strip().lower()=='preview' and 'Preview' in pg.get_attribute('#previewTile','aria-label'),"tile says PREVIEW")
   ok('effects edit' not in pg.content().lower(),"no 'effects edit' text left")

@@ -1322,7 +1322,7 @@
           if (curPal) palAt(hash(F(F(F(F(i * F(0.5171)) + F(sv * F(9.13))) + F(t.seed * 70)) + F(2.9))), cs);   // each spark picks its own palette colour
           tv = F(tv - sv);
           y = F(F(F(1 - tv) * F(1 - tv)) * F(F(0.4) + F(F(0.6) * x)));
-          sv = F(F(F(y * y) * y) * F(0.4));
+          sv = curPal ? F(F(F(y * y) * y) * F(0.4)) : 0;   // white-hot peak only with the full palette
           o[0] = F(F(o[0] + F(cs[0] * y)) + sv); o[1] = F(F(o[1] + F(cs[1] * y)) + sv); o[2] = F(F(o[2] + F(cs[2] * y)) + sv);
         }
       });
@@ -1344,7 +1344,7 @@
           sv = F(F((x < 0 ? 1 : 0) * sat(F(1 + F(x / c12)))) + F((x >= 0 ? 1 : 0) * sat(F(1 - F(x / P[2])))));
           var dp = 1; for (var q = 0; q < y; q++) dp = F(dp * P[3]);
           sv = F(F(F(sv * sv) * dp) * sat(F(t.life * 4)));
-          tv = F(F(F(F(sv * sv) * sv) * sv) * c03);
+          tv = curPal ? F(F(F(F(sv * sv) * sv) * sv) * c03) : 0;   // white core only with the full palette
           var cw = [0, 0, 0]; tint(t, D, cw);
           o[0] = F(F(o[0] + F(cw[0] * sv)) + tv); o[1] = F(F(o[1] + F(cw[1] * sv)) + tv); o[2] = F(F(o[2] + F(cw[2] * sv)) + tv);
         }
@@ -1407,9 +1407,13 @@
           tv = F(F(F(tv * F(F(0.45) + F(F(0.55) * y))) * t.life) * sq(t.life));
           sv = F(y * F(0.6));
           var cl = [0, 0, 0]; tint(t, D, cl);
-          o[0] = F(o[0] + F(F(cl[0] + F(F(1 - cl[0]) * sv)) * tv));
-          o[1] = F(o[1] + F(F(cl[1] + F(F(1 - cl[1]) * sv)) * tv));
-          o[2] = F(o[2] + F(F(cl[2] + F(F(1 - cl[2]) * sv)) * tv));
+          if (curPal) {
+            o[0] = F(o[0] + F(F(cl[0] + F(F(1 - cl[0]) * sv)) * tv));
+            o[1] = F(o[1] + F(F(cl[1] + F(F(1 - cl[1]) * sv)) * tv));
+            o[2] = F(o[2] + F(F(cl[2] + F(F(1 - cl[2]) * sv)) * tv));
+          } else {   // accent only: a brighter head in the accent, no white
+            o[0] = F(o[0] + F(F(cl[0] * F(1 + sv)) * tv)); o[1] = F(o[1] + F(F(cl[1] * F(1 + sv)) * tv)); o[2] = F(o[2] + F(F(cl[2] * F(1 + sv)) * tv));
+          }
         }
       });
     }
@@ -1451,7 +1455,7 @@
             if (D >= S) { dst[q] = src[q]; continue; }
             var w = sat(F(1 - F(D / S))); w = F(F(w * w) * F(3 - F(2 * w)));
             var wi = F(w * amp), band = tearE && Math.abs(F(u - bc)) < bw, off = band ? sh : 0;
-            var sp = splitE ? Math.floor(F(wi * F(F(0.5) + F(maxSh * F(0.4))))) : 0;
+            var sp = (splitE && curPal) ? Math.floor(F(wi * F(F(0.5) + F(maxSh * F(0.4))))) : 0;
             var r = src[clampI(q + off - sp, cnt)][0], gg = src[clampI(q + off, cnt)][1], b = src[clampI(q + off + sp, cnt)][2];
             var blk = q >> 2;
             if (hash(F(F(F(base + F(fe * F(7.7))) + F(blk * F(1.93))) + F(5.5))) < F(wi * F(0.4))) {

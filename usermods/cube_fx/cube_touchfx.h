@@ -194,7 +194,7 @@ struct TfxSparkle {
     else { cc[0] = t.r; cc[1] = t.g; cc[2] = t.b; }
     tv = tv - sv;
     y = ((1.f - tv) * (1.f - tv)) * (0.4f + 0.6f * x);           // spark brightness
-    sv = ((y * y) * y) * 0.4f;                                   // white-hot peak
+    sv = t.pal ? ((y * y) * y) * 0.4f : 0.f;                     // white-hot peak (full palette only: accent only stays the accent)
     o[0] = (o[0] + cc[0] * y) + sv; o[1] = (o[1] + cc[1] * y) + sv; o[2] = (o[2] + cc[2] * y) + sv;
   }
 };
@@ -228,7 +228,7 @@ struct TfxWave {
     x = (x - y * LAP) - 0.12f;
     float sv = (x < 0.f ? tfxSat(1.f + x / 0.12f) : 0.f) + (x >= 0.f ? tfxSat(1.f - x / p.width) : 0.f);
     sv = ((sv * sv) * decayPow(p, int(y))) * t.v[1];
-    float tv = (((sv * sv) * sv) * sv) * 0.3f, cc[3];
+    float tv = t.pal ? (((sv * sv) * sv) * sv) * 0.3f : 0.f, cc[3];   // white core only with the full palette
     tfxTint(t, D, cc);
     o[0] = (o[0] + cc[0] * sv) + tv; o[1] = (o[1] + cc[1] * sv) + tv; o[2] = (o[2] + cc[2] * sv) + tv;
   }
@@ -294,7 +294,8 @@ struct TfxLightning {
     tv = ((tv * (0.45f + 0.55f * y)) * t.life) * t.v[2];
     sv = y * 0.6f;
     float cc[3]; tfxTint(t, D, cc);
-    o[0] += (cc[0] + (1.f - cc[0]) * sv) * tv; o[1] += (cc[1] + (1.f - cc[1]) * sv) * tv; o[2] += (cc[2] + (1.f - cc[2]) * sv) * tv;
+    if (t.pal) { o[0] += (cc[0] + (1.f - cc[0]) * sv) * tv; o[1] += (cc[1] + (1.f - cc[1]) * sv) * tv; o[2] += (cc[2] + (1.f - cc[2]) * sv) * tv; }
+    else { o[0] += (cc[0] * (1.f + sv)) * tv; o[1] += (cc[1] * (1.f + sv)) * tv; o[2] += (cc[2] * (1.f + sv)) * tv; }   // accent only: a brighter head in the accent, no white
   }
 };
 
@@ -387,7 +388,7 @@ static void tfxGlitch(const Geo& g, const TfxIndex& ix, const TouchState& s, uin
         float wi = w * amp;
         bool band = tearE && tfxAbs(u - bc) < bw;
         int off = band ? sh : 0;
-        int sp = splitE ? int(floorf(wi * (0.5f + maxSh * 0.4f))) : 0;
+        int sp = (splitE && t.pal) ? int(floorf(wi * (0.5f + maxSh * 0.4f))) : 0;   // no RGB split in accent only (it makes new colours)
         float r = float(src[tfxClampI(q + off - sp, cnt)][0]), gg = float(src[tfxClampI(q + off, cnt)][1]), b = float(src[tfxClampI(q + off + sp, cnt)][2]);
         int blk = q >> 2;
         if (tfxHash(((base + fe * 7.7f) + float(blk) * 1.93f) + 5.5f) < wi * 0.4f) {          // noise or dropout block

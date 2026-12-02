@@ -19,24 +19,36 @@
 (function () {
   'use strict';
   const NL = 48;                                   // light samples from the cube (4 per edge)
-  const VS = `varying vec3 wp;varying vec3 wn;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;wn=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*p;}`;
+  const VS = `uniform float floorY;varying vec3 wp;varying vec3 wn;void main(){vec4 p=modelMatrix*vec4(position,1.);wn=normalize(mat3(modelMatrix)*normal);
+#ifdef REFL
+p.y=2.*floorY-p.y;wn.y=-wn.y;
+#endif
+wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
   // the same lighting for skinned bodies (three.js adds USE_SKINNING for a SkinnedMesh)
   const VSK = `#include <common>
 #include <skinning_pars_vertex>
-varying vec3 wp;varying vec3 wn;void main(){
+uniform float floorY;varying vec3 wp;varying vec3 wn;void main(){
 #include <beginnormal_vertex>
 #include <skinbase_vertex>
 #include <skinnormal_vertex>
 #include <begin_vertex>
 #include <skinning_vertex>
-vec4 p=modelMatrix*vec4(transformed,1.);wp=p.xyz;wn=normalize(mat3(modelMatrix)*objectNormal);gl_Position=projectionMatrix*viewMatrix*p;}`;
+vec4 p=modelMatrix*vec4(transformed,1.);wn=normalize(mat3(modelMatrix)*objectNormal);
+#ifdef REFL
+p.y=2.*floorY-p.y;wn.y=-wn.y;
+#endif
+wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
   const NG = 12;                                   // the gear (big flat areas) uses one light per edge: cheaper on slow GPUs
-  const FS = N => `uniform vec3 lp[${N}];uniform vec3 lc[${N}];uniform vec3 base;uniform float ks,sp,amb,rim;varying vec3 wp;varying vec3 wn;
+  const FS = N => `uniform vec3 lp[${N}];uniform vec3 lc[${N}];uniform vec3 base;uniform float ks,sp,amb,rim,floorY;varying vec3 wp;varying vec3 wn;
 void main(){vec3 n=normalize(wn),v=normalize(cameraPosition-wp);if(!gl_FrontFacing)n=-n;float nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);
 vec3 c=base*amb,env=vec3(0.);
 for(int i=0;i<${N};i++){vec3 L=lp[i]-wp;float d2=dot(L,L);L*=inversesqrt(d2);float at=1./(1.+d2*1.6),nl=max(dot(n,L),0.);
 vec3 h=normalize(L+v);float s=pow(max(dot(n,h),0.),sp)*(.25+fr);c+=lc[i]*at*(base*nl+ks*s*nl);env+=lc[i]*at;}
-c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
+c+=env*(fr*rim+.004);
+#ifdef REFL
+c*=.32*exp(-(floorY-wp.y)*7.);   // glass floor: a faint reflection that fades within ~15 cm
+#endif
+gl_FragColor=vec4(c,1.);}`;
 
   // gear layout (metres, DJ frame)
   const TOP = 0.88, MIX = [0, 0.40], DECK = 0.385;
@@ -45,7 +57,8 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
   function create(T, scene) {
     const LU = n => ({ lp: { value: Array.from({ length: n }, () => new T.Vector3()) }, lc: { value: Array.from({ length: n }, () => new T.Vector3()) } });
     const lightU = LU(NL), gearU = LU(NG);
-    const mat = (base, ks, sp, amb, rim, gear, skinned) => new T.ShaderMaterial({ uniforms: Object.assign({ base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: skinned ? VSK : VS, fragmentShader: FS(gear ? NG : NL) });
+    const floorU = { floorY: { value: 0 } };
+    const mat = (base, ks, sp, amb, rim, gear, skinned) => new T.ShaderMaterial({ uniforms: Object.assign({ floorY: floorU.floorY, base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: skinned ? VSK : VS, fragmentShader: FS(gear ? NG : NL) });
     // Jack's dancer materials (GlossyBlack roughness .2, Chrome, Leather) in this lighting model
     const MODEL_MATS = { GlossyBlack: () => mat(0x010101, 2.8, 110, .1, .7, 0, 1), Chrome: () => mat(0x202024, 3.2, 70, .2, 1.4), Leather: () => mat(0x080808, .35, 14, .3, .15) };
     const skin = mat(0x050506, 2.2, 70, .25, .5),        // glossy black mannequin
@@ -175,11 +188,23 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
         c.fillStyle = '#ff2a2a'; c.fillRect(W / 2 - 1, 30, 2, 116);
         c.fillStyle = '#9aa0a8'; c.fillText('-02:55.0', 8, 154); S.tex.needsUpdate = true }
     }
+    // glass floor: every lit mesh gets a mirrored twin (same geometry, same uniforms, additive, fades fast below the floor)
+    const reflMats = new Map();
+    function reflOf(m) { let r = reflMats.get(m); if (!r) { r = new T.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: { REFL: '' }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); reflMats.set(m, r) } return r }
+    function addReflections(root) {
+      const list = []; root.traverse(o => { if (o.isMesh && !o.userData.refl && o.material && o.material.uniforms && o.material.uniforms.floorY) list.push(o) });
+      for (const o of list) {
+        if (o.isSkinnedMesh) { const t = new T.SkinnedMesh(o.geometry, reflOf(o.material)); t.userData.refl = 1; t.frustumCulled = false; o.parent.add(t); t.bind(o.skeleton, new T.Matrix4()) }
+        else { const t = new T.Mesh(o.geometry, reflOf(o.material)); t.userData.refl = 1; t.frustumCulled = false; o.add(t) }
+      }
+    }
+    addReflections(booth);
     scene.add(booth);
 
     // ---- hand targets (palm contact points, DJ frame); records get filled in from the platters
     const headAt = dx => { const h = booth.worldToLocal(actor.b.Head.getWorldPosition(new T.Vector3())); return h.add(V3(dx, .02, .03)) };   // beside the ear
     const HT = {
+      twid: () => st.twidKnob ? st.twidKnob.position.clone().add(V3(0, .025, -.01)) : V3(0, TOP + .12, MIX[1]),
       knobsL: () => V3(.05, TOP + .12, MIX[1] + .02), knobsR: () => V3(-.06, TOP + .12, MIX[1]),
       recL: () => V3(DECK - .03, TOP + .11, .28), recR: () => V3(-DECK + .03, TOP + .11, .28),
       fader: () => V3(FADER[0] + .02, TOP + .12, FADER[2]),
@@ -192,7 +217,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
     const MOVES = ['nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
-    const st = { move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
+    const st = { ev: null, evBar: -1, twidKnob: null, move: 'nod', pair: PAIRS[0], energy: 0, eSm: 0, key: null, hand: {}, spin: null, lastBar: -1, t: 0 };
     for (const s of ['L', 'R']) { const p = HT[st.pair[s === 'L' ? 0 : 1]](); st.hand[s] = { from: p.clone(), to: p.clone(), t0: -1, name: st.pair[s === 'L' ? 0 : 1] } }
     let rnd = 1;
     const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 };
@@ -268,6 +293,7 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       // size and place: shown height, pelvis a little behind the table edge
       let top = 0; for (const b of J.bones) top = Math.max(top, b.t[1]);
       const sc = MODEL_H[key] / (key === 'm' ? 2.11 : 1.85); group.scale.setScalar(sc);
+      addReflections(group);
       group.updateMatrixWorld(true); const pz = booth.worldToLocal(by('pelvis').getWorldPosition(new T.Vector3())).z; group.position.z = -.02 - pz;
       const hand = s => { const x = s[0].toLowerCase(), h = by('hand_' + x), f = by('middle_01_' + x).position.clone(), a = by('pinky_01_' + x).position.clone().sub(by('index_01_' + x).position);
         const palm = new T.Vector3().crossVectors(f, a).normalize().multiplyScalar(s === 'Left' ? -1 : 1);
@@ -291,8 +317,8 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       const ph = beats - Math.floor(beats), b2 = beats / 2, bar = Math.floor(beats / 4);
       const beatDip = Math.pow(Math.cos(Math.PI * ph), 2);          // 1 on the beat, 0 on the off-beat
       const m = st.move, amp = .35 + .65 * E;
-      let bounce = .012, nod = .12, sway = 0, twist = 0, lean = .2, swayS = 0;
-      if (m === 'nod') { nod = .16; bounce = .008 }
+      let bounce = .014, nod = .12, sway = .02, twist = .06, lean = .2, swayS = Math.sin(Math.PI * b2);   // a subtle whole-body bob under every move: hips sway, shoulders counter-turn
+      if (m === 'nod') { nod = .16 }
       if (m === 'sway') { sway = .05; swayS = Math.sin(Math.PI * b2); nod = .1 }
       if (m === 'bounce') { bounce = .045; nod = .14 }
       if (m === 'groove') { bounce = .03; twist = .12; sway = .03; swayS = Math.sin(Math.PI * b2); nod = .18 }
@@ -314,20 +340,27 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
       }
       // occasional record spin: on some bar lines a hand on a jog wheel pushes it round
       if (bar !== st.lastBar) { st.lastBar = bar; rnd = hash(bar * 7919 + (st.key || 0)); if (!st.spin && bar % 2 === 0 && rand() < .35 + .35 * E) { const s = st.hand.R.name === 'recR' ? 'R' : st.hand.L.name === 'recL' ? 'L' : null; if (s) st.spin = { s, b0: beats } } }
+      // every few bars: one hand goes up for a fist pump (4 beats), or the free hand twiddles a knob (2 beats)
+      if (bar !== st.evBar) { st.evBar = bar; rnd = hash(bar * 104729 + 7); const r1 = rand(), r2 = rand(), r3 = rand();
+        const recS = st.hand.R.name.startsWith('rec') ? 'R' : st.hand.L.name.startsWith('rec') ? 'L' : null, free = recS === 'R' ? 'L' : recS === 'L' ? 'R' : (r3 < .5 ? 'L' : 'R');
+        if (!st.ev && bar % 4 === 2 && r1 < .45 + .3 * E) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
+        else if (!st.ev && r2 < .4) { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid', now) } }
+      if (st.ev && beats - st.ev.b0 >= st.ev.len) { const s = st.ev.s; st.ev = null; setHand(s, st.pair[s === 'L' ? 0 : 1], now) }
       let spinK = -1; if (st.spin) { spinK = (beats - st.spin.b0) / 1.5; if (spinK >= 1) { st.spin = null; spinK = -1 } }
       // arms, hands and fingers
       for (const [s, k, nm] of [['L', 1, 'Left'], ['R', -1, 'Right']]) {
         let p = handPos(s, now).clone(); const h = st.hand[s];
-        if (h.name.startsWith('air')) p.y += .08 * E * beatDip;
+        if (h.name.startsWith('air')) p.y += (st.ev && st.ev.kind === 'pump' ? .11 : .08 * E) * beatDip;
         if (h.name.startsWith('knobs')) p.x += .012 * Math.sin(now * 1.7 + k), p.z += .01 * Math.sin(now * 1.1 + k);
         if (h.name.startsWith('rec') && st.spin && st.spin.s === s && spinK >= 0) { const a = Math.sin(Math.PI * spinK) * .9, c = HT[h.name](), pc = platters[s === 'L' ? 0 : 1].position; const r = Math.hypot(c.x - pc.x, c.z - pc.z), a0 = Math.atan2(c.z - pc.z, c.x - pc.x) + a * k; p.x = pc.x + r * Math.cos(a0); p.z = pc.z + r * Math.sin(a0) }
         if (h.name.startsWith('rec')) p.y += .03 * beatDip * (1 - E) * .3;
-        const ear = h.name.startsWith('ear'), air = h.name.startsWith('air');
+        const ear = h.name.startsWith('ear'), air = h.name.startsWith('air'), tw = h.name === 'twid';
         const wrist = toW(p.add(ear ? V3(.02 * k, -.07, .02) : air ? V3(0, -.06, 0) : V3(0, .035, -.06))), pole = dirW(ear ? V3(k, .1, .5) : air ? V3(k, -.3, .4) : V3(.9 * k, -1, -.35));
         ik(Bn[nm + 'Arm'], Bn[nm + 'ForeArm'], Bn[nm + 'Hand'], A.rest[nm + 'Arm'], A.rest[nm + 'ForeArm'], wrist, pole);
-        const fwd = ear ? V3(0, 1, -.2) : air ? V3(0, 1, .1) : V3(-.25 * k, -.25, 1), palm = ear ? V3(-k, 0, 0) : air ? V3(0, 0, 1) : V3(0, -1, .2);
+        let fwd = ear ? V3(0, 1, -.2) : air ? V3(0, 1, .1) : V3(-.25 * k, -.25, 1), palm = ear ? V3(-k, 0, 0) : air ? V3(0, 0, 1) : V3(0, -1, .2);
+        if (tw) { fwd = V3(-.15 * k, -.8, .6); palm = V3(0, -.6, -.8).applyAxisAngle(fwd.clone().normalize(), .55 * Math.sin(beats * Math.PI * 4)) }   // fingertips down on the knob, wrist turning it
         aimRoll(Bn[nm + 'Hand'], A.rest[nm + 'Hand'], A.palm[nm], dirW(fwd), dirW(palm));
-        const curl = air ? 1.25 : ear ? .7 : .35;
+        const curl = air ? 1.25 : ear ? .7 : tw ? .8 : .35;
         A.fingers[s].forEach((f, i) => f.quaternion.setFromAxisAngle(A.curl[nm], curl * (i % 3 ? 1 : .6)));
       }
       drawScreens(beats);   // jog wheels stay still; the screens scroll on the beat
@@ -347,9 +380,9 @@ c+=env*(fr*rim+.004);gl_FragColor=vec4(c,1.);}`;
     return {
       booth, bones, meshes, lights: lightU, platters,
       setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
-      place(pos, angle, scale) { booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
+      place(pos, angle, scale) { floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; pick(key, energy, now); return true },
-      update, retarget, forcePair(l, r, now) { st.forced = l ? [l, r] : null; st.key = null },   // debug: hold a hand pair state: () => ({ move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
+      update, retarget, forcePair(l, r) { st.forced = l ? [l, r] : null; st.key = null }, /* debug: hold a hand pair */ state: () => ({ ev: st.ev && st.ev.kind, move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
       handWorld(s) { return bones[(s === 'L' ? 'Left' : 'Right') + 'Hand'].getWorldPosition(new T.Vector3()) }
     };
   }

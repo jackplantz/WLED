@@ -36,7 +36,7 @@ static bool         cubeAutoBpm = false;   // follow the tempo estimated from ki
 static float    beatBpm = 120.f;           // clock BPM (120 until one is set or tapped)
 static float    beatRate = 1.f;            // pulses per beat, 1/32 ... 8, not snapped
 static uint32_t beatAnchor = 0;            // strip.now of a downbeat
-static constexpr float RATE_MIN = 1.f / 32.f, RATE_MAX = 8.f;
+static constexpr float RATE_MIN = 1.f / 32.f, RATE_MAX = 16.f;   // up to 1/64 notes
 static double beatsAt(uint32_t now) { return double(int32_t(now - beatAnchor)) * (double(beatBpm) * double(beatRate) / 60000.0); }   // position in pulses
 // Changes BPM or rate without a jump in the beat position (phase continuous).
 static void beatRetime(float bpm, float rate) {
@@ -709,7 +709,7 @@ class CubeFxUsermod : public Usermod {
       float b = o[F("bpm")] | 0.f;
       beatRetime((b >= 30.f && b <= 300.f) ? b : 120.f, beatRate);
     }
-    if (!o[F("rate")].isNull()) {                                // pulse rate: any value 1/32 ... 8, clamped (no snapping)
+    if (!o[F("rate")].isNull()) {                                // pulse rate: any value 1/32 ... 16, clamped (no snapping)
       float r = o[F("rate")] | 1.f;
       if (r == r) beatRetime(beatBpm, r < RATE_MIN ? RATE_MIN : (r > RATE_MAX ? RATE_MAX : r));
     }
