@@ -3,7 +3,7 @@
 'use strict';
 var fs = require('fs'), path = require('path');
 var L = require(path.join(__dirname, '../../js/cube_lfo.js'));
-var tol = +(process.argv[4] || 1e-3);
+var NCH = 26, tol = +(process.argv[4] || 1e-3);
 var tok = fs.readFileSync(process.argv[2], 'utf8').split(/\s+/).filter(Boolean);
 var bin = fs.readFileSync(process.argv[3]);
 var cpp = new Float64Array(bin.buffer, bin.byteOffset, bin.length / 8);
@@ -16,6 +16,7 @@ while (p < tok.length) {
   else if (w === 'lfo') { var i = num(), wv = num(), r = num(), a = num(); e.setLfo(i, wv, r, a); }
   else if (w === 'lvl') { var li = num(), lo = num(), L0 = e.l[li]; e.setLfo(li, L0.w, L0.r, L0.a, lo); }
   else if (w === 'pulse') { var s = num(), k = num(), a2 = num(); e.setPulse(s, k, a2); }
+  else if (w === 'mix') { var mn = num(), ml = []; for (var mi = 0; mi < mn; mi++) { var mk = num(), mg = []; for (var mj = 0; mj < mk; mj++) mg.push(num()); ml.push({ g: mg }); } e.setMix(ml); }
   else if (w === 'seq') { var sm = num(), sv = []; for (var j2 = 0; j2 < sm; j2++) sv.push(num()); e.setSeq(sv); }
   else if (w === 'swing') e.setSwing(num());
   else if (w === 'drums') e.setDrums(num());
@@ -25,15 +26,15 @@ while (p < tok.length) {
     var b = num(), r2 = num(); e.step(b, r2);
     var v = []; for (var q = 0; q < 6; q++) v.push(e.out(q));
     v.push(e.out(6)); for (var d = 1; d <= 5; d++) v.push(e.knobOffset(d));
-    v.push(e.stepIdx(), e.hueOffset(), e.hueEff(), e.pulseAmp()); v.push(e.out(7), e.out(8), e.out(9));
-    for (var z = 0; z < 19; z++) {
-      var diff = Math.abs(v[z] - cpp[fi * 19 + z]); if (!(diff <= tol)) { bad++; if (bad <= 8) console.log('MISMATCH scenario ' + scen + ' frame ' + fi + ' ch ' + z + ' js ' + v[z] + ' cpp ' + cpp[fi * 19 + z]); }
+    v.push(e.stepIdx(), e.hueOffset(), e.hueEff(), e.pulseAmp()); v.push(e.out(7), e.out(8), e.out(9)); for (var mm = 0; mm < 7; mm++) v.push(e.mixOut(mm));
+    for (var z = 0; z < NCH; z++) {
+      var diff = Math.abs(v[z] - cpp[fi * NCH + z]); if (!(diff <= tol)) { bad++; if (bad <= 8) console.log('MISMATCH scenario ' + scen + ' frame ' + fi + ' ch ' + z + ' js ' + v[z] + ' cpp ' + cpp[fi * NCH + z]); }
       if (diff > worst) worst = diff;
     }
     fi++; frames++;
   } else { console.log('bad token ' + w); process.exit(2); }
 }
-if (fi * 19 !== cpp.length) { console.log('frame count mismatch ' + fi + ' vs ' + cpp.length / 19); process.exit(1); }
+if (fi * NCH !== cpp.length) { console.log('frame count mismatch ' + fi + ' vs ' + cpp.length / NCH); process.exit(1); }
 console.log('lfo parity: ' + (scen + 1) + ' scenarios, ' + frames + ' frames, worst diff ' + worst.toExponential(2) + ', ' + (bad ? bad + ' MISMATCHES' : 'OK'));
 process.exit(bad ? 1 : 0);
 // AI: end

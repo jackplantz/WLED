@@ -686,7 +686,21 @@ class CubeFxUsermod : public Usermod {
       if (!po[F("d")].isNull()) cubeLfo.setDrums(uint8_t(po[F("d")] | 0));   // drum sources 7 kick / 8 snare / 9 hats: bitmask 1 kick, 2 snare, 4 hats (default 0 = all off)
     }
     if (!o[F("hue")].isNull()) cubeLfo.setHue(o[F("hue")] | 0);   // base hue offset 0..255 (output hue rotation, 0 = off)
-    if (o[F("pt")].is<JsonArray>()) {                            // cables: [[src,dst],...], src 0..5 LFO / 6 pulse / 7 kick / 8 snare / 9 hats, dst 1..5 knobs, 16+i freq, 32+i amp, 48 hue, 49 pulse amount
+    if (o[F("mix")].is<JsonArray>()) {                           // mixers: [{"g":[g0,g1,..]},...] one per mixer (max 7), 2..5 gains 0..100 each; [] = none. Parsed before "pt" so cables see the new mixers.
+      JsonArray ma = o[F("mix")].as<JsonArray>();
+      uint8_t cnt = 0;
+      for (JsonVariant v : ma) { if (cnt >= cube::LfoEngine::MAX_MIX) break; cnt++; }
+      cubeLfo.setMixCount(cnt);
+      cnt = 0;
+      for (JsonVariant v : ma) {
+        if (cnt >= cubeLfo.nm) break;
+        double g[cube::LfoEngine::MAX_MIXIN] = {0}; uint8_t k = 0;
+        if (v[F("g")].is<JsonArray>()) for (JsonVariant x : v[F("g")].as<JsonArray>()) { if (k >= cube::LfoEngine::MAX_MIXIN) break; g[k++] = double(x | 0.f) / 100.0; }
+        cubeLfo.setMixer(cnt, k, g);
+        cnt++;
+      }
+    }
+    if (o[F("pt")].is<JsonArray>()) {                            // cables: [[src,dst],...], src 0..5 LFO / 6 pulse / 7 kick / 8 snare / 9 hats / 10+m mixer m, dst 1..5 knobs, 16+i freq, 32+i amp, 48 hue, 49 pulse amount, 64+m*8+k mixer m input k
       cubeLfo.clearPatches();
       for (JsonVariant c : o[F("pt")].as<JsonArray>()) {
         if (!c.is<JsonArray>()) continue;
@@ -764,6 +778,8 @@ class CubeFxUsermod : public Usermod {
       JsonObject po = o.createNestedObject(F("pls"));
       po[F("s")] = cubeLfo.ps; po[F("k")] = int(cubeLfo.pk * 100.0 + 0.5); po[F("a")] = int(cubeLfo.pa * 100.0 + 0.5); po[F("w")] = int(cubeLfo.pw * 100.0 + 0.5); po[F("d")] = cubeLfo.dm;
       o[F("hue")] = cubeLfo.hue;
+      JsonArray mxa = o.createNestedArray(F("mix"));
+      for (uint8_t m = 0; m < cubeLfo.nm; m++) { JsonObject j = mxa.createNestedObject(); JsonArray ga = j.createNestedArray(F("g")); for (uint8_t k = 0; k < cubeLfo.mx[m].k; k++) ga.add(int(cubeLfo.mx[m].g[k] * 100.0 + 0.5)); }
       JsonArray pa = o.createNestedArray(F("pt"));
       for (uint8_t c = 0; c < cubeLfo.np; c++) { JsonArray p = pa.createNestedArray(); p.add(cubeLfo.src[c]); p.add(cubeLfo.dst[c]); }
       JsonArray sa = o.createNestedArray(F("seq"));                // empty = no sequence
