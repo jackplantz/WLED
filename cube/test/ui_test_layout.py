@@ -17,7 +17,7 @@ with sync_playwright() as p:
   ok(sd['y']+sd['height']<=st['y']+1,"sidebar stops at the strip's top line")
   cp=bb('#cueTiles .mpad');sa=bb('#stripAct');go=bb('#go');ca=bb('#aAdd');cb=bb('#aCue')
   ok(abs(cp['width']-cp['height'])<=1 and cp['height']>60,"cue card is square %s"%(cp,))
-  ce=pg.locator('#cueExp').bounding_box();ok(abs(ce['x']+ce['width']-sa['x']-cp['width'])<=1.5 and abs(ce['x']-sa['x']-sa['width']-10)<=1.5 and abs(sa['height']-cp['height'])<=1.5,"SAVE/CUE and the arrow fill one cue square with a 10px gap (%.0f+%.0f vs %.0f)"%(sa['width'],ce['width'],cp['width']))
+  ok(abs(sa['width']-cp['width'])<=1.5 and abs(sa['height']-cp['height'])<=1.5,"SAVE/CUE pair is one cue square (%.0fx%.0f vs %.0fx%.0f)"%(sa['width'],sa['height'],cp['width'],cp['height']))
   ok(abs(go['width']-cp['width'])<=1.5 and abs(go['height']-cp['height'])<=1.5,"CUT/FADE pair is one cue square")
   ok(abs((cb['y']-(ca['y']+ca['height']))-10)<=1.5,"gap between SAVE and CUE is 10px (%.1f)"%(cb['y']-(ca['y']+ca['height'])))
   cu=pg.locator('#cueTiles .mpad');
@@ -64,8 +64,10 @@ with sync_playwright() as p:
   # auto play (Dec 2): PLAY and the pad arrow share a square just left of CUT/FADE; it steps the cue every N bars
   ab=pg.locator('#autoBox').bounding_box();gb=pg.locator('#go').bounding_box()
   ok(abs(ab['x']+ab['width']+10-gb['x'])<=2 and pg.locator('#autoBox #playB').count()==1 and pg.locator('#autoBox #cueExp').count()==1,"PLAY over the pad arrow, just left of CUT/FADE")
-  for fx in ['9','12']:
-    t=pg.locator(f'#folders [data-fx="{fx}"]').first;t.scroll_into_view_if_needed();t.click();pg.wait_for_timeout(200);pg.click('#aCue');pg.wait_for_timeout(200)
+  pg.click('nav >> text=perform');pg.wait_for_timeout(500)
+  if not pg.locator('#folders .tile[data-fx]:visible').count(): pg.click('#sideTab');pg.wait_for_timeout(500)
+  for n in [0,1]:
+    pg.locator('#folders .tile[data-fx]:visible').nth(n).click();pg.wait_for_timeout(200);pg.click('#aCue');pg.wait_for_timeout(200)
   l=pg.locator('#playL').bounding_box();pg.mouse.move(l['x']+10,l['y']+5);pg.mouse.down();pg.mouse.move(l['x']+10,l['y']+400,steps=12);pg.mouse.up();pg.wait_for_timeout(100)
   ok(pg.inner_text('#playL').strip()=='1/4 bar',"bars bottom out at 1/4 (%s)"%pg.inner_text('#playL'))
   pg.click('#playB');names=set()

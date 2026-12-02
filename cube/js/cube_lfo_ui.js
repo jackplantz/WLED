@@ -206,7 +206,7 @@
         <button class="lfo-x" data-del="${i}" aria-label="Remove LFO">×</button></div>`
       }).join('');
       rows.innerHTML = h;
-      const outs = [{ s: PULSE, col: '#fff' }].concat(DRN.map((nm, k) => ({ s: 7 + k, col: DRC[k], on: (cfg.p.d >> k) & 1 })).filter(x => x.on), cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })).concat(cfg.mx.map((x, m) => ({ s: SRCM + m, col: mixCol(m, 0) }))) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;   // collapsed: LFO and mixer outputs stack on the pulse graph
+      const outs = [{ s: PULSE, col: '#fff' }].concat(DRN.map((nm, k) => ({ s: 7 + k, col: DRC[k], on: (cfg.p.d >> k) & 1 })).filter(x => x.on), cfg.col ? cfg.l.map((l, i) => ({ s: i, col: COLS[l.c] })) : []), m = outs.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;   // collapsed: LFO outputs stack on the pulse graph
       // pulse row (Jack, Dec 2): TIMING and SWING in the knob slots, the graph with its amount slider, then drums under the knobs and shapes under the graph
       o.pulse.innerHTML = `<div class="lfo-tslot"></div>
         <div class="lfo-kn" data-kn="sw" tabindex="0" role="slider" aria-label="Swing"><div class="kd"></div><span class="kv"></span><span class="kl">swing</span></div>
@@ -216,8 +216,10 @@
         <div class="lfo-psh" role="group" aria-label="Pulse output shape">${PSH.map((f, i) => `<button data-ps="${i}" aria-pressed="${cfg.p.s === i}" aria-label="${PNAME[i]}" title="${PNAME[i]}">${pIcon(f)}</button>`).join('')}<input type="range" data-pk min="0" max="1" step="0.01" value="${cfg.p.k}" aria-label="${PSL[cfg.p.s]}"></div>`;
       if (o.timing) o.pulse.querySelector('.lfo-tslot').appendChild(o.timing);
       o.pulse.insertAdjacentHTML('beforeend', `<button class="lfo-tb mx-add" data-a="mix" aria-label="Add a mixer"${cfg.mx.length >= MAXMIX ? ' disabled' : ''}>+ mixer</button>`);
-      mxBox.style.display = cfg.col ? 'none' : '';
-      mxBox.innerHTML = cfg.mx.map((x, m) => { const ni = mxIns(cfg, m), mc = mixCol(m, 0);
+      // collapsed (Dec 2): the mixers fold into one square graph with all their lines, no sliders or inputs; outputs stack on its right
+      if (cfg.col && cfg.mx.length) { const m = cfg.mx.length, sp = Math.min(20, 100 / m), t0 = 49 - ((m - 1) * sp + 16) / 2;
+        mxBox.innerHTML = `<div class="lfo-mx mx-col"><div class="lfo-g mx-g" data-g="mall"><canvas></canvas><span class="gl">MIX</span>${cfg.mx.map((x, i) => `<button class="lfo-jack out" data-out="${SRCM + i}" style="color:${mixCol(i, 0)};${m > 1 ? `top:${(t0 + i * sp).toFixed(1)}px;` : ''}" aria-label="Mixer ${i + 1} output"></button>`).join('')}</div></div>`;
+      } else mxBox.innerHTML = cfg.mx.map((x, m) => { const ni = mxIns(cfg, m), mc = mixCol(m, 0);
         return `<div class="lfo-mx" data-m="${m}"><div class="mx-ins">${Array.from({ length: ni }, (_, k) => { const d = DSTM + m * 8 + k, c = inCol(d); return `<button class="lfo-jack in mxj" data-in="${d}" aria-label="Mixer ${m + 1} input ${k + 1}"${c ? ` style="border-color:${c};background:${c}"` : ''}></button>` }).join('')}</div>
           <div class="lfo-g mx-g" data-g="m${m}"><canvas></canvas><span class="gl">MIX ${m + 1}</span><div class="mx-sl">${Array.from({ length: ni }, (_, k) => { const c = inCol(DSTM + m * 8 + k) || '#ffffff'; return `<div class="lfo-kn lfo-vsl mx-s" data-kn="g${m}_${k}" tabindex="0" role="slider" aria-label="Mixer ${m + 1} input ${k + 1} level" aria-valuemin="0" aria-valuemax="100" style="--vc:${c}"><i class="vl"></i><i class="vd"></i></div>` }).join('')}</div></div>
           <div class="lfo-kn lfo-vsl mx-o" data-kn="mo${m}" tabindex="0" role="slider" aria-label="Mixer ${m + 1} output level" aria-valuemin="0" aria-valuemax="100" style="--vc:${mc}"><i class="vl"></i><i class="vd"></i></div>
@@ -311,7 +313,8 @@
           const top = 22 * d, bot = Hh - 8 * d, mid = v => (top + bot) / 2 - v * (bot - top) / 2;
           line(phist, '#fff', v => bot - v * (bot - top));
           if (cfg.col) cfg.l.forEach((l, i) => line(hist[i], COLS[l.c], mid));
-        } else if (g.dataset.g[0] === 'm') { const m = +g.dataset.g.slice(1); if (cfg.mx[m]) line(mhist[m], mixCol(m, 0), v => Hh / 2 - v * (Hh / 2 - 14 * d)) }
+        } else if (g.dataset.g === 'mall') { cfg.mx.forEach((x, m) => line(mhist[m], mixCol(m, 0), v => Hh / 2 - v * (Hh / 2 - 14 * d))) }
+        else if (g.dataset.g[0] === 'm') { const m = +g.dataset.g.slice(1); if (cfg.mx[m]) line(mhist[m], mixCol(m, 0), v => Hh / 2 - v * (Hh / 2 - 14 * d)) }
         else { const i = +g.dataset.g, l = cfg.l[i]; if (l) line(hist[i], COLS[l.c], v => Hh / 2 - v * (Hh / 2 - 14 * d)) }
       });
     }

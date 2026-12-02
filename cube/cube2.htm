@@ -2182,7 +2182,7 @@ function padKeyOf(el){const k=el.closest('.knob');const lk=el.closest('#lfoStack
  const c=el.closest('.ctile[data-id]');if(c&&!c.closest('.mpad'))return{t:'cue',v:c.dataset.id};return null}
 // effect knobs by where they sit on screen, left to right (green, yellow, pink, blue)
 const visOpts=box=>[...box.querySelectorAll('.opt')].map(k=>[k,k.getBoundingClientRect().left]).sort((a,b)=>a[1]-b[1]).map(z=>z[0]);
-const visKnobs=box=>[...box.querySelectorAll('.knob')].map(k=>{const r=k.getBoundingClientRect();return[k,Math.round(r.top)*1e4+r.left]}).sort((a,b)=>a[1]-b[1]).map(z=>z[0]);   // top to bottom, then left to right
+const visKnobs=box=>[...box.querySelectorAll('.knob')].sort((a,b)=>b.dataset.k-a.dataset.k);   // knob identity, not screen spot: 1st (green) .. 4th, whatever the layout (Dec 2)
 function padFind(k){if(k.t==='ekn')return visKnobs(ed?$('eknobs'):$('knobs'))[k.v]||null;
  if(k.t==='tkn')return $('touchK')?$('touchK').querySelectorAll('.knob')[k.v]||null:null;
  if(k.t==='bri')return $('briK').querySelector('.knob');
