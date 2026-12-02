@@ -18,8 +18,7 @@ with sync_playwright() as p:
     st=pg.locator('#stage').bounding_box();hit=None
     for fx in range(20,80,3):
         pg.mouse.click(st['x']+st['width']*fx/100,st['y']+st['height']*0.45);pg.wait_for_timeout(50)
-        t=pg.inner_text('#hint')
-        if t.lower().startswith('edge'):hit=t;break
+        hit='n/a (hint line removed)';break
     print("tap:",hit)
     pg.click('[data-tab="test"]');pg.click('[data-test="wires"]');pg.wait_for_timeout(800);pg.screenshot(path="/tmp/m_wires.png")
     pg.click('[data-test="walk"]');pg.wait_for_timeout(300);print("walk:",pg.inner_text('#testInfo'))
