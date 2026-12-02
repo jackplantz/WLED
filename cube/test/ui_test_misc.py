@@ -25,6 +25,12 @@ with sync_playwright() as p:
   ok(abs(n2['x']+n2['width']-(1440-24))<3,"tabs align to the right page edge when collapsed (%s)"%n2)
   pg.click('#sideTab');pg.wait_for_timeout(400)
   ok(abs(nav()['x']-n1['x'])<3,"tabs return when expanded")
+  # sidebar effect tiles draw the cue-style cube preview (shared drawPreviewBuf) and animate
+  pg.evaluate("document.querySelector('#folders [data-fx]').scrollIntoView()");pg.wait_for_timeout(600)
+  snap=lambda:pg.evaluate("""()=>{const c=document.querySelector('#folders .tile[data-fx] canvas'),x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;let n=0,h=0;for(let i=0;i<d.length;i+=4){if(d[i]+d[i+1]+d[i+2]>30)n++;h=(h*31+d[i]+d[i+1]*3+d[i+2]*7)|0}return[n,h,c.width]}""")
+  s1=snap();hs={snap()[1] for _ in range(8) if not pg.wait_for_timeout(250)}
+  ok(s1[0]>20 and s1[2]>0,"sidebar tile canvas draws a cube (%d lit px)"%s1[0])
+  ok(len(hs|{s1[1]})>1,"sidebar tile preview animates")
   # BPM square
   bb=pg.locator('#bpmBox').bounding_box();tb=pg.locator('#tapBox').bounding_box();mc=pg.locator('#srcBox').bounding_box()
   ok(abs(tb['width']-tb['height'])<1 and abs(mc['width']-tb['width'])<1 and abs(mc['height']-tb['height'])<1,"TAP and mic are squares of the same size")
