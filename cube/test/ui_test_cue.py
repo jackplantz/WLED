@@ -22,7 +22,7 @@ with sync_playwright() as p:
   n0=names();ok(len(n0)==3 and pg.locator('#go').count()==1 and pg.locator('#goBtn').count()==0,"three cue items, GO is gone %s"%n0)
   # mode boxes
   ok(pg.get_attribute('#cutB','aria-checked')=='true' and pg.get_attribute('#fadeB','aria-checked')=='false',"CUT is selected by default")
-  ok(pg.inner_text('#fadeL').strip()=='2.0 s',"fade time defaults to 2.0 s")
+  ok(pg.inner_text('#fadeL').strip()=='1 bar',"fade length defaults to 1 bar")
   ok(abs(pg.evaluate("document.getElementById('cutI').offsetWidth")-pg.evaluate("document.getElementById('fadeL').offsetWidth"))<=1,"cut line is as wide as the fade time text")
   # click-to-play with CUT
   ub0=ub();a=len(posts());pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(400)
@@ -40,15 +40,15 @@ with sync_playwright() as p:
   # fade drag: up = longer, down = shorter, clamped 0.1 .. 10
   fb=pg.locator('#fadeL').bounding_box();cx,cy=fb['x']+fb['width']/2,fb['y']+fb['height']/2
   pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy-40,steps=6);pg.mouse.up();pg.wait_for_timeout(150)
-  ok(pg.inner_text('#fadeL').strip()=='4.0 s',"drag up 40 px adds 2 s (%s)"%pg.inner_text('#fadeL'))
-  pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy-600,steps=8);pg.mouse.up();pg.wait_for_timeout(100);ok(pg.inner_text('#fadeL').strip()=='10.0 s',"clamped at 10 s")
-  pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy+600,steps=8);pg.mouse.up();pg.wait_for_timeout(100);ok(pg.inner_text('#fadeL').strip()=='0.1 s',"clamped at 0.1 s")
-  pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy-30,steps=6);pg.mouse.up();pg.wait_for_timeout(100);ok(pg.inner_text('#fadeL').strip()=='1.6 s',"set to 1.6 s (%s)"%pg.inner_text('#fadeL'))
+  ok(pg.inner_text('#fadeL').strip()=='4 bar',"drag up 40 px: two steps up (%s)"%pg.inner_text('#fadeL'))
+  pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy-600,steps=8);pg.mouse.up();pg.wait_for_timeout(100);ok(pg.inner_text('#fadeL').strip()=='4 bar',"tops out at 4 bars")
+  pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy+600,steps=8);pg.mouse.up();pg.wait_for_timeout(100);ok(pg.inner_text('#fadeL').strip()=='1/16 bar',"bottoms out at 1/16 bar")
+  pg.mouse.move(cx,cy);pg.mouse.down();pg.mouse.move(cx,cy-30,steps=6);pg.mouse.up();pg.wait_for_timeout(100);ok(pg.inner_text('#fadeL').strip()=='1/8 bar',"set to 1/8 bar (%s)"%pg.inner_text('#fadeL'))
   ok(pg.get_attribute('#fadeB','aria-checked')=='true',"dragging the time does not leave FADE")
-  a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(300);s=states(a);ok(s and s[0]['tt']==16,"tt follows the dragged time (16)")
+  a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(300);s=states(a);ok(s and s[0]['tt']==3,"tt follows the bars at 120 BPM (1/8 bar = 0.25 s, tt 3)")
   # persists
   pg.reload();pg.wait_for_timeout(2500)
-  ok(pg.get_attribute('#fadeB','aria-checked')=='true' and pg.inner_text('#fadeL').strip()=='1.6 s',"mode and fade time are kept after a reload")
+  ok(pg.get_attribute('#fadeB','aria-checked')=='true' and pg.inner_text('#fadeL').strip()=='1/8 bar',"mode and fade length are kept after a reload")
   ok(ub()==(True,True),"history is cleared on reload")
   pg.click('#cutB');pg.wait_for_timeout(100);ok(pg.get_attribute('#cutB','aria-checked')=='true',"CUT selects again")
   # edit icon: opens the editor, sends nothing, does not play
