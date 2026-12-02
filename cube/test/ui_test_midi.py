@@ -82,8 +82,8 @@ with sync_playwright() as p:
   ok(pg.locator('#padPanel .mpad[data-pad="pA12"] .ptile.pulse').count()==1 and pg.locator('#padPanel .mpad[data-pad="pA12"] [data-pshp]').count()==5,"pad 12 -> master: pulse card with AMP and 5 shapes")
   pg.click('#padPanel .mpad[data-pad="pA12"] [data-pshp="3"]');pg.wait_for_timeout(200)
   ok(pg.get_attribute('#padPanel .mpad[data-pad="pA12"] [data-pshp="3"]','aria-pressed')=='true',"pick the swell shape")
-  a=len(posts());m=pg.evaluate("new Promise(r=>{midiDebug.feed([0x99,%d,127]);let m=0;const t=setInterval(()=>{m=Math.max(m,Math.abs(midiDebug.offset('bri')))},10);setTimeout(()=>{clearInterval(t);r(m)},700)})"%NOTE[12])
-  ok(m>20,"pad 12 pulses master (swell peak %.0f)"%m);pg.wait_for_timeout(300)
+  a=len(posts());m=pg.evaluate("(()=>{midiDebug.feed([0x99,%d,127]);let m=0;const t0=performance.now();while(performance.now()-t0<400)m=Math.max(m,Math.abs(midiDebug.offset('bri')));return m})()"%NOTE[12])   # sample in one task so slow headless frames can't skip the peak
+  ok(m>20,"pad 12 pulses master (swell peak %.0f)"%m);a=len(posts());pg.evaluate("midiDebug.feed([0x99,%d,127])"%NOTE[12]);pg.wait_for_timeout(700)
   ok(any('"bri"' in l for l in posts()[a:]),"master pulse goes to the cube")
   # a pad pulse on an LFO knob (AMP of LFO 1): the cube gets a temporarily higher amp
   pg.click('.lfo-tb[data-a=add]',force=True);pg.wait_for_timeout(400)
