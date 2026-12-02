@@ -180,5 +180,13 @@ run('acl-drums', { n: 0, w: [], r: [], a: [], ps: 0, pk: 0.5, pa: 1, pt: [[7, 50
 run('acl-mixer', { n: 2, w: [0, 1], r: [4, 6], a: [1, 1], ps: 0, pk: 0.5, pa: 1, mix: [[0.5, 0.5]], pt: [[0, 64], [6, 65], [10, 50], [10, 48]], acl: 128, hue: 40, bpm: 126, rate: 1, frames: 1200 });
 run('acl-missing', { n: 1, w: [0], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[3, 50], [0, 50]], acl: 200, bpm: 126, rate: 1, frames: 400 });
 run('acl-change', { n: 1, w: [2], r: [5], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 50]], acl: 255, bpm: 126, rate: 1, frames: 900, ev: { 300: ['acl 0'], 600: ['acl 77'] } });
+// beat-grid alignment: LFO 0 at div 1 (r 6) has the pulse's rate, so its phase equals the pulse phase (checked by align.js); FREQ cable (pulse -> dst 16) added at 400, removed at 800
+[0.5, 1, 2, 4].forEach(function (rt) {
+  run('align-plain' + rt, { n: 1, w: [0], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[0, 1]], bpm: 126, rate: rt, frames: 600 });
+  run('align-cable' + rt, { n: 2, w: [0, 1], r: [6, 4], a: [1, 1], ps: 1, pk: 0.5, pa: 1, pt: [[0, 1]], bpm: 126, rate: rt, frames: 1200,
+    ev: { 400: ['patches 2 0 1 6 16'], 800: ['patches 1 0 1'] } });
+  run('align-cable-jump' + rt, { n: 1, w: [2], r: [6], a: [1], ps: 0, pk: 0.5, pa: 1, pt: [[6, 16]], bpm: 100, rate: rt, frames: 1200, jump: true,
+    ev: { 700: ['patches 0'] } });
+});
 console.log(out.join('\n'));
 // AI: end
