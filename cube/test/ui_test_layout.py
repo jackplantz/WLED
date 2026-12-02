@@ -17,7 +17,7 @@ with sync_playwright() as p:
   ok(sd['y']+sd['height']<=st['y']+1,"sidebar stops at the strip's top line")
   cp=bb('#cueTiles .mpad');sa=bb('#stripAct');go=bb('#go');ca=bb('#aAdd');cb=bb('#aCue')
   ok(abs(cp['width']-cp['height'])<=1 and cp['height']>60,"cue card is square %s"%(cp,))
-  ok(abs(sa['width']-cp['width'])<=1.5 and abs(sa['height']-cp['height'])<=1.5,"SAVE/CUE pair is one cue square (%.0fx%.0f vs %.0fx%.0f)"%(sa['width'],sa['height'],cp['width'],cp['height']))
+  ce=pg.locator('#cueExp').bounding_box();ok(abs(ce['x']+ce['width']-sa['x']-cp['width'])<=1.5 and abs(ce['x']-sa['x']-sa['width']-10)<=1.5 and abs(sa['height']-cp['height'])<=1.5,"SAVE/CUE and the arrow fill one cue square with a 10px gap (%.0f+%.0f vs %.0f)"%(sa['width'],ce['width'],cp['width']))
   ok(abs(go['width']-cp['width'])<=1.5 and abs(go['height']-cp['height'])<=1.5,"CUT/FADE pair is one cue square")
   ok(abs((cb['y']-(ca['y']+ca['height']))-10)<=1.5,"gap between SAVE and CUE is 10px (%.1f)"%(cb['y']-(ca['y']+ca['height'])))
   cu=pg.locator('#cueTiles .mpad');

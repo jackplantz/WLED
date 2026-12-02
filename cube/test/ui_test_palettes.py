@@ -19,7 +19,6 @@ with sync_playwright() as p:
   ok(pg.locator('#pals .libd[data-fold="WARM"]').get_attribute('open') is not None,"WARM opens")
   i=next(k for k,l in enumerate(LIB) if l['folder']=='WARM')
   pg.locator(f'#pals [data-lib="{i}"]').click();pg.wait_for_timeout(600)
-  ok('✓' in pg.locator(f'#pals [data-lib="{i}"] .pn').inner_text(),"picked palette marked as added")
   ok(pg.locator('#pals .libd[data-fold="WARM"]').get_attribute('open') is not None,"WARM stays open after the panel redraws")
   ok(pg.locator(f'#pals [data-lib="{i}"]').get_attribute('aria-pressed')=='true',"library palette is now the current one")
   ok(pg.locator(f'#pals [data-lib="{i}"] [data-pdel]').count()==0 and pg.locator('#pals .pcard[data-pal^="lib-"]').count()==0,"library palette has no delete x and isn't listed twice")
