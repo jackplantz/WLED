@@ -111,7 +111,7 @@
 .lfo-tight .lfo-kn .kv{font-size:24px;line-height:22px;height:22px}
 .lfo-tight .lfo-kn{gap:2px}.lfo-tight .lfo-kn .kd svg{width:calc(var(--lfo-rh,105px) - 26px);height:calc(var(--lfo-rh,105px) - 26px)}
 .lfo-kn:focus-visible{outline:1px solid var(--c,#00AEEF);outline-offset:2px;border-radius:8px}
-.lfo-g{position:relative;width:var(--lfo-gw,280px);height:var(--sq,105px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:#000}
+.lfo-g{position:relative;width:var(--lfo-gw,280px);height:var(--sq,105px);border:1px solid var(--line,#3A3A40);border-radius:12px;flex:none;background:rgba(40,40,44,.38)}   /* see-through, with a little dark grey (Jack, Dec 2) */
 .lfo-g canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:11px}
 .lfo-g .gl{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.12em}
 .lfo-step{position:relative;width:var(--sq,105px);height:var(--sq,105px);flex:none;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);border:1px solid var(--line,#3A3A40);border-radius:12px;overflow:hidden;background:#000}
@@ -158,6 +158,7 @@
 .lfo-jack.out{right:-24px;top:calc(50% - 8px);border-color:currentColor}
 .lfo-jack.hot{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.18)}
 .lfo-eq{width:100%;min-width:420px;box-sizing:border-box;margin-bottom:10px}.lfo-eq[hidden]{display:none}
+body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}   /* EQ section removed for now (Jack, Dec 2); class eq-on brings it back (tests) */
 .eq-g{position:relative;height:96px;border:1px solid var(--line,#3A3A40);border-radius:12px;background:#000;touch-action:none}
 .eq-g canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:11px;pointer-events:none}
 .eq-g .gl{position:absolute;left:10px;top:8px;font-size:10px;letter-spacing:.12em;color:#8E8E93;pointer-events:none}

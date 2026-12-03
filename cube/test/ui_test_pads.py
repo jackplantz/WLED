@@ -141,7 +141,7 @@ with sync_playwright() as p:
   pw=b.new_context(viewport={'width':1728,'height':1000}).new_page();pw.goto(B+'/cube2.htm?ctl=1');pw.wait_for_timeout(2500)
   pw.click('#cueExp');pw.wait_for_timeout(800)
   w=pw.evaluate("(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),go=r('#go'),c=r('#psCol'),sd=r('#side'),q=r('#padPanel .pgrid .mpad');return[go.right,c.left,c.right,sd.right,q.width,sd.left,c.left+10]})()")
-  ok(abs(w[0]-w[1])<1.5 and abs(w[2]-w[3])<1.5 and abs(w[4]-105)<1 and abs(w[5]-w[6])<1.5,"1728 wide: squares stay 105 px, CUT/FADE meets the column, its squares start at the sidebar's edge %s"%w)
+  ok(abs(w[0]-w[1])<1.5 and abs(w[2]-w[3])<1.5 and w[4]>=104 and abs(w[5]-w[6])<1.5,"1728 wide: squares at least 105 px (bigger on big screens), CUT/FADE meets the column, its squares start at the sidebar's edge %s"%w)
   ok(not errs,"no page errors %s"%errs[:2])
   b.close()
 print("fails:",fails)

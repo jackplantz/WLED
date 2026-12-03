@@ -17,6 +17,7 @@ def cubeposts(a):
   return out
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_context(viewport={'width':1440,'height':900}).new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+  pg.add_init_script("document.addEventListener('DOMContentLoaded',()=>document.body.classList.add('eq-on'))")   # the EQ is hidden in the app for now; this suite still checks it
   pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
   cfg=lambda:json.loads(pg.evaluate("JSON.stringify(lfoDebug.ui.get())"))
   cuts=lambda:pg.evaluate("lfoDebug.ui.eqCuts()")
