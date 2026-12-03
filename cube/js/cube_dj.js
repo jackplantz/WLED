@@ -401,7 +401,7 @@ gl_FragColor=vec4(c,op);}`;
           } else {
             if (L8 === 4) W.push(['pump', .18 + .12 * E]);
             const scr = st.hev && st.hev.kind === 'screen';   // checking a screen: no hands-up, give me more or point (he'd be looking away)
-            if (L8 === 0 && !scr) { if (actor !== actors.f) W.push(['dance', .22 + .18 * E]); W.push(['more', .05]) }   // no hands-up dance for the female DJ
+            if (L8 === 0 && !scr) W.push(['more', .05])   /* the hands-up dance is gone (Jack, Dec 2) */
             W.push(['shift', .26], ['twid', .12], ['flick', .06], ['phones', .05], ['xcut', .05]); if (!scr) W.push(['point', .03]);
           }
           let rr = r5, pick = null; for (const [k, w] of W) { const ws = w * SP; if (rr < ws) { pick = k; break } rr -= ws }
