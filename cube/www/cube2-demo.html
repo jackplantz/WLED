@@ -647,7 +647,16 @@ body.introCube #introBg,body.introOut #introBg{opacity:0}
 #introTxt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;transition:opacity .7s ease;--iw:min(58vw,440px)}
 body.introOut #introTxt{opacity:0}
 .iw{display:flex;justify-content:space-between;width:var(--iw);font-family:var(--jura);font-weight:300;color:#fff;line-height:1}
-.iw.ic{font-size:calc(var(--iw) / 4.6)}.iw.ie{font-size:calc(var(--iw) / 7.6);margin-top:calc(var(--iw) / 22)}
+.iw.ic{font-size:calc(var(--iw) / 4.6)}.iw.ie{font-size:calc(var(--iw) / 7.6);margin-top:calc(var(--iw) / 22);color:var(--r)}
+#introBy{margin-top:calc(var(--iw) / 12);font-size:12px;letter-spacing:.32em;color:#8E8E93;opacity:0;transition:opacity .9s ease;height:0;overflow:visible;white-space:nowrap}
+body.introBy #introBy{opacity:1}
+#introModes{display:flex;gap:8px;margin-top:14px;opacity:0;pointer-events:none;transition:opacity .7s ease;flex-wrap:wrap;justify-content:center;max-width:92vw}
+body.introModes #introModes{opacity:1;pointer-events:auto}
+#introModes button{min-width:0;padding:0 12px;height:34px;font-size:11px;background:rgba(0,0,0,.78)}#introGo,#introShows button{background:rgba(0,0,0,.78)}
+#introModes button[aria-pressed=true]{border-color:#fff;color:#fff}
+#introShows{display:none;flex-direction:column;gap:6px;margin-top:10px;pointer-events:auto;max-height:30vh;overflow:auto}
+#introShows.on{display:flex}
+#introShows button{height:30px;font-size:11px}
 .iw .lE{position:relative}.iw sup{position:absolute;left:100%;top:-.12em;font-size:.36em;line-height:1;margin-left:.05em}
 #introGo{margin-top:calc(var(--iw) / 9);opacity:0;pointer-events:none;transition:opacity .6s ease;min-width:120px;justify-content:center}
 body.introReady #introGo{opacity:1;pointer-events:auto}
@@ -661,9 +670,13 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
 <div id="intro" aria-hidden="false"><div id="introBg"></div><div id="introTxt">
  <div class="iw ic" role="img" aria-label="CUBE 3"><span>C</span><span>U</span><span>B</span><span class="lE">E<sup>3</sup></span></div>
  <div class="iw ie" aria-label="ENGINE"><span>E</span><span>N</span><span>G</span><span>I</span><span>N</span><span>E</span></div>
- <button id="introGo" class="btn cap">enter</button></div></div>
+ <div id="introBy" class="cap">by jack plantz</div>
+ <button id="introGo" class="btn cap">enter</button>
+ <div id="introModes" role="radiogroup" aria-label="Start with"><button class="btn cap" data-im="continue" aria-pressed="true">continue last session</button><button class="btn cap" data-im="default" aria-pressed="false">default</button><button class="btn cap" data-im="blank" aria-pressed="false">blank</button><button class="btn cap" data-im="load" aria-pressed="false">load show</button></div>
+ <div id="introShows"></div></div></div>
 <script>/* the intro shows from the first paint; automated test browsers and ?nointro skip it */
-if(!navigator.webdriver&&!/[?&]nointro/.test(location.search))document.body.classList.add('intro');</script>
+(function(){let skip=false;try{skip=sessionStorage.getItem('cube.introSkip')==='1';sessionStorage.removeItem('cube.introSkip')}catch(e){}
+ if(!skip&&!navigator.webdriver&&!/[?&]nointro/.test(location.search))document.body.classList.add('intro')})();</script>
 <!-- AI: end -->
 <header>
  <div class="hl">
@@ -4563,7 +4576,7 @@ gl_FragColor=vec4(c,op);}`;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // AI: a baked-in starting setup (cube/default_setup.json, filled in by build_www.py): written once, on a first visit with nothing saved yet
-(function(){const D=/*DEFAULT_SETUP*/null;if(!D||!D.keys||navigator.webdriver)return;try{for(let i=0;i<localStorage.length;i++)if(/^cube\./.test(localStorage.key(i)))return;for(const[k,v]of Object.entries(D.keys))if(/^cube\./.test(k))localStorage.setItem(k,v)}catch(e){}})();
+(function(){const D=/*DEFAULT_SETUP*/null;window.__defaultSetup=D;if(!D||!D.keys||navigator.webdriver)return;try{for(let i=0;i<localStorage.length;i++)if(/^cube\./.test(localStorage.key(i)))return;for(const[k,v]of Object.entries(D.keys))if(/^cube\./.test(k))localStorage.setItem(k,v)}catch(e){}})();
 const store={get(k,d){try{const v=localStorage.getItem('cube.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('cube.'+k,JSON.stringify(v))}catch(e){}}};
 const FX=window.CubeFX;
 if(!FX){document.body.innerHTML='<p style="padding:24px;font-family:sans-serif">cubefx.js is missing. Upload it to the controller next to cube.htm.</p>';return}
@@ -6400,7 +6413,8 @@ window.__tpal={get:()=>!!tOf(touchTarget()).pal,   // test hooks: the saved flag
 // AI: end
 window.__touch={face(f){const bit=4>>(f>>1),side=f&1,ks=[0,1,2,3,4,5,6,7].filter(k=>((k&bit)!==0)===!!side);return R.project([0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4))},
  edge(e,t){const a=R.project(geo.cornerW[geo.edgeA[e]]),b=R.project(geo.cornerW[geo.edgeB[e]]);return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]},pick:(x,y)=>pick(x,y)};
-function tapped(h){
+function tapped(h){if(document.body.classList.contains('intro'))return;   // AI: the loading screen only turns the cube
+
  if(h.edge!=null)selEdge=h.edge;
  if(testMode==='edge'&&h.edge!=null){stopTest();T.edge();return}
  if(!touchOn){if(curTab!=='test'&&curTab!=='layout')toast('touch effects are off · turn them on in settings');return}
@@ -6530,23 +6544,45 @@ setInterval(playTick,20);showPlay();
 // normal angle, then the DJ fades in over 4 beats, pulsing on the beat.
 var introInst=null;
 (function(){const B=document.body;if(!B.classList.contains('intro'))return;
+ if(typeof setSide==='function')setSide(true,false);   // the effects panel stays closed during the intro so the cube is centred
  const first=show.cue.length&&inst(show.cue[0]);
  introInst=first||Object.assign(newInst(CAT.findIndex(c=>c.n==='Walsh')),{id:'intro-walsh'});
- if(typeof setSide==='function')setSide(true,false);   // the effects panel stays closed during the intro so the cube is centred
- const aN=az,eN=el,t0=performance.now();let phase=0,tw=null,djB0=null,spin=0,lastT=t0;
+ const aN=az,eN=el,t0=performance.now();let phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
+ az=aN+1.4;el=.15;
+ // the cube can be turned by hand on the loading screen; the slow spin pauses while dragging
+ stage.addEventListener('pointerdown',()=>{if(phase<3)userDrag=true});addEventListener('pointerup',()=>{userDrag=false});addEventListener('pointercancel',()=>{userDrag=false});
  function place(){const tx=$('introTxt'),st=stage.getBoundingClientRect();if(!R||!geo||!R.project)return;const q=R.project([0,0,0]);tx.style.left=(st.left+q[0])+'px';tx.style.top=(st.top+q[1])+'px'}
  function step(){const t=performance.now(),dt=Math.min(.1,(t-lastT)/1000);lastT=t;
-  if(phase===0&&t-t0>1000&&R&&geo){phase=1;B.classList.add('introCube');setTimeout(()=>{if(phase===1){phase=2;B.classList.add('introReady')}},1500)}
-  if(phase<3){spin+=dt*.22;az=aN+1.4+spin;el=.12+.05*Math.sin(spin*.7);place()}
+  if(phase===0&&t-t0>1000&&R&&geo){phase=1;B.classList.add('introCube');fadeEnd=t+1400}
+  if(phase===1&&t>=fadeEnd){phase=2;B.classList.add('introBy');bEnter=Math.ceil(nowBeats())+2}   // cube fully in: BY JACK PLANTZ, 2 beats, then ENTER
+  if(phase===2&&nowBeats()>=bEnter){phase=4;B.classList.remove('introBy');B.classList.add('introReady')}
+  if(phase===4&&nowBeats()>=bEnter+1){phase=5;B.classList.add('introModes')}   // the start options, 1 beat after ENTER
+  if(phase<6){if(!userDrag)az+=dt*.22;place()}
   else if(tw){const k=Math.max(0,Math.min(1,(t-tw.t)/1700)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=tw.a0+(tw.a1-tw.a0)*e;el=tw.e0+(eN-tw.e0)*e;
-   if(k>=1){tw=null;introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}
+   if(k>=1){tw=null;az=aN;el=eN;store.set('az',aN);store.set('el',eN);introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}   // back exactly to the app's own angle
   if(djB0!=null){const b=nowBeats()-djB0;if(b>=0){const f=Math.min(1,b/4),p=b-Math.floor(b),dip=Math.pow(Math.cos(Math.PI*p),2);introDJ=f>=1?1:f*(.45+.55*dip);if(f>=1){djB0=null;return}}}
   requestAnimationFrame(step)}
- $('introGo').onclick=()=>{if(phase<2)return;phase=3;B.classList.remove('introReady');B.classList.add('introOut');
+ // start options: continue (as saved), default (the built-in starting setup), blank (an empty show), load show (a saved show or a file)
+ const pick=m=>{mode0=m;document.querySelectorAll('#introModes [data-im]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.im===m));
+  const L=$('introShows');if(m!=='load'){L.classList.remove('on');return}
+  const all=store.get('v2.shows',{}),ns=Object.keys(all).sort();
+  L.innerHTML=ns.map(n=>`<button class="btn cap" data-ish="${esc(n)}">${esc(n)}</button>`).join('')+'<button class="btn cap" data-ish="">from a file…</button>';L.classList.add('on')};
+ $('introModes').onclick=e=>{const b=e.target.closest('[data-im]');if(b)pick(b.dataset.im)};
+ $('introShows').onclick=e=>{const b=e.target.closest('[data-ish]');if(!b)return;if(!b.dataset.ish){$('shImport').click();go();return}
+  const all=store.get('v2.shows',{});if(all[b.dataset.ish])replaceShow(clone(all[b.dataset.ish]));go()};
+ function maleDJ(){if(typeof djSet!=='undefined'){djSet.model='m';try{djSave()}catch(e){}}}
+ function go(){if(phase<4)return;
+  if(mode0==='default'){const D=window.__defaultSetup;try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^cube\./.test(k))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));
+    if(D&&D.keys)for(const[k,v]of Object.entries(D.keys))if(/^cube\./.test(k))localStorage.setItem(k,v);localStorage.setItem('cube.v2.dj',JSON.stringify(Object.assign(JSON.parse((D&&D.keys&&D.keys['cube.v2.dj'])||'{}'),{model:'m'})));
+    sessionStorage.setItem('cube.introSkip','1')}catch(e){}location.reload();return}
+  if(mode0==='blank'){replaceShow(blankShow(),'New show.');maleDJ()}
+  if(mode0==='load')maleDJ();
+  phase=6;B.classList.remove('introReady','introModes');B.classList.add('introOut');
   requestAnimationFrame(()=>{B.classList.remove('intro','introCube')});
   if(typeof setSide==='function')setSide(true);if($('colp').classList.contains('on'))$('colTab').click();
   let a1=aN;while(a1-az>Math.PI)a1-=2*Math.PI;while(a1-az<-Math.PI)a1+=2*Math.PI;tw={t:performance.now()+250,a0:az,a1,e0:el};
-  setTimeout(()=>$('intro').setAttribute('aria-hidden','true'),900)};
+  setTimeout(()=>$('intro').setAttribute('aria-hidden','true'),900)}
+ $('introGo').onclick=()=>{if(mode0==='load'&&!$('introShows').classList.contains('on'))return;go()};
  requestAnimationFrame(step)})();
 // AI: end
 // LIVE / PREVIEW ends where the CUBE logo ends (Dec 2)
