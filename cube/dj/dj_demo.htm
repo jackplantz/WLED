@@ -36,7 +36,7 @@ p.note{color:var(--dim);font-size:11px;margin:8px 0 0;letter-spacing:.02em}
   <h2>dj</h2>
   <div class="grid" id="models"><button data-m="m" aria-pressed="true">male</button><button data-m="f">female</button><button data-m="x" class="wide">michelin man</button></div>
   <h2>play</h2>
-  <div class="grid"><button id="auto" class="wide" aria-pressed="true">auto (random, as on the cube page)</button></div>
+  <div class="grid"><button id="auto" class="wide" aria-pressed="true">auto (random, as on the cube page)</button><button id="still" class="wide" aria-pressed="false">dancing off</button></div>
   <h2>normal djing</h2>
   <div class="grid" id="modes"></div>
   <h2>dances</h2>
@@ -85,7 +85,7 @@ $('en').oninput=e=>{energy=e.target.value/100;$('enV').textContent=e.target.valu
 $('sp').oninput=e=>{dj.setSpeed(+e.target.value);$('spV').textContent=(+e.target.value).toFixed(2)};dj.setSpeed(.75);
 const MODES=[['subtle bob',{gT:0,sT:0,cT:0}],['full-body bob',{gT:1,sT:0,cT:0}],['subtle + sway',{gT:0,sT:1,cT:0}],['full-body + sway',{gT:1,sT:1,cT:0}],['crouch',{gT:0,sT:0,cT:1}],['crouch + sway',{gT:0,sT:1,cT:1}]];
 const DANCES=['hips','bounce','groove','pump','shimmy (new)','headbang (new)','twostep (new)','roll (new)'];
-const GEST=[['fist pump','pump'],['hands-up dance','dance'],['hand tilt','flick'],['finger flick','fflick'],['give me more','more'],['knob twiddle','twid'],['jog spin','spin'],['headphones L','phones','L'],['headphones R','phones','R'],['look at crowd (new)','look'],['check screen L (new)','screen','L'],['check screen R (new)','screen','R'],['crossfader cut (new)','xcut','L'],['point at crowd (new)','point','R'],['count-in 4-3-2-1 (new)','count','R'],['the drop (new)','drop']];
+const GEST=[['fist pump','pump'],['hands-up dance','dance'],['hand tilt','flick'],['finger flick','fflick'],['give me more','more'],['knob twiddle','twid'],['jog spin','spin'],['headphones L','phones','L'],['headphones R','phones','R'],['look at crowd (new)','look'],['check screen L (new)','screen','L'],['check screen R (new)','screen','R'],['crossfader cut (new)','xcut','L'],['point at crowd (new)','point','R']];
 const HANDS=[['knobs · jog R',['knobsL','recR']],['jog L · knobs',['recL','knobsR']],['both on knobs',['knobsL','knobsR']],['knobs · fader',['knobsL','fader']],['jog L · fader',['recL','fader']],['fader · jog R',['fader','recR']],['both jogs',['recL','recR']]];
 const mk=(id,list,fn)=>{$(id).innerHTML=list.map((x,i)=>`<button data-i="${i}">${Array.isArray(x)?x[0]:x}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('[data-i]');if(b)fn(+b.dataset.i,b)}};
 function mark(b,txt){document.querySelectorAll('#modes button,#dances button,#gest button,#auto').forEach(x=>x.setAttribute('aria-pressed',x===b));label=txt;$('now').textContent=txt}
@@ -97,6 +97,7 @@ mk('gest',GEST,(i,b)=>{hold();const k=GEST[i][1],now=performance.now()/1000;
  else{spinLoop=false;dropLoop=k==='drop';if(k==='xcut')dj.forcePair('knobsL','fader');dj.forceEv(k,GEST[i][2]||'L',now,k==='drop'?Math.ceil(beatsNow()/4)*4:beatsNow())}mark(b,GEST[i][0])});
 mk('hands',HANDS,(i,b)=>{dj.forcePair(...HANDS[i][1]);document.querySelectorAll('#hands button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 let spinLoop=false,dropLoop=false;
+$('still').onclick=e=>{const on=e.currentTarget.getAttribute('aria-pressed')!=='true';e.currentTarget.setAttribute('aria-pressed',on);dj.setDancing(!on)};
 $('auto').onclick=()=>{spinLoop=false;dropLoop=false;dj.releaseEv();dj.forcePair(null);dj.debugSet({segEnd:-1,noEv:false,spin:null});document.querySelectorAll('#hands button').forEach(x=>x.setAttribute('aria-pressed',false));mark($('auto'),'auto')};
 $('lights').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;lightMode=+b.dataset.l;document.querySelectorAll('#lights button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
 // lights: colours per edge sample
