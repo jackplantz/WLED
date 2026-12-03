@@ -107,16 +107,16 @@ p.y=2.*floorY-p.y;wn.y=-wn.y;
 #endif
 wp=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`;
   const NG = 12;                                   // the gear (big flat areas) uses one light per edge: cheaper on slow GPUs
-  const FS = N => `uniform vec3 lp[${N}];uniform vec3 lc[${N}];uniform vec3 base;uniform float ks,sp,amb,rim,floorY;varying vec3 wp;varying vec3 wn;
+  const FS = N => `uniform vec3 lp[${N}];uniform vec3 lc[${N}];uniform vec3 base;uniform float ks,sp,amb,rim,floorY,op;varying vec3 wp;varying vec3 wn;
 void main(){vec3 n=normalize(wn),v=normalize(cameraPosition-wp);if(!gl_FrontFacing)n=-n;float nv=max(dot(n,v),0.),fr=.04+.96*pow(1.-nv,5.);
 vec3 c=base*amb,env=vec3(0.);
 for(int i=0;i<${N};i++){vec3 L=lp[i]-wp;float d2=dot(L,L);L*=inversesqrt(d2);float at=1./(1.+d2*1.6),nl=max(dot(n,L),0.);
 vec3 h=normalize(L+v);float s=pow(max(dot(n,h),0.),sp)*(.25+fr);c+=lc[i]*at*(base*nl+ks*s*nl);env+=lc[i]*at;}
 c+=env*(fr*rim+.004);
 #ifdef REFL
-c*=.26*exp(-(floorY-wp.y)*11.);   // glass floor: a faint reflection that fades within ~15 cm
+c*=.26*exp(-(floorY-wp.y)*11.)*op;   // glass floor: a faint reflection that fades within ~15 cm
 #endif
-gl_FragColor=vec4(c,1.);}`;
+gl_FragColor=vec4(c,op);}`;
 
   // gear layout (metres, DJ frame)
   const TOP = 0.88, MIX = [0, 0.40], DECK = 0.385;
@@ -126,7 +126,9 @@ gl_FragColor=vec4(c,1.);}`;
     const LU = n => ({ lp: { value: Array.from({ length: n }, () => new T.Vector3()) }, lc: { value: Array.from({ length: n }, () => new T.Vector3()) } });
     const lightU = LU(NL), gearU = LU(NG);
     const floorU = { floorY: { value: 0 } };
-    const mat = (base, ks, sp, amb, rim, gear, skinned) => new T.ShaderMaterial({ uniforms: Object.assign({ floorY: floorU.floorY, base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: skinned ? VSK : VS, fragmentShader: FS(gear ? NG : NL) });
+    const opU = { value: 1 }, allMats = [];   // DJ fade (intro): one opacity for every DJ / booth material
+    const reg = m => { allMats.push(m); return m };
+    const mat = (base, ks, sp, amb, rim, gear, skinned) => reg(new T.ShaderMaterial({ uniforms: Object.assign({ op: opU, floorY: floorU.floorY, base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: skinned ? VSK : VS, fragmentShader: FS(gear ? NG : NL) }));
     // Jack's dancer materials (GlossyBlack roughness .2, Chrome, Leather) in this lighting model
     const MODEL_MATS = { GlossyBlack: () => mat(0x010101, 3.6, 150, .08, .95, 0, 1), Chrome: () => mat(0x202024, 3.2, 70, .2, 1.4), Leather: () => mat(0x080808, .35, 14, .3, .15) };
     const skin = mat(0x030304, 3.2, 130, .18, .8),        // glossy black mannequin
@@ -212,7 +214,7 @@ gl_FragColor=vec4(c,1.);}`;
       const g = new T.ExtrudeGeometry(s2, { depth: h - .006, bevelEnabled: true, bevelThickness: .003, bevelSize: .003, bevelSegments: 2, curveSegments: 6 }); g.rotateX(-Math.PI / 2);
       const o = new T.Mesh(g, m); o.position.set(x, y0 + .003, z); booth.add(o); return o };
     const cyl = (r, h, m, x, y, z, seg = 20) => { const o = new T.Mesh(new T.CylinderGeometry(r, r, h, seg), m); o.position.set(x, y, z); booth.add(o); return o };
-    const glowM = c => new T.MeshBasicMaterial({ color: c });
+    const glowM = c => reg(new T.MeshBasicMaterial({ color: c }));
     // mixer (DJM-style): four channels of knobs, upfaders and the crossfader toward the DJ
     rbox(.40, .40, .09, .015, gearM, MIX[0], TOP, MIX[1]);
     KNOBS.length = 0;
@@ -234,7 +236,7 @@ gl_FragColor=vec4(c,1.);}`;
       // screen housing and screen
       const sx = x - .01 * k, SA = 1.22, ZP = .475, YP = TOP + .088, hous = rbox(.23, .03, .15, .01, gearM, sx, 0, 0); hous.rotation.x = SA; hous.position.set(sx, YP, ZP);   // screen 20 deg off horizontal, rising toward the back
       const cv = document.createElement('canvas'); cv.width = 256; cv.height = 160; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
-      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), new T.MeshBasicMaterial({ map: tex })); scr.position.set(sx, YP + Math.cos(SA) * .075 + Math.sin(SA) * .024, ZP + Math.sin(SA) * .075 - Math.cos(SA) * .024); scr.rotation.x = Math.PI + SA; scr.rotation.z = Math.PI; booth.add(scr);
+      const scr = new T.Mesh(new T.PlaneGeometry(.2, .125), reg(new T.MeshBasicMaterial({ map: tex }))); scr.position.set(sx, YP + Math.cos(SA) * .075 + Math.sin(SA) * .024, ZP + Math.sin(SA) * .075 - Math.cos(SA) * .024); scr.rotation.x = Math.PI + SA; scr.rotation.z = Math.PI; booth.add(scr);
       screens.push({ cv, ctx: cv.getContext('2d'), tex, seed: k > 0 ? 3 : 11, hue: k > 0 ? 0 : 1 });
       // play and cue (glowing rings) and a tempo fader
       const bx = x + .135 * k;
@@ -259,7 +261,7 @@ gl_FragColor=vec4(c,1.);}`;
     }
     // glass floor: every lit mesh gets a mirrored twin (same geometry, same uniforms, additive, fades fast below the floor)
     const reflMats = new Map();
-    function reflOf(m) { let r = reflMats.get(m); if (!r) { r = new T.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: { REFL: '' }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); reflMats.set(m, r) } return r }
+    function reflOf(m) { let r = reflMats.get(m); if (!r) { r = new T.ShaderMaterial({ uniforms: m.uniforms, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: { REFL: '' }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide }); reflMats.set(m, r); allMats.push(r) } return r }
     function addReflections(root) {
       const list = []; root.traverse(o => { if (o.isMesh && !o.userData.refl && o.material && o.material.uniforms && o.material.uniforms.floorY) list.push(o) });
       for (const o of list) {
@@ -545,7 +547,10 @@ gl_FragColor=vec4(c,1.);}`;
 
     return {
       booth, bones, meshes, lights: lightU, platters,
-      setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
+      setVisible(v) { booth.visible = !!v },
+      // fade the whole DJ and booth: 0..1 (opaque at 1). Materials switch to transparent only while fading.
+      setOpacity(v) { v = Math.max(0, Math.min(1, +v)); if (v === opU.value) return; const was = opU.value < .999, now = v < .999; opU.value = v;
+        for (const m of allMats) { if (m.isMeshBasicMaterial) m.opacity = v; if (m.uniforms && m.blending === T.AdditiveBlending) continue; if (was !== now) { m.transparent = now; m.needsUpdate = true } } }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
       place(pos, angle, scale) { floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; st.pend = { key, energy, now }; return true },   // applied on the next beat
       setDancing(on) { const still = !on; if (still && !st.still) { st.segEnd = -1; if (st.ev) st.ev.len = 0 } st.still = still },
