@@ -238,7 +238,7 @@ gl_FragColor=vec4(c,1.);}`;
     function pick(key, energy, now) {
       rnd = hash(key) || 1; rand();
       const pool = GEAR, pr = pool[Math.floor(rand() * pool.length)];   // hands start on the gear; going up is a gesture now
-      const fp = st.forced || pr; st.pair = fp; setHand('L', fp[0], now); setHand('R', fp[1], now);
+      const fp = st.forced || (st.cT ? ['recL', 'recR'] : pr); st.pair = fp; setHand('L', fp[0], now); setHand('R', fp[1], now);
     }
     const tmp = new T.Vector3();
     function handPos(s) {
@@ -335,6 +335,7 @@ gl_FragColor=vec4(c,1.);}`;
       const SP = st.speed;
       if (beats >= st.segEnd || (st.segEnd < 1e8 && beats < st.segEnd - 400)) { rnd = hash(Math.floor(beats) * 7727 + 3);
         st.gT = rand() < .5 ? 0 : 1; st.sT = rand() < .5 ? 0 : 1; st.cT = rand() < .15 ? 1 : 0;   /* crouch: less often */
+        if (st.cT && !st.ev) { st.pair = ['recL', 'recR']; setHand('L', 'recL'); setHand('R', 'recR') }   /* crouched: both hands on the jogs */
         st.segEnd = Math.floor(beats / 4) * 4 + 4 * Math.max(1, Math.round((4 + Math.floor(rand() * 13)) / SP));
         st.move = rand() < .22 + .25 * E ? DANCES[Math.floor(rand() * DANCES.length)] : 'base' }
       if (st.pend && Math.floor(beats) !== Math.floor(st.lastBeats == null ? beats - 1 : st.lastBeats)) { const q = st.pend; st.pend = null; pick(q.key, q.energy, now) }
@@ -361,14 +362,14 @@ gl_FragColor=vec4(c,1.);}`;
       if (EV === 'look') { X.hdPitch -= .32; X.hdYaw = .45 * Math.sin(Math.PI * beats / 4); X.nkPitch -= .1 }
       if (EV === 'screen') { const k = st.ev.s === 'R' ? -1 : 1; X.hdYaw = .45 * k; X.hdPitch += .2; X.leanZ = -.08 * k; lean += .08 }
       if (EV === 'drop') { if (evT < st.ev.len - 1) { lean += .35; X.dropDip = .2; X.hdPitch += .15 } else if (st.hand.L.name !== 'danceL') { setHand('L', 'danceL'); setHand('R', 'danceR') } }
-      lean += .42 * cW;   // crouched in toward the decks
+      lean += .34 * cW;   // crouched in toward the decks
       const sd = X.sideOff ? 0 : side;   // the base side sway rests while a dance move plays
-      const A = actor, Bn = A.b, isc = 1 / A.scale, dip = bounce * amp * beatDip + .15 * cW + X.dropDip, chest = .12 * cW * beatDip;
+      const A = actor, Bn = A.b, isc = 1 / A.scale, dip = bounce * amp * beatDip + .11 * cW + X.dropDip, chest = .12 * cW * beatDip;
       Bn.Hips.position.copy(A.hipsRest).add(V3((sway * amp * swayS + sd + X.hipX) * isc, (-.005 - dip) * isc, A.hipsZ * isc));
       Bn.Hips.quaternion.setFromEuler(new T.Euler(X.hipPitch, twist * amp * swayS * .5, -sway * amp * swayS * 1.2 - (sd + X.hipX) * 2.2));
       Bn.Spine.quaternion.setFromEuler(new T.Euler(lean * .5 + dip * 1.5 + X.spPitch, twist * amp * swayS * .5, sway * amp * swayS * .8 + (sd + X.hipX) * 1.4 + X.leanZ));
       Bn.Spine1.quaternion.setFromEuler(new T.Euler(lean * .3, 0, 0));
-      Bn.Spine2.quaternion.setFromEuler(new T.Euler(lean * .2 - (dip - .15 * cW) * .8 + chest + X.chPitch, -twist * amp * swayS * .3 + X.chYaw, 0));
+      Bn.Spine2.quaternion.setFromEuler(new T.Euler(lean * .2 - (dip - .11 * cW) * .8 + chest + X.chPitch, -twist * amp * swayS * .3 + X.chYaw, 0));
       Bn.Neck.quaternion.setFromEuler(new T.Euler(-.1 + nod * amp * beatDip * .4 + X.nkPitch, 0, 0));
       Bn.Head.quaternion.setFromEuler(new T.Euler(.1 + nod * amp * beatDip + .1 * cW * beatDip - .2 * cW + X.hdPitch, twist * amp * swayS * -.4 - X.chYaw * .5 + X.hdYaw, sway * amp * swayS * -.6 + (sd + X.hipX) * .9));
       A.group.updateMatrixWorld(true);
@@ -385,7 +386,13 @@ gl_FragColor=vec4(c,1.);}`;
       //   flick: two fingers flicked in the air (2 beats)  twid: the free hand turns a knob  shift: hands move between knobs and jogs
       if (bar !== st.evBar) { st.evBar = bar; rnd = hash(bar * 104729 + 7); const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();
         const recS = st.hand.R.name.startsWith('rec') ? 'R' : st.hand.L.name.startsWith('rec') ? 'L' : null, free = recS === 'R' ? 'L' : recS === 'L' ? 'R' : (r3 < .5 ? 'L' : 'R');
-        if (!st.ev && !st.noEv && bar >= (st.cool || 0)) {   // a short rest between gestures (longer when slower)
+        if (!st.ev && !st.noEv && bar >= (st.cool || 0) && st.cT) {   // crouched: hands stay on the jogs; only fist pump, hand tilt, look out, check a screen
+          const sd = r3 < .5 ? 'L' : 'R';
+          if (bar % 8 === 4 && r1 < (.18 + .12 * E) * SP) { st.ev = { kind: 'pump', s: sd, b0: Math.floor(beats), len: 4 }; setHand(sd, 'air' + sd) }
+          else if (r4 < .1 * SP) { st.ev = { kind: 'flick', s: sd, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(sd, 'flick' + sd) }
+          else if (r5 < .12 * SP) { st.ev = { kind: 'look', s: '', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) } }
+          else if (r6 < .14 * SP) { st.ev = { kind: 'screen', s: sd, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) } } }
+        else if (!st.ev && !st.noEv && bar >= (st.cool || 0)) {   // a short rest between gestures (longer when slower)
           if (bar % 8 === 4 && r1 < (.18 + .12 * E) * SP) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
           else if (bar % 8 === 0 && r2 < (.22 + .18 * E) * SP) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
           else if (bar % 8 === 0 && r1 > .9 && r2 > .5) { st.ev = { kind: 'more', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'moreL'); setHand('R', 'moreR') }   // rare

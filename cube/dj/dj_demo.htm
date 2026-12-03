@@ -90,7 +90,7 @@ const HANDS=[['knobs · jog R',['knobsL','recR']],['jog L · knobs',['recL','kno
 const mk=(id,list,fn)=>{$(id).innerHTML=list.map((x,i)=>`<button data-i="${i}">${Array.isArray(x)?x[0]:x}</button>`).join('');$(id).onclick=e=>{const b=e.target.closest('[data-i]');if(b)fn(+b.dataset.i,b)}};
 function mark(b,txt){document.querySelectorAll('#modes button,#dances button,#gest button,#auto').forEach(x=>x.setAttribute('aria-pressed',x===b));label=txt;$('now').textContent=txt}
 function hold(){dropLoop=false;dj.releaseEv();dj.debugSet({segEnd:1e9,noEv:true,spin:null})}
-mk('modes',MODES,(i,b)=>{hold();dj.debugSet(Object.assign({move:'base'},MODES[i][1]));mark(b,MODES[i][0])});
+mk('modes',MODES,(i,b)=>{hold();dj.debugSet(Object.assign({move:'base'},MODES[i][1]));if(MODES[i][1].cT)dj.forcePair('recL','recR');else dj.forcePair(null);mark(b,MODES[i][0])});   // crouch: hands on the jog wheels
 mk('dances',DANCES,(i,b)=>{hold();dj.debugSet({move:DANCES[i].split(' ')[0],cT:0});mark(b,DANCES[i])});
 mk('gest',GEST,(i,b)=>{hold();const k=GEST[i][1],now=performance.now()/1000;
  if(k==='spin'){dj.forcePair('recL','recR');dj.setKey('demo-spin',energy,now);setTimeout(()=>dj.debugSet({spin:{s:'R',b0:beatsNow()}}),500);spinLoop=true}
