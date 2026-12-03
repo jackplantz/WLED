@@ -397,7 +397,6 @@ gl_FragColor=vec4(c,1.);}`;
           if (bar % 8 === 4 && r1 < (.18 + .12 * E) * SP) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
           else if (bar % 8 === 0 && r2 < (.22 + .18 * E) * SP) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
           else if (bar % 8 === 0 && r1 > .9 && r2 > .5) { st.ev = { kind: 'more', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'moreL'); setHand('R', 'moreR') }   // rare
-          else if (r6 > .94) { st.ev = { kind: 'fflick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'fflick' + free) }
           else if (r3 < .07 * SP) { st.ev = { kind: 'phones', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'phones' + free) }
           else if (r4 < .08 * SP) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'flick' + free, now) }
           else if (r5 < .16 * SP) { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid', now) }
@@ -415,7 +414,7 @@ gl_FragColor=vec4(c,1.);}`;
           if (!(st.spin && st.spin.s === s && spinK >= 0)) { const pc = platters[s === 'L' ? 0 : 1].position, c = p.clone(), r = Math.hypot(c.x - pc.x, c.z - pc.z),   // drift round the rim, nudging and dragging
             a0 = Math.atan2(c.z - pc.z, c.x - pc.x) + .45 * Math.sin(beats * Math.PI / 4 + k) + .12 * Math.sin(beats * Math.PI * 1.5), rr = r * (1 - .25 * (.5 + .5 * Math.sin(beats * Math.PI / 3 + 1)));
             p.x = pc.x + rr * Math.cos(a0); p.z = pc.z + rr * Math.sin(a0) } }
-        const pt = h.name.startsWith('point'), xc = st.ev && st.ev.kind === 'xcut' && h.name === 'fader', ff = h.name.startsWith('fflick'), mo = h.name.startsWith('more'), ear = h.name.startsWith('ear') || h.name.startsWith('phones'), air = h.name.startsWith('air'), tw = h.name === 'twid', dn = h.name.startsWith('dance'), fl = h.name.startsWith('flick');
+        const pt = h.name.startsWith('point'), xc = st.ev && st.ev.kind === 'xcut' && h.name === 'fader' && beats >= st.ev.b0, ff = h.name.startsWith('fflick'), mo = h.name.startsWith('more'), ear = h.name.startsWith('ear') || h.name.startsWith('phones'), air = h.name.startsWith('air'), tw = h.name === 'twid', dn = h.name.startsWith('dance'), fl = h.name.startsWith('flick');
         if (dn) { const f = .5 - .5 * Math.cos(Math.PI * beats / 2) * k; p.z += .3 * f; p.y -= .16 * f; p.x -= .06 * k * f; p.y += .03 * beatDip }   // one hand reaches forward, then the other (2 beats each), rolling between them
         if (fl) p.y += .05 * beatDip;
         if (mo) { p.z -= .07 * beatDip; p.y += .04 * beatDip }   // beckoning in on the beat
@@ -466,7 +465,7 @@ gl_FragColor=vec4(c,1.);}`;
       update, retarget, forcePair(l, r) { st.forced = l ? [l, r] : null; st.key = null }, /* debug: hold a hand pair */
       forceEv(kind, s = 'L', now = performance.now() / 1000, beats = 0) { const both = kind === 'dance' || kind === 'more';
         if (kind === 'look' || kind === 'screen') { st.ev = { kind, s: kind === 'screen' ? s : '', b0: beats, len: 1e9 }; return }
-        if (kind === 'point' || kind === 'xcut') { st.ev = { kind, s, b0: beats, len: 1e9 }; setHand(s, kind === 'xcut' ? 'fader' : kind + s); return } st.ev = { kind, s: both ? 'LR' : s, b0: beats, len: 1e9 }; if (both) { setHand('L', kind + 'L', now); setHand('R', kind + 'R', now) } else if (kind === 'fflick') setHand(s, 'fflick' + s, now); else setHand(s, kind === 'twid' ? 'twid' : kind === 'pump' ? 'air' + s : kind === 'phones' ? 'phones' + s : 'flick' + s, now); if (kind === 'twid') st.twidKnob = KNOBS[5] },   // debug: hold a gesture
+        if (kind === 'point' || kind === 'xcut') { st.ev = { kind, s, b0: kind === 'xcut' ? Math.ceil(beats / 4) * 4 : beats, len: kind === 'xcut' ? 4 : 1e9 };   /* crossfader cut: exactly one bar, starting on the next bar line */ setHand(s, kind === 'xcut' ? 'fader' : kind + s); return } st.ev = { kind, s: both ? 'LR' : s, b0: beats, len: 1e9 }; if (both) { setHand('L', kind + 'L', now); setHand('R', kind + 'R', now) } else if (kind === 'fflick') setHand(s, 'fflick' + s, now); else setHand(s, kind === 'twid' ? 'twid' : kind === 'pump' ? 'air' + s : kind === 'phones' ? 'phones' + s : 'flick' + s, now); if (kind === 'twid') st.twidKnob = KNOBS[5] },   // debug: hold a gesture
       debugSet(o) { Object.assign(st, o) }, releaseEv() { if (st.ev) st.ev.len = 0 },   // debug: e.g. {cT:1, cW:1}
       state: () => ({ ev: st.ev && st.ev.kind, move: st.move, pair: st.pair.slice(), energy: +st.eSm.toFixed(2), spin: !!st.spin }),
       handWorld(s) { return bones[(s === 'L' ? 'Left' : 'Right') + 'Hand'].getWorldPosition(new T.Vector3()) }
