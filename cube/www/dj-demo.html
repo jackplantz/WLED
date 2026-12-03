@@ -241,12 +241,6 @@ gl_FragColor=vec4(c,1.);}`;
       cyl(.017, .01, glowM(0x1fd36b), bx, TOP + .096, .215, 20); cyl(.017, .01, glowM(0xffa200), bx, TOP + .096, .26, 20);
       rbox(.012, .12, .003, .004, glowM(0x111114), x - .14 * k, TOP + .091, .34); cyl(.008, .02, silver, x - .14 * k, TOP + .1, .33, 10);
     }
-    // two cables from the back of the mixer, over the slab to its right end, down beside the post and out along the floor
-    for (const [dx, dz] of [[0, 0], [.022, .012]]) {
-      const pts = [V3(.03 + dx, TOP + .045, MIX[1] + .2), V3(.06 + dx, TOP + .006, MIX[1] + .235), V3(.3 + dx, TOP + .006, .63 + dz), V3(.55, TOP + .006, .64 + dz), V3(.605 + dx * .5, TOP - .01, .62 + dz),
-        V3(.62 + dx * .5, TOP * .55, .615 + dz), V3(.63 + dx * .5, .06, .62 + dz), V3(.66 + dx, .006, .66 + dz), V3(.85 + dx, .006, .74 + dz)];
-      const tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'catmullrom', .3), 90, .0045, 8, false), gearM); booth.add(tube);
-    }
     // soft dark patch on the floor under the booth (darkens the floor glow)
     const sh = new T.Mesh(new T.PlaneGeometry(2.0, 1.2), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u;void main(){float d=length(u*vec2(1.,1.1));gl_FragColor=vec4(0.,0.,0.,.55*smoothstep(1.,.3,d));}` }));
     sh.rotation.x = -Math.PI / 2; sh.position.set(0, .004, SC); booth.add(sh);
