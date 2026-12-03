@@ -3606,7 +3606,7 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
       e.preventDefault(); e.stopPropagation(); snap(); const c = +t.dataset.th; cfg.ct[c] = Math.max(.05, Math.min(.95, Math.round((cfg.ct[c] + d * .05) * 100) / 100)); emit(true); commit() }, true);
     st.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('.cj-th'); if (!t) return; snap(); cfg.ct[+t.dataset.th] = .5; emit(true); commit() });
     function corners(now) {
-      const pts = !st.classList.contains('lfo-dimw') && o.corners ? o.corners() : null;
+      const pts = (!st.classList.contains('lfo-dimw') || drag) && o.corners ? o.corners() : null;   // with the wires hidden the corners still take a cable while one is being dragged
       for (let c = 0; c < 8; c++) {
         const j = cj[c], t = cth[c], wired = hasIn(DSTC + c), on = !!(pts && pts[c]);
         j.classList.toggle('on', on); t.classList.toggle('on', on && wired); j.classList.toggle('wired', wired);
@@ -3757,12 +3757,13 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
       if (k === 2) { const sw = cfg.p.w * .25; for (let jj = Math.floor(b0 * 2) - 1; jj <= Math.floor(b1 * 2); jj++) { const t = jj * .5 + ((jj & 1) ? sw : 0); if (t > b0 && t <= b1) return t } return null }
       const n1 = Math.floor(b1); if (n1 <= b0) return null; const m = ((n1 % 4) + 4) % 4; return (k === 0 ? m === 0 || m === 2 : m === 1 || m === 3) ? n1 : null;
     }
-    function ticks(x, W, Hh, d) {
-      const n = Math.min(bhist.length, Math.floor(W / (1.5 * d))), last = [-1e9, -1e9, -1e9];   // beats can jitter backwards; each hit is drawn once
+    const SPX = 3;   // px per sample: twice the old 1.5, so the graphs show half the time, scrolling twice as fast (Jack, Dec 2)
+    function ticks(x, W, Hh, d, hats) {
+      const n = Math.min(bhist.length, Math.floor(W / (SPX * d))), last = [-1e9, -1e9, -1e9];   // beats can jitter backwards; each hit is drawn once
       x.globalAlpha = .35; x.lineWidth = d;
       for (let i = 1; i < n; i++) { const b0 = bhist[bhist.length - n + i - 1], b1 = bhist[bhist.length - n + i]; if (!(b1 > b0)) continue;
-        for (let k = 0; k < 3; k++) { if (!((cfg.p.d >> k) & 1)) continue; const t = hitIn(b0, b1, k); if (t == null || t <= last[k] + 1e-6) continue; last[k] = t;
-          const px = W - (n - i) * 1.5 * d; x.globalAlpha = k === 2 ? .2 : .4; x.strokeStyle = DRC[k]; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, Hh); x.stroke() } }
+        for (let k = 0; k < 3; k++) { if (!((cfg.p.d >> k) & 1) || (k === 2 && !hats)) continue; const t = hitIn(b0, b1, k); if (t == null || t <= last[k] + 1e-6) continue; last[k] = t;
+          const px = W - (n - i) * SPX * d; x.globalAlpha = k === 2 ? .2 : .4; x.strokeStyle = DRC[k]; x.beginPath(); x.moveTo(px, 0); x.lineTo(px, Hh); x.stroke() } }
       x.globalAlpha = 1;
     }
     function graphs() {
@@ -3770,8 +3771,8 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
       st.querySelectorAll('.lfo-g').forEach(g => {
         const c = g.querySelector('canvas'), x = c.getContext('2d'), W = c.width, Hh = c.height; x.clearRect(0, 0, W, Hh);
         x.strokeStyle = '#1C1C20'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, Hh / 2); x.lineTo(W, Hh / 2); x.stroke();
-        if (cfg.p.d && g.dataset.g !== 'p') ticks(x, W, Hh, d);   // drum hits are not drawn on the pulse graph
-        const line = (h, col, map) => { if (!h || !h.length) return; x.strokeStyle = col; x.lineWidth = 1.5 * d; x.lineJoin = 'round'; x.beginPath(); const n = Math.min(h.length, Math.floor(W / (1.5 * d))); for (let i = 0; i < n; i++) { const px = W - (n - i) * 1.5 * d, py = map(h[h.length - n + i]); i ? x.lineTo(px, py) : x.moveTo(px, py) } x.stroke() };
+        if (cfg.p.d) ticks(x, W, Hh, d, g.dataset.g === 'p');   // drum hits behind the lines; hats only on the pulse graph (Jack, Dec 2)
+        const line = (h, col, map) => { if (!h || !h.length) return; x.strokeStyle = col; x.lineWidth = 1.5 * d; x.lineJoin = 'round'; x.beginPath(); const n = Math.min(h.length, Math.floor(W / (SPX * d))); for (let i = 0; i < n; i++) { const px = W - (n - i) * SPX * d, py = map(h[h.length - n + i]); i ? x.lineTo(px, py) : x.moveTo(px, py) } x.stroke() };
         if (g.dataset.g === 'p') {
           const top = 22 * d, bot = Hh - 8 * d, mid = v => (top + bot) / 2 - v * (bot - top) / 2;
           line(phist, '#fff', v => bot - v * (bot - top));
