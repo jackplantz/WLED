@@ -3,7 +3,7 @@
 
   <p>Everything that moves a knob by itself lives on the left side of the workspace: a stack of LFOs, a tempo row with a pulse graph, and mixers. You connect them with cables to knobs, to each other, or to the corners of the cube.</p>
   <aside class="note"><b>note</b> The LFO stack, mixers, wires and the pad drawing are big-screen only. Phones and upright tablets use the compact layout without them.</aside>
-  <figure class="shot"><img src="img/workspace.jpg" alt="The full workspace with LFO stack on the left, cube in the center, knobs on the right"><figcaption>Left: LFOs, tempo row, pulse graph, mixers. Right: knobs that receive the cables.</figcaption></figure>
+  <figure class="shot"><img src="img/lfo_open.jpg" alt="The full workspace with LFO stack on the left, cube in the center, knobs on the right"><figcaption>Left: LFOs, tempo row, pulse graph, mixers. Right: knobs that receive the cables.</figcaption></figure>
 
   <h2>LFO rows</h2>
   <p>An LFO is a knob that turns itself. Press <b class="ui">+ LFO</b> to add one. You can have up to 6. Their colors, in order: cyan, magenta, yellow, green, orange, purple. Cables take the color of their source.</p>
@@ -18,7 +18,6 @@
     <tr><th>×</th><td>Removes this LFO.</td></tr>
   </table>
   <aside class="tip"><b>tip</b> LFOs are synced to the BPM and never reset, so they keep their phase. Change tempo and they follow without a hiccup.</aside>
-  <figure class="shot"><img src="img/lfo_open.jpg" alt="An open LFO row"><figcaption>One LFO row, open.</figcaption></figure>
 
   <h2>The pulse row</h2>
   <p>The tempo row is the beat's home. Its pulse is a shape that fires on the beat and can be wired like an LFO.</p>
@@ -58,7 +57,6 @@
     <li>A mixer's color is the average of the colors wired into it.</li>
   </ul>
 
-  <div class="pb"></div>
 
   <h2>Cables</h2>
   <ol class="steps">
@@ -132,7 +130,6 @@
   <h2>Where it runs</h2>
   <p>The engine runs on the cube, in the firmware. The page runs an identical JavaScript twin and mirrors it. So the cube keeps modulating with the laptop closed. Behind the scenes it is sent as JSON: <code>{"cube":{"lfo":[…],"pls":{…},"pt":[[src,dst]],"mix":[…]}}</code>.</p>
 
-  <div class="pb"></div>
 
   <h2>Recipes</h2>
 

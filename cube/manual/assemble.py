@@ -16,7 +16,7 @@ body = re.sub(r'<span class="sn">\d+</span>', renum, body)
 
 # contents
 toc = []
-for m in re.finditer(r'<section class="sec[^"]*" id="s-([a-z-]+)">\s*(?:<div class="welcome-top">)?.*?(?:<span class="sn">(\d+)</span><h1>(.*?)</h1>|<p class="big">(.*?)</p>)', body, re.S):
+for m in re.finditer(r'<section class="sec[^"]*" id="s-([a-z-]+)">\s*(?:<div class="welcome-top">)?.*?(?:<span class="sn[^"]*">(\d+|<svg.*?</svg>)</span><h1>(.*?)</h1>|<p class="big">(.*?)</p>)', body, re.S):
     num = m.group(2) or '01'; title = m.group(3) or m.group(4)
     toc.append(f'<div><span class="n">{num}</span><span class="t">{title}</span></div>')
 body = body.replace('<!--TOC-->', ''.join(toc))
@@ -47,6 +47,7 @@ body = re.sub(r'src="(img/[^"]+)"', img, body)
 fonts = (f"@font-face{{font-family:Jura;src:url({b64(UP+'jura.woff','font/woff')}) format('woff');font-weight:100 400}}"
          f"@font-face{{font-family:Tomorrow;src:url({b64(UP+'tmrw.woff','font/woff')}) format('woff');font-weight:100 400}}"
          f"@font-face{{font-family:GeistMono;src:url({b64(UP+'gmono.woff','font/woff')}) format('woff');font-weight:100 400}}"
+         f"@font-face{{font-family:'IM Fell';src:url({b64(os.path.join(D,'fonts/IMFeENit28P.ttf'),'font/ttf')}) format('truetype')}}"
          f"@font-face{{font-family:'DM Sans';src:url({b64('/usr/share/fonts/truetype/google-fonts/ofl/dmsans/DMSans[opsz,wght].ttf','font/ttf')}) format('truetype');font-weight:100 1000}}")
 css = open(os.path.join(D, 'manual.css')).read()
 page = f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CUBE³ ENGINE · Manual</title><style>{fonts}{css}</style></head><body>{body}</body></html>'

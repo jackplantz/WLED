@@ -58,7 +58,7 @@ figcaption{font:300 7.6pt/1.4 GeistMono,monospace;letter-spacing:.1em;text-trans
 .links li span{display:block;color:var(--dim);font-size:8pt}
 /* per-section accent */
 #s-welcome{--sc:var(--c)}#s-getting-started{--sc:var(--m)}#s-cue{--sc:var(--y)}#s-making{--sc:var(--p)}#s-signal{--sc:var(--g)}
-#s-pad{--sc:var(--r)}#s-settings{--sc:var(--o)}#s-saving{--sc:var(--c)}#s-test{--sc:var(--m)}#s-tech{--sc:var(--p)}#s-lore{--sc:var(--y)}
+#s-pad{--sc:var(--r)}#s-examples{--sc:var(--o)}#s-settings{--sc:var(--o)}#s-saving{--sc:var(--c)}#s-test{--sc:var(--m)}#s-tech{--sc:var(--p)}#s-lore{--sc:var(--y)}
 /* cover */
 .cover{page:cover;width:8.5in;height:11in;background:#000;color:#fff;position:relative;overflow:hidden;break-after:page}
 .cover .ttl{position:absolute;left:0;right:0;top:0.95in;text-align:center}
@@ -70,8 +70,10 @@ figcaption{font:300 7.6pt/1.4 GeistMono,monospace;letter-spacing:.1em;text-trans
 .cover .art img{width:100%;height:100%;object-fit:cover;object-position:50% 52%}
 .cover .foot{position:absolute;left:0.7in;right:0.7in;bottom:0.45in;display:flex;justify-content:space-between;font:300 7.4pt/1 GeistMono,monospace;letter-spacing:.2em;color:#8E8E93;text-transform:uppercase}
 /* welcome page header with wiring diagram top right */
-.welcome-top{display:grid;grid-template-columns:1fr 2.55in;gap:14pt;align-items:start;margin-bottom:10pt}
-.welcome-top .big{font:200 44pt/0.95 Jura,sans-serif;letter-spacing:.16em;margin:0 0 10pt}
+.welcome-top{display:grid;grid-template-columns:1fr 3.35in;gap:22pt;align-items:start;margin-bottom:6pt}
+.welcome-top .big{font:200 44pt/0.95 Jura,sans-serif;letter-spacing:.16em;margin:0 0 14pt;padding-bottom:10pt;border-bottom:1.2pt solid var(--ink)}
+.welcome-top h2{margin-top:0}
+.welcome-top figure{margin:4pt 0 0}
 .welcome-top .wire svg{width:100%;height:auto}
 .specs{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:1.2pt solid var(--ink);border-bottom:0.6pt solid var(--line);margin:8pt 0 12pt}
 .specs div{padding:5pt 8pt 5pt 0}
@@ -89,9 +91,24 @@ figcaption{font:300 7.6pt/1.4 GeistMono,monospace;letter-spacing:.1em;text-trans
 .lore h2{border-top-color:#2a2a30;color:#fff}
 .lore .drop::first-letter{font:200 34pt/0.9 Jura,sans-serif;float:left;margin:2pt 6pt 0 0;color:var(--y)}
 .lore .poem{font:300 11pt/1.7 Jura,sans-serif;letter-spacing:.06em;margin:12pt 0 12pt 18pt;color:#fff}
-.lore .endpage{break-before:page;height:9.67in;display:flex;align-items:flex-end;justify-content:center}
+.lore .endpage{break-before:page;height:9.67in;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .lore .endlines{margin:0 0 .2in;text-align:center;font:200 17pt/1.9 Jura,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff}
 .lore .endlines span{display:block}
 .lore a{border-color:var(--y)}
 .lore figure.dg svg *[stroke="#111"]{stroke:#E8E8EC}
 #s-welcome ul.dots li{margin:0 0 2pt;line-height:1.35}#s-welcome p{margin:0 0 6pt}#s-welcome h2{margin-top:10pt}
+figure.shot.phone img{max-height:4.3in;width:auto;max-width:100%;display:block;margin:0 auto;border:0;border-radius:0}figure.shot.phone{break-inside:avoid}
+
+/* lore: ghost icon, colored squares, support status, proverb, photo album */
+.sh .sn.ghost{line-height:0;align-self:end}.sh .sn.ghost svg{width:58pt;height:58pt;display:block}
+.lore h2:nth-of-type(7n+1)::before{color:var(--c)}.lore h2:nth-of-type(7n+2)::before{color:var(--m)}.lore h2:nth-of-type(7n+3)::before{color:var(--y)}.lore h2:nth-of-type(7n+4)::before{color:var(--p)}.lore h2:nth-of-type(7n+5)::before{color:var(--g)}.lore h2:nth-of-type(7n+6)::before{color:var(--o)}.lore h2:nth-of-type(7n+7)::before{color:var(--r)}
+aside.status{border:1.2pt solid var(--r);border-radius:8pt;padding:8pt 12pt;margin:8pt 0 14pt;break-inside:avoid;color:#E8E8EC}
+aside.status b{display:block;font:300 7.6pt/1 GeistMono,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--r);margin-bottom:5pt;font-weight:300}
+.lore p.poem{font:400 17pt/1.55 'IM Fell',serif;font-style:normal;letter-spacing:.01em;text-transform:none;margin:16pt 0 18pt 24pt;color:#F4EBD6;break-inside:avoid;page-break-inside:avoid}
+.lore .album{display:grid;grid-template-columns:repeat(6,1fr);gap:8pt;width:100%;margin-top:4pt}
+.lore .album img{width:100%;object-fit:cover;border-radius:6pt;display:block}
+.lore .album .a1,.lore .album .a2,.lore .album .a3{grid-column:span 2;height:2.95in}
+.lore .album .a4,.lore .album .a5{grid-column:span 3;height:3.3in}
+.lore .album .a5{object-position:50% 40%}
+.lore .sh .sn.ghost{color:#E8E8EC}.toc .n svg{width:16pt;height:16pt;vertical-align:-4pt;color:var(--ink)}
+figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 auto}

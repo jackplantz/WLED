@@ -10,7 +10,7 @@ def posts(): return [l.rstrip("\n") for l in open("posts.log",errors="replace")]
 with sync_playwright() as p:
   b=p.chromium.launch(); errs=[]
   pg=b.new_page(viewport={'width':1400,'height':900}); pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(pathlib.Path('cube/www/cube2-demo.html').resolve().as_uri()); pg.wait_for_timeout(2500)
+  pg.goto(pathlib.Path('cube/www/CUBE_3Engine-demo.html').resolve().as_uri()); pg.wait_for_timeout(2500)
   names=pg.eval_on_selector_all('#folders .tile[data-script]','e=>e.map(x=>x.dataset.script)')
   ok(len(names)==4,"demo page lists the 4 bundled test scripts: %s"%names)
   pg.close()

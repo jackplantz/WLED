@@ -228,5 +228,17 @@
    "url": "https://docs.platformio.org/en/latest/",
    "note": "Docs for the embedded build toolchain."
   }
+ ],
+ "examples": [
+  {
+   "title": "Sweetwater: Guide to LFO modulation",
+   "url": "https://www.sweetwater.com/insync/a-simple-guide-to-modulation-lfo/",
+   "note": "Plain-language intro to what an LFO does."
+  },
+  {
+   "title": "Moog: Synthesizing, Lesson 5 (video)",
+   "url": "https://www.youtube.com/watch?v=te1ZyIjKpeE",
+   "note": "Moog's video on LFOs, modulation and randomness."
+  }
  ]
 }

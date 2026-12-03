@@ -1,0 +1,80 @@
+<section class="sec" id="s-examples">
+  <header class="sh"><span class="sn">07</span><h1>EXAMPLES</h1><span class="sk">three saved looks, taken apart cable by cable</span></header>
+
+  <p>Every look here is a stock Cube effect plus cables. There's no new code in any of them, just knobs, a palette, and modulation patched on top. Load one, then follow its cables on screen while you read. To build your own, start from the same effect and add one cable at a time.</p>
+  <aside class="tip"><b>tip</b> Turn <b class="ui">SHOW WIRES</b> on and <b class="ui">EXPAND</b> the LFO stack before you start, or you'll be reading about cables you can't see.</aside>
+
+  <h2>01 · ENGINE</h2>
+  <p>ENGINE is the startup look and it lives in the <b class="ui">SIMPLE</b> folder. It's built on <b>Plane Sweep</b>: a slab of light that slides through the cube. The cables make the slab wobble, swell on the drums, and throw sparkles off two corners.</p>
+  <figure class="shot"><img src="img/ex_engine.jpg" alt="ENGINE playing, with two LFOs, the pulse and their cables into TILT, DIRECTION, THICKNESS and two corners"><figcaption>ENGINE: magenta LFO into the cyan LFO's FREQ, cyan into TILT and DIRECTION, pulse into THICKNESS, drums into corners 1 and 7.</figcaption></figure>
+  <table class="kv">
+    <tr><th>effect</th><td>Plane Sweep · TILT 139 · THICKNESS 166 · DIRECTION 122 · TRAIL 255 · <b class="ui">BOUNCE</b> on</td></tr>
+    <tr><th>colors</th><td>SODIUM palette, black through deep orange</td></tr>
+    <tr><th>tempo</th><td>TIMING 1/2T · pulse shape SPIKE at full amount · <b class="ui">KICK</b> and <b class="ui">SNARE</b> on</td></tr>
+    <tr><th>touch</th><td>SPARKLE · SPREAD 53 · DENSITY 83 · TWINKLE 175 · FADE 180</td></tr>
+  </table>
+  <h3>The cables</h3>
+  <table class="kv">
+    <tr><th>magenta LFO → cyan FREQ</th><td>A slow sine (1/2T, AMP 44) speeds the second LFO up and slows it down. The wobble never settles into a loop you can count.</td></tr>
+    <tr><th>cyan LFO → TILT, DIRECTION</th><td>A fast sine (1/8T, AMP 67) rocks the slab's angle and its travel together, so the plane breathes instead of marching.</td></tr>
+    <tr><th>pulse → THICKNESS</th><td>Each spike fattens the slab for a moment, then it thins back down.</td></tr>
+    <tr><th>KICK → corner 1</th><td>Every kick fires a sparkle at the controller corner. That corner's threshold is turned down to 0.2, so even soft kicks fire it.</td></tr>
+    <tr><th>SNARE → corner 7</th><td>Every snare fires a sparkle at the opposite top corner. The two corners answer each other across the cube.</td></tr>
+  </table>
+  <h3>Build it yourself</h3>
+  <ol class="steps">
+    <li>Pick Plane Sweep, set the four knobs and turn on <b class="ui">BOUNCE</b>. Drag SODIUM from the color drawer onto it.</li>
+    <li>Add two LFOs. Set the first to 1/2T and the second to 1/8T.</li>
+    <li>Drag the first LFO's jack onto the second LFO's <b class="ui">FREQ</b> knob. Drag the second LFO's jack onto <b class="ui">TILT</b>, then again onto <b class="ui">DIRECTION</b>.</li>
+    <li>Set TIMING to 1/2T, pick the spike shape, and cable the pulse into <b class="ui">THICKNESS</b>.</li>
+    <li>Turn on <b class="ui">KICK</b> and <b class="ui">SNARE</b>. Drag the KICK jack to corner 1 and the SNARE jack to corner 7. Lower corner 1's little fader.</li>
+    <li>Pick SPARKLE in TOUCH and set its knobs. <b class="ui">SAVE</b>.</li>
+  </ol>
+
+  <h2>02 · EDGE MODES</h2>
+  <p><b>Edge Modes</b> treats every edge like a plucked string. This version adds two LFOs running at very different speeds: one slowly bends the sound of the strings over two bars, the other turns the whole palette around the color wheel on every beat.</p>
+  <figure class="shot"><img src="img/ex_edge.jpg" alt="EDGE MODES with a slow magenta LFO into BEATING and a cyan LFO into HUE"><figcaption>EDGE MODES: the slow magenta LFO into BEATING, the quick cyan LFO into HUE.</figcaption></figure>
+  <table class="kv">
+    <tr><th>effect</th><td>Edge Modes · PLUCK STRENGTH 150 · SPREAD 2 · HARMONICS 23 · BEATING 74 · <b class="ui">PLUCK ON BEAT</b> on</td></tr>
+    <tr><th>colors</th><td>SYNTHWAVE palette, deep violet through pink to yellow</td></tr>
+    <tr><th>tempo</th><td>TIMING 1/4, one pluck per beat · pulse shape BOUNCE</td></tr>
+  </table>
+  <h3>The cables</h3>
+  <table class="kv">
+    <tr><th>magenta LFO → BEATING</th><td>A sine at 2/1, one cycle every two bars, at AMP 61. BEATING mixes a second harmonic into each string, so the shimmer swells and settles over a phrase.</td></tr>
+    <tr><th>cyan LFO → HUE</th><td>A sine at 1/4, one cycle per beat, at a gentle AMP 20. HUE turns every color at once, so each pluck lands a little warmer or cooler than the one before.</td></tr>
+  </table>
+  <p>What it shows: put a slow LFO on a knob that changes character, and a fast one on color. The slow one shapes the phrase and the fast one keeps it alive. A cable into HUE is the cheapest way to make any look feel less static.</p>
+  <h3>Build it yourself</h3>
+  <ol class="steps">
+    <li>Pick Edge Modes, set the knobs, and turn on <b class="ui">PLUCK ON BEAT</b>. Give it SYNTHWAVE.</li>
+    <li>Add two LFOs: one at 2/1 with AMP around 60, one at 1/4 with AMP around 20.</li>
+    <li>Cable the slow one into <b class="ui">BEATING</b> and the fast one into the <b class="ui">HUE</b> knob under MASTER and ACCENT.</li>
+    <li>Watch the faint lines on BEATING to see how far the cable pushes it. Raise or lower AMP to taste, then <b class="ui">SAVE</b>.</li>
+  </ol>
+
+  <h2>03 · PENDULUM WAVE</h2>
+  <p><b>Pendulum Wave</b> swings a dot along every edge, each at a slightly different speed, so they drift apart and line up again. Here one LFO steers both the color and the moment they realign, and the whole drum kit drives the spread.</p>
+  <figure class="shot"><img src="img/ex_pend.jpg" alt="PENDULUM WAVE with a cyan LFO into HUE and REALIGN, the pulse into SPREAD, and a mixer"><figcaption>PENDULUM WAVE: one cyan LFO into two knobs, the pulse into SPREAD, and a mixer waiting to be used.</figcaption></figure>
+  <table class="kv">
+    <tr><th>effect</th><td>Pendulum Wave · REALIGN 51 · TRAIL 110 · DOT SIZE 60 · SPREAD 0</td></tr>
+    <tr><th>colors</th><td>PANTONE palette, hot pink through yellow to violet</td></tr>
+    <tr><th>tempo</th><td>Pulse shape BOUNCE at about three quarters · <b class="ui">KICK</b>, <b class="ui">SNARE</b> and <b class="ui">HATS</b> all on</td></tr>
+  </table>
+  <h3>The cables</h3>
+  <table class="kv">
+    <tr><th>cyan LFO → HUE, REALIGN</th><td>One sine at 1/4 feeds two knobs. REALIGN sets how many beats pass before the dots line up again. As the color turns, that cycle stretches and shrinks, so color and motion move as one gesture.</td></tr>
+    <tr><th>pulse → SPREAD</th><td>SPREAD is set to 0, so with no drums the dots stay tight. Every kick, snare and hat bounces them apart for a moment.</td></tr>
+    <tr><th>KICK, LFO → mixer</th><td>The first mixer already sums the kick and the LFO, but its output isn't cabled anywhere yet. Drag it into a knob, TRAIL for example, to hear the two together.</td></tr>
+  </table>
+  <p>What it shows: one source can feed many inputs, the pulse can carry the whole drum kit, and a mixer is the place to combine sources before they reach a knob.</p>
+  <h3>Build it yourself</h3>
+  <ol class="steps">
+    <li>Pick Pendulum Wave, set the knobs and give it PANTONE. Leave SPREAD at 0.</li>
+    <li>Add an LFO at 1/4. Drag its jack onto <b class="ui">HUE</b>, then again onto <b class="ui">REALIGN</b>.</li>
+    <li>Pick the bounce shape, turn on all three drums, and cable the pulse into <b class="ui">SPREAD</b>.</li>
+    <li>Press <b class="ui">+ MIXER</b>. Cable KICK into its first input and the LFO into its second. Then cable the mixer's output wherever you like, and <b class="ui">SAVE</b>.</li>
+  </ol>
+
+  <div class="links"><h3>further</h3><!--LINKS:examples--></div>
+</section>

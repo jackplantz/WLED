@@ -1,2 +1,81 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 418" width="420" height="418" font-family="Geist Mono, monospace"><title>wiring</title><style>.t{font-family:"Geist Mono",monospace}.n{font-family:Jura,sans-serif;font-weight:300}g{stroke-linejoin:round;stroke-linecap:round}</style><g stroke-linejoin="round" stroke-linecap="round"><line x1="62" y1="270" x2="155.5" y2="202" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="155.5" y1="202" x2="325.5" y2="202" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="325.5" y1="202" x2="232" y2="270" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="232" y1="270" x2="62" y2="270" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="62" y1="100" x2="155.5" y2="32" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="155.5" y1="32" x2="325.5" y2="32" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="325.5" y1="32" x2="232" y2="100" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="232" y1="100" x2="62" y2="100" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="62" y1="270" x2="62" y2="100" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="155.5" y1="202" x2="155.5" y2="32" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="325.5" y1="202" x2="325.5" y2="32" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="232" y1="270" x2="232" y2="100" fill="none" stroke="#9A9AA0" stroke-width="1"/><line x1="60.47" y1="267.9" x2="153.97" y2="199.9" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 3"/><line x1="63.53" y1="272.1" x2="157.03" y2="204.1" fill="none" stroke="#D4B000" stroke-width="2"/><line x1="155.5" y1="199.4" x2="325.5" y2="199.4" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 3"/><line x1="155.5" y1="204.6" x2="325.5" y2="204.6" fill="none" stroke="#FF7A1A" stroke-width="2"/><line x1="327.03" y1="204.1" x2="233.53" y2="272.1" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 3"/><line x1="323.97" y1="199.9" x2="230.47" y2="267.9" fill="none" stroke="#9B5CFF" stroke-width="2"/><line x1="229.4" y1="270" x2="229.4" y2="100" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 3"/><line x1="234.6" y1="270" x2="234.6" y2="100" fill="none" stroke="#2FD36B" stroke-width="2"/><line x1="59.4" y1="270" x2="59.4" y2="100" fill="none" stroke="#8B5A2B" stroke-width="2"/><line x1="64.6" y1="270" x2="64.6" y2="100" fill="none" stroke="#FF7A1A" stroke-width="2"/><line x1="62" y1="97.4" x2="232" y2="97.4" fill="none" stroke="#8B5A2B" stroke-width="2"/><line x1="62" y1="102.6" x2="232" y2="102.6" fill="none" stroke="#2FD36B" stroke-width="2"/><line x1="327.03" y1="34.1" x2="233.53" y2="102.1" fill="none" stroke="#8B5A2B" stroke-width="2"/><line x1="323.97" y1="29.9" x2="230.47" y2="97.9" fill="none" stroke="#9B5CFF" stroke-width="2"/><line x1="155.5" y1="29.4" x2="325.5" y2="29.4" fill="none" stroke="#8B5A2B" stroke-width="2"/><line x1="155.5" y1="34.6" x2="325.5" y2="34.6" fill="none" stroke="#D4B000" stroke-width="2"/><line x1="152.9" y1="202" x2="152.9" y2="32" fill="none" stroke="#D4B000" stroke-width="2"/><line x1="158.1" y1="202" x2="158.1" y2="32" fill="none" stroke="#FF7A1A" stroke-width="2"/><line x1="322.9" y1="202" x2="322.9" y2="32" fill="none" stroke="#D4B000" stroke-width="2"/><line x1="328.1" y1="202" x2="328.1" y2="32" fill="none" stroke="#9B5CFF" stroke-width="2"/><line x1="62" y1="267.4" x2="232" y2="267.4" fill="none" stroke="#9B5CFF" stroke-width="2"/><line x1="62" y1="272.6" x2="232" y2="272.6" fill="none" stroke="#2FD36B" stroke-width="2"/><line x1="60.47" y1="97.9" x2="153.97" y2="29.9" fill="none" stroke="#2FD36B" stroke-width="2"/><line x1="63.53" y1="102.1" x2="157.03" y2="34.1" fill="none" stroke="#FF7A1A" stroke-width="2"/><circle cx="62" cy="270" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="49.38" cy="281.39" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="49.38" y="284.39" text-anchor="middle" font-size="8.5" letter-spacing="0">1</text><circle cx="155.5" cy="202" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="151.5" cy="221" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="151.5" y="224" text-anchor="middle" font-size="8.5" letter-spacing="0">2</text><circle cx="325.5" cy="202" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="341.35" cy="208.14" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="341.35" y="211.14" text-anchor="middle" font-size="8.5" letter-spacing="0">3</text><circle cx="232" cy="270" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="237.2" cy="286.18" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="237.2" y="289.18" text-anchor="middle" font-size="8.5" letter-spacing="0">4</text><circle cx="62" cy="100" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="46.15" cy="93.86" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="46.15" y="96.86" text-anchor="middle" font-size="8.5" letter-spacing="0">5</text><circle cx="155.5" cy="32" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="150.3" cy="15.82" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="150.3" y="18.82" text-anchor="middle" font-size="8.5" letter-spacing="0">6</text><circle cx="325.5" cy="32" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="338.12" cy="20.61" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="338.12" y="23.61" text-anchor="middle" font-size="8.5" letter-spacing="0">7</text><circle cx="232" cy="100" r="2.6" fill="#fff" stroke="#111" stroke-width="1"/><circle cx="242.2" cy="86.4" r="7.5" fill="none" stroke="#111" stroke-width="1.25"/><text class="t" x="242.2" y="89.4" text-anchor="middle" font-size="8.5" letter-spacing="0">8</text><line x1="62" y1="278" x2="62" y2="306" fill="none" stroke="#111" stroke-width="1"/><text class="t" x="62" y="320" text-anchor="middle" font-size="8.5" letter-spacing="1" fill="#111">CONTROLLER</text><text class="t" x="62" y="331" text-anchor="middle" font-size="7" letter-spacing="0.3" fill="#9A9AA0">CORNER 1</text><line x1="60" y1="359" x2="90" y2="359" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="4 3"/><text class="t" x="98" y="362" text-anchor="start" font-size="8" letter-spacing="1" fill="#111">W1</text><text class="t" x="118" y="362" text-anchor="start" font-size="7.5" letter-spacing="0.3" fill="#9A9AA0">1-2-3-4-8</text><line x1="60" y1="379" x2="90" y2="379" fill="none" stroke="#8B5A2B" stroke-width="2"/><text class="t" x="98" y="382" text-anchor="start" font-size="8" letter-spacing="1" fill="#111">W2</text><text class="t" x="118" y="382" text-anchor="start" font-size="7.5" letter-spacing="0.3" fill="#9A9AA0">1-5-8-7-6</text><line x1="60" y1="399" x2="90" y2="399" fill="none" stroke="#D4B000" stroke-width="2"/><text class="t" x="98" y="402" text-anchor="start" font-size="8" letter-spacing="1" fill="#111">W3</text><text class="t" x="118" y="402" text-anchor="start" font-size="7.5" letter-spacing="0.3" fill="#9A9AA0">1-2-6-7-3</text><line x1="230" y1="359" x2="260" y2="359" fill="none" stroke="#9B5CFF" stroke-width="2"/><text class="t" x="268" y="362" text-anchor="start" font-size="8" letter-spacing="1" fill="#111">W4</text><text class="t" x="288" y="362" text-anchor="start" font-size="7.5" letter-spacing="0.3" fill="#9A9AA0">1-4-3-7-8</text><line x1="230" y1="379" x2="260" y2="379" fill="none" stroke="#2FD36B" stroke-width="2"/><text class="t" x="268" y="382" text-anchor="start" font-size="8" letter-spacing="1" fill="#111">W5</text><text class="t" x="288" y="382" text-anchor="start" font-size="7.5" letter-spacing="0.3" fill="#9A9AA0">1-4-8-5-6</text><line x1="230" y1="399" x2="260" y2="399" fill="none" stroke="#FF7A1A" stroke-width="2"/><text class="t" x="268" y="402" text-anchor="start" font-size="8" letter-spacing="1" fill="#111">W6</text><text class="t" x="288" y="402" text-anchor="start" font-size="7.5" letter-spacing="0.3" fill="#9A9AA0">1-5-6-2-3</text><text class="t" x="10" y="53" text-anchor="start" font-size="6.5" letter-spacing="0.3" fill="#9A9AA0">EVERY EDGE CARRIES 2 WIRES</text><text class="t" x="10" y="22" text-anchor="start" font-size="8.5" letter-spacing="1" fill="#111">DATA WIRES</text><text class="t" x="10" y="33" text-anchor="start" font-size="6.5" letter-spacing="0.3" fill="#9A9AA0">W1 = WHITE (DRAWN DASHED)</text><text class="t" x="10" y="43" text-anchor="start" font-size="6.5" letter-spacing="0.3" fill="#9A9AA0">ALL START AT CORNER 1</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 470" width="520" height="470">
+<style>.n{font-family:Jura,sans-serif;font-weight:300}.t{font-family:GeistMono,"Geist Mono",monospace;font-weight:300;letter-spacing:.1em}</style>
+<line x1="62.0" y1="372.0" x2="182.0" y2="286.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="182.0" y1="286.0" x2="432.0" y2="286.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="432.0" y1="286.0" x2="312.0" y2="372.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="312.0" y1="372.0" x2="62.0" y2="372.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="62.0" y1="122.0" x2="182.0" y2="36.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="182.0" y1="36.0" x2="432.0" y2="36.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="432.0" y1="36.0" x2="312.0" y2="122.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="312.0" y1="122.0" x2="62.0" y2="122.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="62.0" y1="372.0" x2="62.0" y2="122.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="182.0" y1="286.0" x2="182.0" y2="36.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="432.0" y1="286.0" x2="432.0" y2="36.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="312.0" y1="372.0" x2="312.0" y2="122.0" stroke="#D8D8DC" stroke-width="1.2"/>
+<line x1="76.6" y1="370.1" x2="175.5" y2="299.3" stroke="#111111" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="195.0" y1="293.0" x2="419.0" y2="293.0" stroke="#111111" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="417.4" y1="287.9" x2="318.5" y2="358.7" stroke="#111111" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="319.0" y1="359.0" x2="319.0" y2="135.0" stroke="#111111" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="69.0" y1="359.0" x2="69.0" y2="135.0" stroke="#A8683A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="75.0" y1="129.0" x2="299.0" y2="129.0" stroke="#A8683A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="318.5" y1="108.7" x2="417.4" y2="37.9" stroke="#A8683A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="419.0" y1="43.0" x2="195.0" y2="43.0" stroke="#A8683A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="68.5" y1="358.7" x2="167.4" y2="287.9" stroke="#E6B800" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="189.0" y1="273.0" x2="189.0" y2="49.0" stroke="#E6B800" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="195.0" y1="29.0" x2="419.0" y2="29.0" stroke="#E6B800" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="439.0" y1="49.0" x2="439.0" y2="273.0" stroke="#E6B800" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="75.0" y1="379.0" x2="299.0" y2="379.0" stroke="#9B5CFF" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="326.6" y1="370.1" x2="425.5" y2="299.3" stroke="#9B5CFF" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="425.0" y1="273.0" x2="425.0" y2="49.0" stroke="#9B5CFF" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="425.5" y1="49.3" x2="326.6" y2="120.1" stroke="#9B5CFF" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="75.0" y1="365.0" x2="299.0" y2="365.0" stroke="#2FD36B" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="305.0" y1="359.0" x2="305.0" y2="135.0" stroke="#2FD36B" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="299.0" y1="115.0" x2="75.0" y2="115.0" stroke="#2FD36B" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="76.6" y1="120.1" x2="175.5" y2="49.3" stroke="#2FD36B" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="55.0" y1="359.0" x2="55.0" y2="135.0" stroke="#FF7A1A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="68.5" y1="108.7" x2="167.4" y2="37.9" stroke="#FF7A1A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="175.0" y1="49.0" x2="175.0" y2="273.0" stroke="#FF7A1A" stroke-width="4.6" stroke-linecap="round"/>
+<line x1="195.0" y1="279.0" x2="419.0" y2="279.0" stroke="#FF7A1A" stroke-width="4.6" stroke-linecap="round"/>
+<circle cx="62.0" cy="372.0" r="16" fill="#111"/>
+<text class="n" x="62.0" y="378.4" font-size="18" fill="#fff" text-anchor="middle">1</text>
+<circle cx="182.0" cy="286.0" r="16" fill="#111"/>
+<text class="n" x="182.0" y="292.4" font-size="18" fill="#fff" text-anchor="middle">2</text>
+<circle cx="432.0" cy="286.0" r="16" fill="#111"/>
+<text class="n" x="432.0" y="292.4" font-size="18" fill="#fff" text-anchor="middle">3</text>
+<circle cx="312.0" cy="372.0" r="16" fill="#111"/>
+<text class="n" x="312.0" y="378.4" font-size="18" fill="#fff" text-anchor="middle">4</text>
+<circle cx="62.0" cy="122.0" r="16" fill="#111"/>
+<text class="n" x="62.0" y="128.4" font-size="18" fill="#fff" text-anchor="middle">5</text>
+<circle cx="182.0" cy="36.0" r="16" fill="#111"/>
+<text class="n" x="182.0" y="42.4" font-size="18" fill="#fff" text-anchor="middle">6</text>
+<circle cx="432.0" cy="36.0" r="16" fill="#111"/>
+<text class="n" x="432.0" y="42.4" font-size="18" fill="#fff" text-anchor="middle">7</text>
+<circle cx="312.0" cy="122.0" r="16" fill="#111"/>
+<text class="n" x="312.0" y="128.4" font-size="18" fill="#fff" text-anchor="middle">8</text>
+<circle cx="319.0" cy="146.0" r="4.2" fill="#fff" stroke="#111111" stroke-width="2.4"/>
+<circle cx="206.0" cy="43.0" r="4.2" fill="#fff" stroke="#A8683A" stroke-width="2.4"/>
+<circle cx="439.0" cy="262.0" r="4.2" fill="#fff" stroke="#E6B800" stroke-width="2.4"/>
+<circle cx="335.6" cy="113.7" r="4.2" fill="#fff" stroke="#9B5CFF" stroke-width="2.4"/>
+<circle cx="166.6" cy="55.7" r="4.2" fill="#fff" stroke="#2FD36B" stroke-width="2.4"/>
+<circle cx="408.0" cy="279.0" r="4.2" fill="#fff" stroke="#FF7A1A" stroke-width="2.4"/>
+<text class="t" x="62.0" y="408.0" font-size="9" fill="#111" text-anchor="middle">CONTROLLER</text>
+<text class="t" x="516" y="16" font-size="11" fill="#8E8E93" text-anchor="end">o = END OF WIRE</text>
+<line x1="14" y1="428" x2="40" y2="428" stroke="#111111" stroke-width="4.6" stroke-linecap="round"/>
+<text class="t" x="50" y="432" font-size="12" fill="#111">W1</text>
+<text class="t" x="82" y="432" font-size="12" fill="#8E8E93">1-2-3-4-8</text>
+<line x1="184" y1="428" x2="210" y2="428" stroke="#A8683A" stroke-width="4.6" stroke-linecap="round"/>
+<text class="t" x="220" y="432" font-size="12" fill="#111">W2</text>
+<text class="t" x="252" y="432" font-size="12" fill="#8E8E93">1-5-8-7-6</text>
+<line x1="354" y1="428" x2="380" y2="428" stroke="#E6B800" stroke-width="4.6" stroke-linecap="round"/>
+<text class="t" x="390" y="432" font-size="12" fill="#111">W3</text>
+<text class="t" x="422" y="432" font-size="12" fill="#8E8E93">1-2-6-7-3</text>
+<line x1="14" y1="450" x2="40" y2="450" stroke="#9B5CFF" stroke-width="4.6" stroke-linecap="round"/>
+<text class="t" x="50" y="454" font-size="12" fill="#111">W4</text>
+<text class="t" x="82" y="454" font-size="12" fill="#8E8E93">1-4-3-7-8</text>
+<line x1="184" y1="450" x2="210" y2="450" stroke="#2FD36B" stroke-width="4.6" stroke-linecap="round"/>
+<text class="t" x="220" y="454" font-size="12" fill="#111">W5</text>
+<text class="t" x="252" y="454" font-size="12" fill="#8E8E93">1-4-8-5-6</text>
+<line x1="354" y1="450" x2="380" y2="450" stroke="#FF7A1A" stroke-width="4.6" stroke-linecap="round"/>
+<text class="t" x="390" y="454" font-size="12" fill="#111">W6</text>
+<text class="t" x="422" y="454" font-size="12" fill="#8E8E93">1-5-6-2-3</text>
+</svg>

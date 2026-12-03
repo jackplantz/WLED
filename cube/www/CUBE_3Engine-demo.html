@@ -5199,6 +5199,7 @@ function addToCue(src){const x=Object.assign(clone(src),{id:uid(),col:src.ownCol
 $('aCue').onclick=()=>{if(mode==='preview')$('liveTile').click()};
 $('aAdd').onclick=()=>{const x=curInst();if(!x)return;addCustom(x);addToCue(x)};
 window.__cueAdd=()=>addToCue(curInst());   // test hook: the old CUE button (add to the end of the cue)
+window.__shot={play:id=>{const x=show.instances.find(z=>z.id===id)||cuFind(id);if(x)playCue(x);return !!x},mk:(fx,o)=>{const i=CAT.findIndex(c=>c&&c.n&&c.n.toLowerCase().includes(fx.toLowerCase()));if(i<0)return false;const x=Object.assign(newInst(i),o||{});go(x);return x.name},wires:on=>{if(lfoUI&&lfoUI.setWiresHidden){lfoUI.setWiresHidden(!on);lfoUI.setCollapsed(!on)}},cur:()=>curInst()};   // test / screenshot hook
 $('eAdd').onclick=()=>{if(ed)addCustom(ed)};
 // send live: exactly what is being edited goes to the cube and LIVE is selected
 $('aLive').onclick=()=>{const x=Object.assign(clone(curInst()),{id:uid(),ownCol:true});x.name=baseName(x);scratch=x;playId=null;store.set('v2.play',null);setMode('live');go(x)};
@@ -6530,7 +6531,7 @@ function pickTouch(id){const x=touchTarget(),t=tOf(x);t.fx=id;store.set('v2.touc
 function setTouchK(i,v){const x=touchTarget(),t=tOf(x);t.k[i]=v;store.set('v2.touchLast',{fx:t.fx,k:t.k.slice(),pal:!!t.pal});if(inShow(x))saveSoon();
  if((!ed&&mode==='live')||(ed&&ed===playInst())){cubeTk=t.k.join();sendSoon({cube:{tk:t.k.slice()}})}touchKnobs.forEach(k=>k.draw())}
 // touch palette: accent only (false) or the full active palette (true); sent as {cube:{tpal:bool}} and saved with the item like the effect
-let cubeTpal=null;
+let cubeTpal=null,cubeTpl=null;
 function setTouchPal(v){const x=touchTarget(),t=tOf(x);t.pal=v;store.set('v2.touchLast',{fx:t.fx,k:t.k.slice(),pal:v});if(inShow(x))saveSoon();
  if((!ed&&mode==='live')||(ed&&ed===playInst()))syncTouch(ed||x);markTpal()}
 function markTpal(){const a=$('tpalA');if(!a)return;const v=!!tOf(touchTarget()).pal;a.setAttribute('aria-pressed',!v);$('tpalP').setAttribute('aria-pressed',v);
@@ -6554,6 +6555,7 @@ function touchAcc(){return touchAccOf(touchTarget())}
 async function syncTouch(x){if(!connected||!hasCube)return;const t=tOf(x),d=touchDef(t.fx);
  sendSoon({cube:{tdur:d.dur[1]}});   // AI: corner cables fire a touch this long
  if(cubeTpal!==!!t.pal){cubeTpal=!!t.pal;sendNow({cube:{tpal:cubeTpal}})}
+ {const st=t.tp?(palStops(touchCol(x))||[]).slice(0,16).map(h=>String(h).replace('#','').toUpperCase()):[],k=st.join();if(cubeTpl!==k){cubeTpl=k;sendNow({cube:{tpl:st}})}}   // AI: the effect's own touch palette on the cube
  // firmware v3: the touch effects are built in; pick one by number, no file upload
  if(cubeTfxOn){const ids={glow:0,rings:1,lightning:2,sparkle:3,wave:4,glitch:5};if(cubeTouchFx!==t.fx){cubeTouchFx=t.fx;sendNow({cube:{tfx:ids[t.fx]||0}})}
   if(cubeTk!==t.k.join()){cubeTk=t.k.join();sendNow({cube:{tk:t.k.slice()}})}return}
