@@ -112,3 +112,4 @@ aside.status b{display:block;font:300 7.6pt/1 GeistMono,monospace;letter-spacing
 .lore .album .a5{object-position:50% 40%}
 .lore .sh .sn.ghost{color:#E8E8EC}.toc .n svg{width:16pt;height:16pt;vertical-align:-4pt;color:var(--ink)}
 figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 auto}
+.welcome-top p.motto{font:200 15pt/1.2 Jura,sans-serif;letter-spacing:.14em;text-transform:uppercase;margin-top:10pt}
