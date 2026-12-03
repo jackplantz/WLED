@@ -643,6 +643,7 @@ body:not(.sbc) #sideTab{display:none}
 #intro{position:fixed;inset:0;z-index:60;pointer-events:none;display:none}
 body.intro #intro,body.introOut #intro{display:block}
 #introBg{position:absolute;inset:0;background:#000;transition:opacity 1.4s ease}
+#introFront{position:fixed;pointer-events:none;opacity:0;transition:opacity 1.4s ease}body.introCube #introFront,body.introOut #introFront{opacity:1}   /* the cube's front edges, drawn over the words */
 body.introCube #introBg,body.introOut #introBg{opacity:0}
 #introTxt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;transition:opacity .7s ease;--iw:min(58vw,440px)}
 body.introOut #introTxt{opacity:0}
@@ -673,7 +674,7 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
  <div id="introBy" class="cap">by jack plantz</div>
  <button id="introGo" class="btn cap">enter</button>
  <div id="introModes" role="radiogroup" aria-label="Start with"><button class="btn cap" data-im="continue" aria-pressed="true">continue last session</button><button class="btn cap" data-im="default" aria-pressed="false">default</button><button class="btn cap" data-im="blank" aria-pressed="false">blank</button><button class="btn cap" data-im="load" aria-pressed="false">load show</button></div>
- <div id="introShows"></div></div></div>
+ <div id="introShows"></div></div><canvas id="introFront" aria-hidden="true"></canvas></div>
 <script>/* the intro shows from the first paint; automated test browsers and ?nointro skip it */
 (function(){let skip=false;try{skip=sessionStorage.getItem('cube.introSkip')==='1';sessionStorage.removeItem('cube.introSkip')}catch(e){}
  if(!skip&&!navigator.webdriver&&!/[?&]nointro/.test(location.search))document.body.classList.add('intro')})();</script>
@@ -6258,10 +6259,11 @@ function make3D(cv){
   if(tex)tex.dispose();
   const w=stripsMax;data=new Uint8Array(w*24*4);tex=new T3.DataTexture(data,w,24,T3.RGBAFormat);tex.magFilter=T3.LinearFilter;tex.minFilter=T3.LinearFilter;tex.needsUpdate=true;
   group=new T3.Group();scene.add(group);
-  const add=(geom,mat,A,B,offv)=>{const m=new T3.Mesh(geom,mat),a=V(A),b=V(B),dir=b.clone().sub(a),len=dir.length();
+  let curE=-1;   // AI: edge index tag, so the intro can draw the front edges over its text
+  const add=(geom,mat,A,B,offv)=>{const m=new T3.Mesh(geom,mat),a=V(A),b=V(B),dir=b.clone().sub(a),len=dir.length();m.userData.e=curE;m.userData.mid=a.clone().add(b).multiplyScalar(.5);
    m.quaternion.setFromUnitVectors(new T3.Vector3(0,1,0),dir.clone().normalize());m.position.copy(a.add(b).multiplyScalar(.5));if(offv)m.position.add(offv);group.add(m);return len};
   const addB={blending:T3.AdditiveBlending,transparent:true,depthWrite:false};
-  for(let e=0;e<12;e++){const A=geo.cornerW[geo.edgeA[e]],B=geo.cornerW[geo.edgeB[e]],a=V(A),b=V(B),len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
+  for(let e=0;e<12;e++){curE=e;const A=geo.cornerW[geo.edgeA[e]],B=geo.cornerW[geo.edgeB[e]],a=V(A),b=V(B),len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
    let perp=new T3.Vector3().crossVectors(dir,Math.abs(dir.y)>.9?new T3.Vector3(1,0,0):new T3.Vector3(0,1,0)).normalize();
    const row=s=>(e*2+s+.5)/24;
    for(let s=0;s<2;s++){add(new T3.CylinderGeometry(.013,.013,len,6,1,true),new T3.ShaderMaterial({uniforms:{atlas:{value:tex},row:{value:row(s)},w:{value:w},h:{value:len}},vertexShader:vsT,fragmentShader:fsStrip}),A,B,perp.clone().multiplyScalar(s?.026:-.026))}
@@ -6269,16 +6271,24 @@ function make3D(cv){
    add(new T3.CylinderGeometry(.13,.13,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.9},pw:{value:2.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B);
    add(new T3.CylinderGeometry(.26,.26,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.38},pw:{value:3.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B)}
   const cg=new T3.SphereGeometry(.085,20,14),cm=new T3.MeshBasicMaterial({color:0x0b0b0d}),rg=new T3.SphereGeometry(.09,20,14),rm=new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.5},h:{value:1}},vertexShader:vsT,fragmentShader:fsRim},addB));
-  for(let k=0;k<8;k++){const m=new T3.Mesh(cg,cm);m.position.copy(V(geo.cornerW[k]));group.add(m);const r=new T3.Mesh(rg,rm);r.position.copy(m.position);group.add(r)}
+  for(let k=0;k<8;k++){const m=new T3.Mesh(cg,cm);m.position.copy(V(geo.cornerW[k]));m.userData.mid=m.position.clone();group.add(m);const r=new T3.Mesh(rg,rm);r.position.copy(m.position);r.userData.mid=r.position.clone();group.add(r)}
   floorU={lp:{value:Array.from({length:NF},()=>new T3.Vector3())},lc:{value:Array.from({length:NF},()=>new T3.Vector3())},lr:{value:new Array(NF).fill(.5)}};
   const fl=new T3.Mesh(new T3.PlaneGeometry(14,14),new T3.ShaderMaterial(Object.assign({uniforms:floorU,vertexShader:vsF,fragmentShader:fsF},addB)));
   fl.rotation.x=-Math.PI/2;fl.position.y=-1.11;fl.renderOrder=-1;group.add(fl);
  }
  build();
+ let front=null,ren2=null;
+ function drawFront(){const c=front;if(!ren2){try{ren2=new T3.WebGLRenderer({canvas:c,alpha:true,premultipliedAlpha:true,antialias:true});ren2.setClearColor(0x000000,0)}catch(e){front=null;return}}
+  const w=Math.max(1,c.clientWidth),h=Math.max(1,c.clientHeight);if(c._w!==w||c._h!==h){c._w=w;c._h=h;ren2.setPixelRatio(Math.min(devicePixelRatio||1,1.5));ren2.setSize(w,h,false)}
+  cam.updateMatrixWorld();const iv=cam.matrixWorldInverse,cz=new T3.Vector3(0,0,0).applyMatrix4(iv).z,saved=[];
+  scene.traverse(o=>{if(!o.isMesh&&o.type!=='Group')return;if(o.isMesh){const mid=o.userData.mid;const show=!!mid&&mid.clone().applyMatrix4(iv).z>cz+.02;saved.push([o,o.visible]);if(!show)o.visible=false;
+    const m=o.material;if(m&&m.blending===T3.AdditiveBlending){saved.push([m,'b']);m.blending=T3.CustomBlending;m.blendEquation=T3.AddEquation;m.blendSrc=T3.OneFactor;m.blendDst=T3.OneFactor;m.blendSrcAlpha=T3.ZeroFactor;m.blendDstAlpha=T3.OneFactor}}});
+  if(dj)dj.booth.visible=false;ren2.render(scene,cam);
+  for(const [o,v] of saved){if(v==='b'){o.blending=T3.AdditiveBlending}else o.visible=v}}
  const dj=(cv.id!=='ecv'&&window.CubeDJ)?CubeDJ.create(T3,scene):null;   // AI: the DJ figure, main cube view only (cube_dj.js)
  let W=1,H=1;
  // v2: fit the cube's bounding sphere (corners + glow, r≈2) into whichever field of view is tighter, so it stays centred at any window shape
- function place(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),hv=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(hv)*W/H),D=2.0/Math.sin(Math.min(hv,hh))*1.05;
+ function place(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),hv=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(hv)*W/H),D=2.0/Math.sin(Math.min(hv,hh))*1.05*(window.camZoom||1);   // camZoom < 1: closer (the intro shows the cube bigger)
   cam.position.set(-sa*ce*D+tgt.x,se*D+tgt.y,ca*ce*D+tgt.z);cam.up.set(0,1,0);cam.lookAt(tgt)}
  return{kind:'3d',rebuild:build,
   resize(w,h,dpr){W=w;H=h;ren.setPixelRatio(Math.min(dpr,1.5));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()},
@@ -6293,7 +6303,9 @@ function make3D(cv){
      floorU.lp.value[n].copy(V([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,-1]));floorU.lc.value[n].set((c0[0]+c1[0])/510*(bot?.6:.45),(c0[1]+c1[1])/510*(bot?.6:.45),(c0[2]+c1[2])/510*(bot?.6:.45));floorU.lr.value[n]=bot?.38:.3;n++}}
    for(;n<NF;n++)floorU.lc.value[n].set(0,0,0);
    if(dj)djFrame(dj,src,V,T3);   // AI: DJ lit by the cube, dancing on the beat
-   place();ren.render(scene,cam)},dj,
+   place();ren.render(scene,cam);if(front)drawFront()},
+  // AI: intro: draw only the cube parts nearer than its centre onto a transparent canvas laid over the intro text, so the text sits inside the cube
+  setFront(c){if(!c){front=null;if(ren2){ren2.dispose();ren2.forceContextLoss&&ren2.forceContextLoss();ren2=null}return}front=c},dj,
   project(p){const v=V(p).project(cam);return[(v.x+1)/2*W,(1-v.y)/2*H,v.z]}}
 }
 
@@ -6548,18 +6560,19 @@ var introInst=null;
  const first=show.cue.length&&inst(show.cue[0]);
  introInst=first||Object.assign(newInst(CAT.findIndex(c=>c.n==='Walsh')),{id:'intro-walsh'});
  const aN=az,eN=el,t0=performance.now();let phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
- az=aN+1.4;el=.15;
+ az=aN+1.4;el=.15;window.camZoom=.8;   // a bigger cube on the loading screen
  // the cube can be turned by hand on the loading screen; the slow spin pauses while dragging
  stage.addEventListener('pointerdown',()=>{if(phase<3)userDrag=true});addEventListener('pointerup',()=>{userDrag=false});addEventListener('pointercancel',()=>{userDrag=false});
- function place(){const tx=$('introTxt'),st=stage.getBoundingClientRect();if(!R||!geo||!R.project)return;const q=R.project([0,0,0]);tx.style.left=(st.left+q[0])+'px';tx.style.top=(st.top+q[1])+'px'}
+ function place(){const tx=$('introTxt'),st=stage.getBoundingClientRect();if(!R||!geo||!R.project)return;
+  const cr=$('cv').getBoundingClientRect(),fc=$('introFront');fc.style.left=cr.left+'px';fc.style.top=cr.top+'px';fc.style.width=cr.width+'px';fc.style.height=cr.height+'px';if(R.setFront&&!fc._on){fc._on=1;R.setFront(fc)}const q=R.project([0,0,0]);tx.style.left=(st.left+q[0])+'px';tx.style.top=(st.top+q[1])+'px'}
  function step(){const t=performance.now(),dt=Math.min(.1,(t-lastT)/1000);lastT=t;
   if(phase===0&&t-t0>1000&&R&&geo){phase=1;B.classList.add('introCube');fadeEnd=t+1400}
   if(phase===1&&t>=fadeEnd){phase=2;B.classList.add('introBy');bEnter=Math.ceil(nowBeats())+2}   // cube fully in: BY JACK PLANTZ, 2 beats, then ENTER
   if(phase===2&&nowBeats()>=bEnter){phase=4;B.classList.add('introReady')}   // BY JACK PLANTZ stays
   if(phase===4&&nowBeats()>=bEnter+1){phase=5;B.classList.add('introModes')}   // the start options, 1 beat after ENTER
   if(phase<6){if(!userDrag)az+=dt*.22;place()}
-  else if(tw){const k=Math.max(0,Math.min(1,(t-tw.t)/1700)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=tw.a0+(tw.a1-tw.a0)*e;el=tw.e0+(eN-tw.e0)*e;
-   if(k>=1){tw=null;az=aN;el=eN;store.set('az',aN);store.set('el',eN);introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}   // back exactly to the app's own angle
+  else if(tw){place();const k=Math.max(0,Math.min(1,(t-tw.t)/1700)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=tw.a0+(tw.a1-tw.a0)*e;el=tw.e0+(eN-tw.e0)*e;window.camZoom=.8+.2*e;
+   if(k>=1){tw=null;window.camZoom=1;if(R&&R.setFront)R.setFront(null);az=aN;el=eN;store.set('az',aN);store.set('el',eN);introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}   // back exactly to the app's own angle
   if(djB0!=null){const b=nowBeats()-djB0;if(b>=0){const f=Math.min(1,b/4),p=b-Math.floor(b),dip=Math.pow(Math.cos(Math.PI*p),2);introDJ=f>=1?1:f*(.45+.55*dip);if(f>=1){djB0=null;return}}}
   requestAnimationFrame(step)}
  // start options: continue (as saved), default (the built-in starting setup), blank (an empty show), load show (a saved show or a file)
