@@ -547,7 +547,7 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
  #padPanel .pgrid{grid-area:1/5/5/9;margin:0;grid-template-columns:repeat(4,var(--q));grid-template-rows:repeat(4,var(--q));gap:10px}
  #padPanel .pside{grid-area:1/9/5/10;gap:6px;justify-content:space-between}
  #padPanel .mside{max-height:none}
- #stage.padopen #knobs{display:grid;grid-template-columns:auto auto;gap:10px 18px}   /* pad open: less room above, so the four knobs sit 2 x 2 beside the pulse graph */
+ /* pad open: the effect knobs still stack in one column (Jack, Dec 2) */
  #padWiresB{grid-area:4/12;align-self:end;justify-self:end;height:28px}
  #padEqB{grid-area:4/12;align-self:end;justify-self:end;height:28px;margin-bottom:52px}   /* AI: SHOW EQ sits just above HIDE WIRES */
  body.padopen.padwires-off #midiWires{display:none}   /* option: no cables at all while the pad is open */
@@ -5870,7 +5870,9 @@ function lfoLayout(){const t=performance.now();if(t-lfoLT<250)return;lfoLT=t;con
  // six rows may not fit above the tempo row: the rows get shorter (the knob labels go) so the stack stays on the stage
  const n=$('lfoStack').querySelectorAll('.lfo-row').length,hd=$('lfoStack').querySelector('.lfo-head'),eqh=(()=>{const q=$('lfoStack').querySelector('.lfo-eq');return q&&!q.hidden?q.offsetHeight+10:0})(),vroom=T.top-S.top-(ed?120:104)-(hd?hd.offsetHeight+10:40)-eqh,rh=n?Math.max(54,Math.min(105,Math.floor((vroom-10*(n-1))/n))):105;
  {const mb=$('mkCol').getBoundingClientRect().bottom,kr=Math.max(54,Math.min(n?rh:105,Math.floor((T.top-10-mb-24-30)/4)));$('stage').style.setProperty('--krh',kr+'px')}   // effect knobs: LFO row height, smaller if they'd reach the master knob
-$('stage').classList.toggle('ktight',parseInt($('stage').style.getPropertyValue('--krh'))<90);{const pgr=$('lfoPulse').querySelector('.lfo-g');$('ctl').style.bottom=!ed&&pgr?Math.round(S.bottom-pgr.getBoundingClientRect().bottom)+'px':''}   // effect knobs: the lower pair ends level with the pulse graph
+$('stage').classList.toggle('ktight',parseInt($('stage').style.getPropertyValue('--krh'))<90);{const pgr=$('lfoPulse').querySelector('.lfo-g');$('ctl').style.bottom=!ed&&pgr?Math.round(S.bottom-pgr.getBoundingClientRect().bottom)+'px':''}
+ {const po=!ed&&$('stage').classList.contains('padopen'),mk=$('mkCol').getBoundingClientRect(),cr=parseFloat(getComputedStyle($('ctl')).right)||16,dx=po&&mk.width?Math.round(S.right-mk.left+14-cr):0;   // pad open: the effect knobs stack in their own column just left of the master knobs; the option buttons stay at the right
+  $('ctl').style.transform=dx?'translateX('+(-dx)+'px)':'';$('opts').style.transform=dx?'translateX('+dx+'px)':''}   // effect knobs: the lower pair ends level with the pulse graph
 {const re=$('lfoStack').querySelector('.lfo-rows'),mx=$('stage').querySelector('.lfo-mixers'),sc=n&&n*(rh+10)-10>vroom;   // too tall: the LFO rows (and mixers) scroll; tempo row stays put
  for(const e of [re,mx])if(e){e.style.maxHeight=sc?Math.max(60,vroom)+'px':'';e.style.overflowY=sc?'auto':''}}
 if($('lfoStack').style.getPropertyValue('--lfo-rh')!==rh+'px'){$('lfoStack').style.setProperty('--lfo-rh',rh+'px');$('lfoStack').classList.toggle('lfo-tight',rh<90);lfoUI&&lfoUI.size()}
