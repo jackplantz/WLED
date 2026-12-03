@@ -17,7 +17,7 @@ with sync_playwright() as p:
   ok(ub()==(True,True),"undo and redo start disabled %s"%(ub(),))
   ok(pg.evaluate("Object.keys(window.Undo).sort().join()")=="add,clear,commit,redo,snap,undo","Undo API: add, snap, commit, undo, redo, clear")
   # build a cue of three items
-  for fid in (9,13,11): pg.click('#folders [data-fx="%d"]'%fid);pg.wait_for_timeout(150);pg.click('#aCue');pg.wait_for_timeout(150)
+  for fid in (9,13,11): pg.click('#folders [data-fx="%d"]'%fid);pg.wait_for_timeout(150);pg.evaluate('__cueAdd()');pg.wait_for_timeout(150)
   names=lambda:[pg.get_attribute(f'#cueTiles .ctile >> nth={i}','aria-label') for i in range(pg.locator('#cueTiles .ctile').count())]
   n0=names();ok(len(n0)==3 and pg.locator('#go').count()==1 and pg.locator('#goBtn').count()==0,"three cue items, GO is gone %s"%n0)
   # mode boxes

@@ -132,7 +132,7 @@ with sync_playwright() as p:
   c0=cuts();x,y=center('.eq-dot >> nth=0');pg.mouse.move(x,y);pg.mouse.down();pg.mouse.move(x+bw*1.1,y,steps=5);pg.mouse.up();pg.wait_for_timeout(300)
   c1=cuts();pg.click('#undoB');pg.wait_for_timeout(500);ok(c1!=c0 and cuts()==c0,"undo takes a dot drag back %s -> %s"%(c1,cuts()))
   # ---- save with the show, reload
-  pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(300);pg.click('#aCue');pg.wait_for_timeout(500);pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(900)
+  pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(300);pg.evaluate('__cueAdd()');pg.wait_for_timeout(500);pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(900)
   pg.evaluate("lfoDebug.ui.eqAdd(13)");pg.wait_for_timeout(300)
   pg.evaluate("lfoDebug.ui.eqAdd(7)");pg.wait_for_timeout(300)
   want=cuts();pg.wait_for_timeout(900)

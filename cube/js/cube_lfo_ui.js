@@ -174,6 +174,7 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
 .lfo-wires{position:absolute;inset:0;pointer-events:none;z-index:31;width:100%;height:100%;overflow:visible;transition:opacity .25s}
 .lfo-wires .hit{pointer-events:none}
 .lfo-dimw .lfo-wires{opacity:.18}
+.lfo-wires .tocube{transition:opacity .25s}.lfo-dimw .lfo-wires .tocube{opacity:0}
 `;
 
   function mount(o) {
@@ -186,6 +187,7 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
     o.stack.innerHTML = `<div class="lfo-tools"><button class="lfo-tb" data-a="add" aria-label="Add an LFO">+ lfo</button>
       <button class="lfo-tb" data-a="col" aria-pressed="false" aria-label="Collapse the LFOs into the pulse graph"><svg width="10" height="10" aria-hidden="true"><path d="M1 3 L5 7 L9 3" fill="none" stroke="currentColor"/></svg><span>collapse</span></button>
       <button class="lfo-tb" data-a="wire" aria-pressed="true" aria-label="Hide or show the cables"><span>hide wires</span></button>
+      <button class="lfo-tb" data-a="clrw" aria-label="Remove every cable and mixer (the LFOs stay)"><span>clear wires</span></button>
       <button class="lfo-tb" data-a="eq" aria-pressed="false" aria-label="Show or hide the mic EQ"><span>show eq</span></button></div>
       <div class="lfo-eq" hidden role="group" aria-label="Mic EQ"><div class="eq-g"><canvas></canvas><span class="gl">MIC EQ</span><div class="eq-ov"></div></div></div>
       <div class="lfo-rows"></div>`;
@@ -286,10 +288,10 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
       e.preventDefault(); e.stopPropagation(); snap(); const c = +t.dataset.th; cfg.ct[c] = Math.max(.05, Math.min(.95, Math.round((cfg.ct[c] + d * .05) * 100) / 100)); emit(true); commit() }, true);
     st.addEventListener('dblclick', e => { const t = e.target.closest && e.target.closest('.cj-th'); if (!t) return; snap(); cfg.ct[+t.dataset.th] = .5; emit(true); commit() });
     function corners(now) {
-      const pts = (!st.classList.contains('lfo-dimw') || drag) && o.corners ? o.corners() : null;   // with the wires hidden the corners still take a cable while one is being dragged
+      const dimw = st.classList.contains('lfo-dimw'), pts = o.corners ? o.corners() : null;   // wires hidden: wired corners keep their dot, and every corner takes a cable while one is being dragged
       for (let c = 0; c < 8; c++) {
         const j = cj[c], t = cth[c], wired = hasIn(DSTC + c), on = !!(pts && pts[c]);
-        j.classList.toggle('on', on); t.classList.toggle('on', on && wired); j.classList.toggle('wired', wired);
+        j.classList.toggle('on', on && (!dimw || drag || wired)); t.classList.toggle('on', on && wired && !dimw); j.classList.toggle('wired', wired);
         if (wired) { const col = inCol(DSTC + c) || '#ffffff'; if (j._c !== col) { j._c = col; j.style.setProperty('--jc', col); t.style.setProperty('--jc', col) } }
         if (!on) continue;
         j.style.left = pts[c][0].toFixed(1) + 'px'; j.style.top = pts[c][1].toFixed(1) + 'px'; j.classList.toggle('fire', now - cfire[c] < 220);
@@ -480,8 +482,10 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
       cfg.pt.forEach((w, n) => {
         const a = jackOut(w[0]), b = jackIn(w[1]); if (!visible(a) || !visible(b)) return;
         const P = ctl(ctr(a), ctr(b)), key = w[0] + '>' + w[1];
-        s += cable(P, srcCol(w[0]), w[0] < MAX && (w[1] === 16 + w[0] || w[1] === 32 + w[0]), sel === key, key);   // AI: only an LFO's own FREQ / AMP cable is dashed
+        const c = cable(P, srcCol(w[0]), w[0] < MAX && (w[1] === 16 + w[0] || w[1] === 32 + w[0]), sel === key, key);   // AI: only an LFO's own FREQ / AMP cable is dashed
+        if (w[1] >= DSTC && w[1] < DSTC + 8) g += c; else s += c;   // cables into the cube corners: own group, fades out completely when the wires are hidden
       });
+      if (g) s += '<g class="tocube">' + g + '</g>';
       if (drag) s += cable(ctl(drag.a, drag.b), drag.col, true);
       // performance (Dec 2): the cable layer covers the stage, so it is only rewritten when a cable actually moves or changes
       // (the travelling dots were dropped: they forced a full-stage repaint every frame)
@@ -564,6 +568,8 @@ body:not(.eq-on) .lfo-eq,body:not(.eq-on) [data-a=eq]{display:none !important}  
     q('[data-a=add]').onclick = () => { if (cfg.l.length >= MAX) return; snap(); add(); build(); emit(true); commit() };
     q('[data-a=col]').onclick = () => { snap(); cfg.col = !cfg.col; build(); emit(true); commit() };
     q('[data-a=eq]').onclick = () => eqShow(!eqOn);   // AI: mic EQ strip
+    // AI: CLEAR WIRES (Jack, Dec 3): every cable and every mixer goes; the LFOs stay (undo brings them back)
+    q('[data-a=clrw]').onclick = () => { if (!cfg.pt.length && !cfg.mx.length) return; snap(); cfg.pt = []; cfg.mx = []; sel = null; build(); emit(true); commit() };
     q('[data-a=wire]').onclick = () => { const dim = st.classList.toggle('lfo-dimw'), b = q('[data-a=wire]'); b.setAttribute('aria-pressed', !dim); b.querySelector('span').textContent = dim ? 'show wires' : 'hide wires' };
     G.addEventListener('resize', size);
 

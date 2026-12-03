@@ -17,7 +17,7 @@ with sync_playwright() as p:
   inst=lambda:pg.evaluate("iconDebug.show().instances.length")
   wires=lambda bk:pg.evaluate("JSON.stringify(midiDebug.wires().filter(w=>w.s[0]=='k'&&w.s[1]=='%s').map(w=>({s:w.s,t:w.t})))"%bk)
   undo=lambda:(pg.click('#undoB'),pg.wait_for_timeout(300));redo=lambda:(pg.click('#redoB'),pg.wait_for_timeout(300))
-  for fid in (9,13,11): pg.click('#folders [data-fx="%d"]'%fid);pg.wait_for_timeout(150);pg.click('#aCue');pg.wait_for_timeout(150)
+  for fid in (9,13,11): pg.click('#folders [data-fx="%d"]'%fid);pg.wait_for_timeout(150);pg.evaluate('__cueAdd()');pg.wait_for_timeout(150)
   ok(cues()==3,"three cue items in bank A")
   # ---- closed: no column, CUT/FADE where they were
   gr0=pg.evaluate("document.getElementById('go').getBoundingClientRect().right");sr=pg.evaluate("document.getElementById('strip').getBoundingClientRect().right")

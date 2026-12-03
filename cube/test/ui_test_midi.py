@@ -17,7 +17,7 @@ with sync_playwright() as p:
   ok(pg.locator('#cueTiles .mpad').count()==4 and pg.get_attribute('#cueTiles .mpad >> nth=0','data-pad')=='pA13',"the strip shows pads 13-16")
   ok(pg.inner_text('#modeLbl').strip().lower()=='live',"LIVE in the corner of the cube area")
   # cue items fill 13, 14, ...
-  pg.click('#aCue');pg.wait_for_timeout(400);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(400);pg.click('#aCue');pg.wait_for_timeout(500)
+  pg.evaluate('__cueAdd()');pg.wait_for_timeout(400);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(400);pg.evaluate('__cueAdd()');pg.wait_for_timeout(500)
   ok(pg.locator('#cueTiles .ctile').count()==2 and pg.get_attribute('#cueTiles .mpad >> nth=1 >> .ctile','data-slot')=='pA14',"new cue items fill pad 13, then 14")
   ok(pg.locator('#cueTiles .ci-e').count()==0,"no edit pencil on cue cards")
   id13=pg.get_attribute('#cueTiles .ctile >> nth=0','data-id');id14=pg.get_attribute('#cueTiles .ctile >> nth=1','data-id')

@@ -23,8 +23,8 @@ with sync_playwright() as p:
   up=[l for l in posts()[n0:] if re.match(r'UPLOAD /script\d\.cvm',l)]
   ok(len(up)==1 and names[0].lower() in up[0].lower(),"picking %s copies it into a slot: %s"%(names[0],up))
   ok(not any('/fx_' in l for l in posts()[n0:]),"no library copy written (slot only)")
-  pg.click('#aCue'); pg.wait_for_timeout(300)
-  pg.click(f'#folders .tile[data-script="{names[1]}"]'); pg.wait_for_timeout(1500); pg.click('#aCue'); pg.wait_for_timeout(2500)
+  pg.evaluate('__cueAdd()'); pg.wait_for_timeout(300)
+  pg.click(f'#folders .tile[data-script="{names[1]}"]'); pg.wait_for_timeout(1500); pg.evaluate('__cueAdd()'); pg.wait_for_timeout(2500)
   sl=[s.get('name','') for s in __import__('json').load(urllib.request.urlopen(B+'/json/info'))['cubevm']['slots']]
   ok(all(any(n.lower()==s.lower() for s in sl) for n in names[:2]),"both cued scripts are on the cube: %s"%sl)
   ok(not errs,"no page errors %s"%errs)

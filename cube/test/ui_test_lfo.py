@@ -82,7 +82,7 @@ with sync_playwright() as p:
   pg.click('#lfoStack .lfo-row >> nth=5 >> .lfo-x');c=json.loads(cfg());ok(len(c['l'])==5 and c['pt']==[],"removing an LFO removes its cables (pulse -> its FREQ, its self-patch) %s"%c['pt'])
   drag('.lfo-jack.out[data-out="6"]','.lfo-jack.in[data-in="20"]');c=json.loads(cfg());ok(c['pt']==[[6,20]],"pulse -> bottom LFO's FREQ %s"%c['pt'])
   # per cue item: put it in the cue, the cue item keeps the LFOs; another item without LFOs sends empty lists
-  pg.click('#aCue');pg.wait_for_timeout(300);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(200);pg.click('#aCue');pg.wait_for_timeout(300)
+  pg.evaluate('__cueAdd()');pg.wait_for_timeout(300);pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(200);pg.evaluate('__cueAdd()');pg.wait_for_timeout(300)
   a=len(posts());pg.click('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
   cp=[x for x in cubeposts(a) if 'lfo' in x];ok(cp and len(cp[-1]['lfo'])==5 and cp[-1]['pt']==[[6,20]],"playing the cue item sends its LFOs %s"%cp[-1:])
   ok(rows()==5,"the stack shows the playing item's LFOs")

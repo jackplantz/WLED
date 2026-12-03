@@ -27,7 +27,7 @@ with sync_playwright() as p:
   pg.click('#sideTab');pg.wait_for_timeout(400)
   ok(abs(nav()['x']-n1['x'])<3,"tabs return when expanded")
   # sidebar effect tiles draw the cue-style cube preview (shared drawPreviewBuf) and animate
-  pg.evaluate("document.querySelector('#folders [data-fx]').scrollIntoView()");pg.wait_for_timeout(600)
+  pg.evaluate("document.querySelector('#folders [data-fx]').scrollIntoView()");pg.wait_for_timeout(1500)
   snap=lambda:pg.evaluate("""()=>{const c=document.querySelector('#folders .tile[data-fx] canvas'),x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;let n=0,h=0;for(let i=0;i<d.length;i+=4){if(d[i]+d[i+1]+d[i+2]>30)n++;h=(h*31+d[i]+d[i+1]*3+d[i+2]*7)|0}return[n,h,c.width]}""")
   s1=snap();hs={snap()[1] for _ in range(8) if not pg.wait_for_timeout(250)}
   ok(s1[0]>20 and s1[2]>0,"sidebar tile canvas draws a cube (%d lit px)"%s1[0])

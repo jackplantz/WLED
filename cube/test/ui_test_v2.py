@@ -10,7 +10,7 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/v2_home.png")
     # library tile -> zoom edit view, drag a knob, add to cue
     pg.click('#folders [data-fx="9"]');pg.wait_for_timeout(300);print("live:",pg.inner_text('#actName'))
-    pg.click('#aCue');pg.wait_for_timeout(200);pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
+    pg.evaluate('__cueAdd()');pg.wait_for_timeout(200);pg.dblclick('#cueTiles .ctile >> nth=0');pg.wait_for_timeout(700)
     print("editing:",pg.evaluate("document.getElementById('stage').classList.contains('editing')"),pg.input_value('#eName'))
     k=pg.locator('#eknobs .knob').nth(0);bb=k.bounding_box()
     pg.mouse.move(bb['x']+30,bb['y']+30);pg.mouse.down();pg.mouse.move(bb['x']+30,bb['y']-20,steps=5);pg.mouse.up()
@@ -25,8 +25,8 @@ with sync_playwright() as p:
     pg.screenshot(path="/tmp/v2_edit_colour.png")
     pg.click('#liveTile');pg.wait_for_timeout(300)
     # a second instance of the same effect, then another effect
-    pg.click('#folders [data-fx="9"]');pg.click('#aCue');pg.wait_for_timeout(200)
-    pg.click('#folders [data-fx="11"]');pg.click('#aCue');pg.wait_for_timeout(300)
+    pg.click('#folders [data-fx="9"]');pg.evaluate('__cueAdd()');pg.wait_for_timeout(200)
+    pg.click('#folders [data-fx="11"]');pg.evaluate('__cueAdd()');pg.wait_for_timeout(300)
     print("cue tiles:",pg.locator('.ctile').count())
     pg.click('#cueTiles .ctile >> nth=1');pg.wait_for_timeout(300);print("playing:",pg.inner_text('#actName'))
     pg.click('#cueTiles .ctile >> nth=2');pg.wait_for_timeout(300);print("playing:",pg.inner_text('#actName'))

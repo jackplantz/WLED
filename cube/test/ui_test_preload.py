@@ -21,7 +21,7 @@ with sync_playwright() as p:
     if len(names)>=9: break
     pg.wait_for_timeout(500)
   ok(len(names)==9,"9 scripts in the library: %s"%names)
-  for n in names: pg.click(f'#folders .tile[data-script="{n}"]'); pg.wait_for_timeout(500); pg.click('#aCue'); pg.wait_for_timeout(150)
+  for n in names: pg.click(f'#folders .tile[data-script="{n}"]'); pg.wait_for_timeout(500); pg.evaluate('__cueAdd()'); pg.wait_for_timeout(150)
   pg.click('#cueExp'); pg.wait_for_timeout(500)   # the cue is the SMC-PAD: open it to see all 16 pads
   ok(pg.locator('#padPanel .ctile').count()==9,"9 cue items")
   slot_of={}                                   # slot -> script name, from the uploads seen in posts.log

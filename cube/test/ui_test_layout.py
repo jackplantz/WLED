@@ -11,7 +11,7 @@ with sync_playwright() as p:
   bb=lambda s:pg.locator(s).first.bounding_box()
   vis=lambda s:pg.locator(s).first.is_visible()
   # strip spans the stage and sits under the sidebar
-  pg.click('#folders [data-fx="9"]');pg.click('#aCue');pg.wait_for_timeout(300)
+  pg.click('#folders [data-fx="9"]');pg.evaluate('__cueAdd()');pg.wait_for_timeout(300)
   st=bb('#strip');sd=bb('#side')
   ok(st['x']+st['width']>sd['x']+sd['width']-2 and st['x']<40,"strip runs the full width under the sidebar (%d..%d, sidebar ends %d)"%(st['x'],st['x']+st['width'],sd['x']+sd['width']))
   ok(sd['y']+sd['height']<=st['y']+1,"sidebar stops at the strip's top line")
@@ -67,7 +67,7 @@ with sync_playwright() as p:
   pg.click('nav >> text=perform');pg.wait_for_timeout(500)
   if not pg.locator('#folders .tile[data-fx]:visible').count(): pg.click('#sideTab');pg.wait_for_timeout(500)
   for n in [0,1]:
-    pg.locator('#folders .tile[data-fx]:visible').nth(n).click();pg.wait_for_timeout(200);pg.click('#aCue');pg.wait_for_timeout(200)
+    pg.locator('#folders .tile[data-fx]:visible').nth(n).click();pg.wait_for_timeout(200);pg.evaluate('__cueAdd()');pg.wait_for_timeout(200)
   l=pg.locator('#playL').bounding_box();pg.mouse.move(l['x']+10,l['y']+5);pg.mouse.down();pg.mouse.move(l['x']+10,l['y']+400,steps=12);pg.mouse.up();pg.wait_for_timeout(100)
   ok(pg.inner_text('#playL').strip()=='1/4 bar',"bars bottom out at 1/4 (%s)"%pg.inner_text('#playL'))
   pg.click('#playB');names=set()
