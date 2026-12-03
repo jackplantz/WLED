@@ -1,0 +1,40 @@
+<section class="sec" id="s-welcome">
+  <div class="welcome-top">
+    <div>
+      <p class="big">WELCOME</p>
+      <p>CUBE³ ENGINE is the control app for the Nonstandard LED cube: a 7 ft cube of light that a DJ plays inside. You run it in a web browser. It shows the cube in 3D, plays effects on the real one, and lets you shape every light with knobs, colors, touches, LFOs and a MIDI pad.</p>
+      <p>Think of it as an instrument with one very large screen. The cube is the screen. The app is the keyboard.</p>
+    </div>
+    <figure class="wire dg" data-dg="wiring"><figcaption>the cube: 8 corners, 12 edges, 6 data wires from corner 1</figcaption></figure>
+  </div>
+
+  <h2>The cube</h2>
+  <p>Twelve 7 ft tubes meet at eight corner balls. Each tube holds two LED strips, so every edge glows from two sides. Six data wires leave the controller at corner 1 and each one runs along four edges, then stops. Together they light 1,032 individually controlled pixels, 43 per strip per edge.</p>
+  <div class="specs">
+    <div><b>7 FT</b><span>per edge · 2.15 m</span></div>
+    <div><b>1,032</b><span>pixels · 6 wires × 172</span></div>
+    <div><b>12 V</b><span>WS2811 strip · 600 W</span></div>
+    <div><b>ESP32</b><span>QuinLED Dig-Octa</span></div>
+    <div><b>WLED 16</b><span>+ cube fx firmware</span></div>
+    <div><b>~40 FPS</b><span>live frame rate on the cube</span></div>
+  </div>
+  <p>The brain is a QuinLED Dig-Octa running WLED plus our Cube FX add-on, which knows which LED sits on which edge. That's why effects can do cube things, like a plane sweeping through the room.</p>
+
+  <h2>What the app does</h2>
+  <ul class="dots">
+    <li><b>Plays effects.</b> 25 built-in effects in folders, plus script effects you upload, each with 4 knobs and up to 3 options. Save your own versions with their colors.</li>
+    <li><b>Live and preview.</b> Build the next look in private on the 3D model, then send it live.</li>
+    <li><b>Cues.</b> Line looks up in a cue, cut or fade between them on the beat, or let them auto-advance.</li>
+    <li><b>Colors.</b> Palettes, accents, a scheme library, and a hue knob that turns every color at once.</li>
+    <li><b>Touch.</b> Tap an edge, corner or face of the 3D cube and a touch effect blooms on the real one.</li>
+    <li><b>Modulation.</b> LFOs, a beat pulse, drum patterns and mixers you patch with cables into any knob, even into the cube's corners.</li>
+    <li><b>MIDI.</b> Wire the M-VAVE SMC-PAD's pads and knobs to anything.</li>
+    <li><b>Setup tools.</b> Test patterns and a wiring editor to check the real cube matches the model.</li>
+  </ul>
+  <div class="pb"></div>
+  <aside class="note"><b>runs anywhere · made with ai</b>Open the app from the cube itself, or as a single file on any computer. Without a cube it runs a simulated one, so you can learn and rehearse anywhere. The firmware effects and this app were written with AI (Claude), directed and designed by Jack Plantz.</aside>
+
+  <h2>Contents</h2>
+  <div class="toc"><!--TOC--></div>
+  <div class="links"><h3>further</h3><!--LINKS:welcome--></div>
+</section>

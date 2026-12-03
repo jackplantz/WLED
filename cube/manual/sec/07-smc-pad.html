@@ -1,0 +1,121 @@
+<section class="sec" id="s-pad">
+  <header class="sh"><span class="sn">07</span><h1>CONNECTING THE SMC-PAD</h1><span class="sk">16 pads, 8 knobs, wired to anything</span></header>
+
+  <p>The M-VAVE SMC-PAD is a small MIDI controller. Pads fire things. Knobs turn things. Both plug into the same cable system as the LFOs, so a pad or knob can go to almost any control in the app.</p>
+
+  <h2>What you need</h2>
+  <ul class="dots">
+    <li>An SMC-PAD, charged (Bluetooth) or on a USB cable.</li>
+    <li>A browser with Web MIDI: <b>Chrome or Edge on a laptop</b>.</li>
+    <li>Firefox works only with a site-permission add-on for MIDI.</li>
+    <li>Safari has no Web MIDI, so no pad. iPad has no browser with Web MIDI either (apps like Web MIDI Browser may work, untested).</li>
+  </ul>
+
+  <h2>Pairing</h2>
+  <div class="cols">
+    <div>
+      <h3>Bluetooth</h3>
+      <ol class="steps">
+        <li>Switch the pad on; its Bluetooth is on by default.</li>
+        <li>On a Mac, pair it in Audio MIDI Setup: Window → Show MIDI Studio → the Bluetooth button → Connect. (Bluetooth MIDI devices pair there, not in System Settings.)</li>
+        <li>Open the app in Chrome or Edge. Allow MIDI when the browser asks.</li>
+        <li>The status at the top shows <b class="ui">SMC-PAD</b> connected.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>USB</h3>
+      <ol class="steps">
+        <li>Plug the pad into the laptop.</li>
+        <li>Open the app in Chrome or Edge. Allow MIDI when asked.</li>
+        <li>The status shows <b class="ui">SMC-PAD</b> connected.</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="tip"><b>tip</b> If the status says not connected, reload the page after the pad is paired. The browser only looks for MIDI devices when it asks for permission.</aside>
+
+  <h2>The hardware</h2>
+  <figure class="dg" data-dg="pad-layout"><figcaption>The SMC-PAD: 16 pads (PAD1 bottom-left, PAD16 top-right), 8 knobs in 2 columns, and the button column on the right.</figcaption></figure>
+  <ul class="dots">
+    <li><b>16 velocity pads</b>, 4 x 4. PAD1 is bottom-left, PAD16 is top-right.</li>
+    <li><b>8 endless knobs</b>, 2 columns x 4 rows. Knobs 1-2 are at the bottom, 7-8 at the top.</li>
+    <li><b>Button column</b>: <b class="ui">BT</b>, <b class="ui">PAD BANK</b>, <b class="ui">KNOB BANK</b>, <b class="ui">&lt;</b>, <b class="ui">&gt;</b>, <b class="ui">PLAY</b>, <b class="ui">PAUSE</b>, <b class="ui">RECORD</b>, <b class="ui">SHIFT</b>, <b class="ui">NOTE REPEAT</b>.</li>
+  </ul>
+
+  <h2>Open the pad view</h2>
+  <p>Tap the <b class="ui">^</b> arrow in the bottom strip. The cue squares become the pad's top row (pads 13-16) and a drawing of the pad opens. Tap <b class="ui">^</b> again to close it.</p>
+  <figure class="shot"><img src="img/pad.jpg" alt="The pad view open under the cube"><figcaption>The pad view: every pad and knob has a port you can drag a cable from.</figcaption></figure>
+  <aside class="note"><b>note</b> The pad drawing is big-screen only. On phones and upright tablets there is no pad view.</aside>
+
+  <h2>Ports and cables</h2>
+  <p>Each pad and each knob has a port. Drag a cable from the port to the control you want. Each control takes one cable; a new cable into it replaces the old one.</p>
+  <table class="kv">
+    <tr><th>KNOB goes to</th><td>Any knob: effect knobs (they follow whatever effect you are viewing), BPM, MASTER, LFO knobs, FADE.</td></tr>
+    <tr><th>PAD goes to</th><td>Buttons (LIVE, PREVIEW, SAVE and so on), effects, cue items, corners (fires that corner's touch effect), or a knob (see below).</td></tr>
+    <tr><th>HIDE WIRES</th><td>In the pad view this hides the pad's cables. They keep working.</td></tr>
+  </table>
+
+  <h2>Banks A and B</h2>
+  <figure class="dg" data-dg="pad-banks"><figcaption>Two banks of pads and two banks of knobs. 16 + 16 pads, 8 + 8 knobs.</figcaption></figure>
+  <p>Pads and knobs each have bank A and bank B. That gives you 32 pads and 16 knobs on a 16-pad box.</p>
+  <ul class="dots">
+    <li>Press <b class="ui">PAD BANK</b> or <b class="ui">KNOB BANK</b> on the pad to switch.</li>
+    <li>In the app the banks show as tabs. The drawing jumps to the bank of the last message it got, so the view follows your hands.</li>
+    <li>The bank buttons light in the color of the other bank.</li>
+    <li>You can also click the tabs to look at the other bank without touching the pad.</li>
+  </ul>
+  <p>The app knows the bank from the note or CC number, not from the bank buttons. That is why those buttons send nothing.</p>
+
+  <h2>Default mapping</h2>
+  <ul class="dots">
+    <li>Knob A7 = <b class="ui">MASTER</b>. Knob A5 = <b class="ui">HUE</b>. Knob A3 = <b class="ui">TIMING</b>. Knob A1 is free.</li>
+    <li>The left knob column of bank B is free.</li>
+    <li><b class="ui">RECORD</b> = <b class="ui">SAVE</b>. <b class="ui">PLAY</b> = the <b class="ui">LIVE</b> square, <b class="ui">PAUSE</b> = the <b class="ui">PREVIEW</b> square. <b class="ui">&gt;</b> and <b class="ui">&lt;</b> press the effect's first and second option buttons.</li>
+    <li>Bank A pads play cue items.</li>
+    <li>Bank B pads fire corner touches.</li>
+  </ul>
+  <p>Everything is rewirable: drag a new cable over any of these.</p>
+
+  <h2>Pads that pulse a knob</h2>
+  <p>Wire a pad to a knob and hitting the pad makes the knob pulse with the main pulse shape. Each pad has its own <b class="ui">AMP</b>, so one pad can nudge a little and another can slam. It is a way to play a knob like a drum.</p>
+
+  <h2>Knob behavior</h2>
+  <p>The knobs are endless and relative. The app uses only the change between two messages. A knob never jumps to a new value when you switch banks or effects. Turn it and the value moves from where it was.</p>
+
+  <h2>Saved pad layouts</h2>
+  <p>A saved layout holds one bank: its 16 pads, their wiring, the wiring of that bank's knobs, and the effects those pads use.</p>
+  <ol class="steps">
+    <li>Wire a bank the way you like it.</li>
+    <li>Tap <b class="ui">SAVE PADS</b> and name it.</li>
+    <li>Saved layouts appear as squares in a column. Bank A layouts have pink outlines, bank B layouts blue.</li>
+    <li>Click a square to load it. It replaces that bank only; the other bank stays.</li>
+  </ol>
+  <ul class="dots">
+    <li><b>The "edit" copy</b>: change a loaded layout and the app auto-saves the change as "&lt;name&gt; edit". The original stays untouched.</li>
+    <li><b>Export / import</b>: <b class="ui">EXPORT PADS</b> and <b class="ui">IMPORT PADS</b> (in PRESETS) write and read <code>.cubepads.json</code> files. See section 08.</li>
+  </ul>
+
+  <h2>MIDI reference</h2>
+  <p>For anyone mapping the pad in another program, or checking what it sends.</p>
+  <table class="kv">
+    <tr><th>PADS, BANK A</th><td>Notes 36-51, MIDI channel 10 (PAD1 = 36 ... PAD16 = 51)</td></tr>
+    <tr><th>PADS, BANK B</th><td>Notes 52-67, channel 10</td></tr>
+    <tr><th>KNOBS, BANK A</th><td>CC 30-37, channel 1</td></tr>
+    <tr><th>KNOBS, BANK B</th><td>CC 38-45, channel 1</td></tr>
+    <tr><th>&lt;</th><td>CC 25</td></tr>
+    <tr><th>&gt;</th><td>CC 26</td></tr>
+    <tr><th>PLAY</th><td>CC 27</td></tr>
+    <tr><th>PAUSE</th><td>CC 28</td></tr>
+    <tr><th>RECORD</th><td>CC 29</td></tr>
+    <tr><th>BT, PAD BANK, KNOB BANK, SHIFT, NOTE REPEAT</th><td>Send nothing</td></tr>
+  </table>
+
+  <h2>Limits</h2>
+  <ul class="dots">
+    <li><b>Pad lights</b> follow the pad's own factory colors. Over Bluetooth the app can't set them, so they don't show what a pad does.</li>
+    <li><b>Safari and iPad</b>: no Web MIDI, no pad.</li>
+    <li><b>Firefox</b>: needs a MIDI site-permission add-on.</li>
+    <li><b>Phones</b>: no pad drawing.</li>
+  </ul>
+
+  <div class="links"><h3>further</h3><!--LINKS:pad--></div>
+</section>

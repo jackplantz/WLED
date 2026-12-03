@@ -1,0 +1,171 @@
+<section class="sec" id="s-making">
+  <header class="sh"><span class="sn">05</span><h1>MAKING AN EFFECT</h1><span class="sk">no code, a little code, or a lot of Claude</span></header>
+
+  <p>There are three ways to get a new look onto the cube. Start at the top and go down only when you need to.</p>
+  <table class="kv">
+    <tr><th>CUSTOM EFFECT</th><td>Any effect plus your knob settings, options, colors, touch settings and LFOs, saved with <b class="ui">SAVE</b>. No code. Instant.</td></tr>
+    <tr><th>SCRIPT EFFECT</th><td>A <code>.cvm</code> file uploaded to the cube. No reflash. Slower.</td></tr>
+    <tr><th>FIRMWARE EFFECT</th><td>C++ compiled into CUBE_3Firmware. Full speed. Needs a firmware update to add.</td></tr>
+  </table>
+
+  <h2>Custom effects (no code)</h2>
+  <p>A custom effect is a snapshot of everything you tuned. Pick something close, bend it until it is yours, save it.</p>
+  <ol class="steps">
+    <li>Pick an effect from the sidebar. In <b class="ui">PREVIEW</b> it loads privately, so the cube keeps doing its thing.</li>
+    <li>Set the 4 effect knobs and the option buttons (for example <b class="ui">BOUNCE</b> or <b class="ui">TWO PLANES</b>).</li>
+    <li>Open the <b class="ui">COLOR</b> drawer and choose a scheme or edit the palette. Set the accent.</li>
+    <li>Tune the touch effect in the <b class="ui">TOUCH</b> section: effect, color source, the four touch knobs.</li>
+    <li>Add LFOs, pulse and wires (next part) so it moves.</li>
+    <li>Press <b class="ui">SAVE</b>. The effect lands in the <b class="ui">CUSTOM</b> folder and is added to the end of the cue.</li>
+  </ol>
+  <aside class="note"><b>note</b> Effect knobs are never brightness. Brightness is <b class="ui">MASTER</b> only. Every effect follows the shared BPM clock (BPM × TIMING).</aside>
+
+  <h3>Keeping your effects tidy</h3>
+  <ul class="dots">
+    <li><b>Rename:</b> double-click the title of a saved effect in <b class="ui">CUSTOM</b>.</li>
+    <li><b>Delete:</b> the × on the effect. (<b class="ui">ENGINE</b>, in the SIMPLE folder, is always there and can't be deleted.)</li>
+    <li><b>Export / import:</b> <b class="ui">PRESETS</b> tab, <b class="ui">EXPORT EFFECTS</b> and <b class="ui">IMPORT EFFECTS</b> (a <code>.cubefx.json</code> file). Use it to back up or trade with a friend.</li>
+  </ul>
+  <aside class="tip"><b>tip</b> Colors are snapshotted when a saved effect is added to the cue. Changing the live palette later doesn't repaint old cue items.</aside>
+
+  <h2>Making it move: a first look at modulation</h2>
+  <p>Knobs that sit still make still pictures. Three tools make them move. Section 05 goes deep; this is just enough to start.</p>
+  <ul class="dots">
+    <li><b>LFO:</b> a knob that turns itself. A slow wave (sine, saw, square, random) you can wire into any other knob.</li>
+    <li><b>Pulse graph:</b> a shape that fires on the beat (spike, gate, duck, swell, bounce). Same idea, locked to the tempo.</li>
+    <li><b>Wires:</b> cables from a source's output jack to a knob's input dot. One cable per input. One source can feed many inputs.</li>
+  </ul>
+
+  <figure class="dg" data-dg="signal-chain"><figcaption>Signal chain: a source (LFO or pulse) goes down a cable to a knob, and the knob moves the effect.</figcaption></figure>
+
+  <h3>Worked example: breathing plane</h3>
+  <ol class="steps">
+    <li>Load <b class="ui">Plane Sweep</b> in <b class="ui">PREVIEW</b>.</li>
+    <li>Press <b class="ui">+ LFO</b>. A row appears on the left with a wave picker, a graph, and an output jack (the circle right of the graph).</li>
+    <li>Choose sine. Set <b class="ui">FREQ</b> to a slow note value such as 2/1 so it takes a few beats per cycle.</li>
+    <li>Drag from the LFO's output jack to the <b class="ui">THICKNESS</b> knob's input dot. A cable appears.</li>
+    <li>Watch the knob: a grey pointer stays at your set value, and two faint lines show how far the modulation swings. Lower <b class="ui">AMP</b> for less swing.</li>
+    <li>Happy? <b class="ui">SAVE</b>. The LFO is saved inside the effect.</li>
+  </ol>
+  <figure class="shot"><img src="img/lfo_open.jpg" alt="An LFO row open with its graph, wave picker, FREQ and AMP knobs"><figcaption>An LFO row: wave picker, FREQ, AMP, graph, output jack.</figcaption></figure>
+  <aside class="tip"><b>tip</b> A full-strength cable moves the target by ±50% of its range, so set the knob near the middle and it has room both ways.</aside>
+
+  <div class="pb"></div>
+
+  <h2>Firmware effects vs script effects</h2>
+  <figure class="dg" data-dg="firmware-vs-script"><figcaption>Two ways onto the cube: compile into firmware, or upload a script.</figcaption></figure>
+
+  <div class="cols">
+    <div>
+      <h3>Firmware effects</h3>
+      <p>C++ in the Cube FX usermod, compiled into CUBE_3Firmware and registered with WLED. Fast: full speed for all 1,032 LEDs.</p>
+      <ul class="dots">
+        <li>Added by building and installing new firmware (over-the-air: WLED Config, Security &amp; Updates, Manual OTA update).</li>
+        <li>Each effect uses under ~2 KB of memory, with no heap allocation per frame.</li>
+        <li>Each takes 0.2 to 2.1 KB of flash. The whole cube code is about 65 KB.</li>
+        <li>WLED caps effects at about 255.</li>
+        <li>Every firmware effect has a JavaScript twin so the page preview matches.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Script effects</h3>
+      <p>A <code>.cvm</code> file played by a small interpreter in the firmware. No reflash, no restart.</p>
+      <ul class="dots">
+        <li>Upload in <b class="ui">PRESETS</b> then <b class="ui">SCRIPTS</b> (<b class="ui">UPLOAD · RUN</b>). Any number; they load into slots on demand.</li>
+        <li>Touch scripts go to the touch layer.</li>
+        <li><b class="ui">STATUS</b> shows each slot's name, ok or error, and render time.</li>
+        <li>A broken script shows a dim red cube.</li>
+        <li>Examples: Beat 2 and 4, Comet Trails, Kick Snare Hat, Rainbow Test.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>The limits of scripts</h3>
+  <p>The script engine is a float stack machine: 64 persistent globals, 16 locals, a <b>frame section</b> (runs once per frame) and a <b>pixel section</b> (runs once per LED).</p>
+  <table class="kv">
+    <tr><th>FRAME BUDGET</th><td>20,000 ops per frame section</td></tr>
+    <tr><th>PIXEL BUDGET</th><td>1,000 ops per pixel</td></tr>
+    <tr><th>SPEED</th><td>The real board measured about 200 to 330 times slower than a desktop.</td></tr>
+    <tr><th>Rainbow Test</th><td>11.3 ms per frame</td></tr>
+    <tr><th>Noise Bench</th><td>24.7 ms per frame</td></tr>
+    <tr><th>Midpoint Tide v1</th><td>50.2 ms per frame</td></tr>
+    <tr><th>TARGET</th><td>Smooth needs about 10 ms per frame.</td></tr>
+  </table>
+  <aside class="warn"><b>careful</b> Rule of thumb for scripts: put as much as possible in the frame section and keep per-LED work tiny. No pow and no divide per LED. If it still can't hit about 10 ms, it belongs in firmware.</aside>
+  <p>Proof of the gap: Emma's effects (Midpoint Tide, Flame Posts, Corner Burst, Rubik) are built into firmware and run 20 to 90 times faster than the same thing as scripts.</p>
+
+  <h2>Writing prompts for Claude</h2>
+  <p>New code effects are written with Claude. The effects code and this app were written with AI (Claude), directed and designed by Jack. The AI does the typing; you bring the taste. A good prompt is a good brief.</p>
+
+  <h3>What to put in the prompt</h3>
+  <ol class="steps">
+    <li><b>Describe the look.</b> Words, references, mood. "Branching roots that crackle." Say what it should feel like at 3 a.m. on a big room.</li>
+    <li><b>Name the system behind it.</b> A simulation, an equation, a dataset. Let the light be what the system produces.</li>
+    <li><b>Say how it maps to the cube.</b> Edges (12), corners (8), faces (6), posts (the 4 vertical edges), and the root tree growing out of corner 1.</li>
+    <li><b>Give the 4 knobs and up to 3 options.</b> Exactly 4 knobs. No brightness knob.</li>
+    <li><b>Say how color works.</b> Colors come from the palette, never hard-coded. The accent is color slot 3.</li>
+    <li><b>Say what happens on the beat.</b> Follow the cube BPM. Which parts hit on kick, snare, downbeat.</li>
+    <li><b>State the performance budget.</b> Under ~2 KB state, no per-frame heap allocation, works for any layout (never assume 43 LEDs per edge).</li>
+    <li><b>Ask for a JS preview twin and a parity test</b> so the page shows the same thing the cube does, within a few /255.</li>
+    <li><b>Ask it to mark AI-written code.</b></li>
+    <li><b>Iterate with screenshots.</b> Paste a screenshot of the preview and say what to change. "Slower decay, branches thinner, flash whiter."</li>
+  </ol>
+
+  <h3>Aesthetic direction that has worked</h3>
+  <ul class="dots">
+    <li>Start from a system and let the light be what it produces.</li>
+    <li>Branching root, coral and lightning structures.</li>
+    <li>Black and white with one hot accent.</li>
+    <li>Saturated CMYK color.</li>
+    <li>Glitch and analog video feel.</li>
+  </ul>
+
+  <h3>Real prompt lines</h3>
+  <p>These are Jack's words (Nov 28) for effects already in the cube. Notice how short and concrete they are.</p>
+  <pre class="code">Edge Modes: … plus a knob that raises the number of nodes (harmonic order), so at high settings the pattern reads as standing waves across the whole cube, close to spherical harmonics.</pre>
+  <pre class="code">Face Walk: lights one face (its 4 edges), then a random adjacent face while the previous one fades out, walking around the cube.</pre>
+  <pre class="code">Root EQ: audio reactive … Tree: bass at the root corner and lower roots, mids on the middle branches, highs at the far tips. Edge centres: each of the 12 edges pulses from its centre outward … Posts: the 4 vertical edges are bar meters rising from the floor … when a bar reaches the top, only that post's top corner flashes a pulse.</pre>
+  <pre class="code">Subtractive: … the colour band transitions are soft, not razor sharp: one knob sets the blur width (0 = sharp, max = wide soft gradients).</pre>
+  <pre class="code">Face Strobe: strobes random faces of the cube.</pre>
+
+  <h3>Copy-and-fill template</h3>
+  <pre class="code">New effect for CUBE_3Firmware: [NAME]
+
+LOOK
+[2-3 sentences: what it looks like and feels like]
+
+SYSTEM
+[the simulation / equation / dataset behind it]
+
+CUBE MAPPING
+[edges / corners / faces / posts / root tree from corner 1:
+ where does it start, how does it travel, where does it end]
+
+KNOBS (exactly 4, none is brightness)
+1. [name]: [what 0 and max do]
+2. [name]: …
+3. [name]: …
+4. [name]: …
+
+OPTIONS (up to 3)
+- [name]: [what it switches]
+
+COLOR
+Use palette colors only, never hard-coded. Accent = color slot 3: [where the accent shows up].
+
+BEAT
+Follow the cube BPM. [what happens on the beat / kick / snare / downbeat]
+
+BUDGET
+Under ~2 KB state, no per-frame heap allocation, work for any layout
+(never assume 43 LEDs per edge).
+
+DELIVER
+1. The C++ effect for the Cube FX usermod.
+2. A JavaScript twin for cube_fx.js so the browser preview matches.
+3. A parity test (twin vs C++ within a few /255).
+4. Mark the code as AI-written.</pre>
+  <aside class="tip"><b>tip</b> Not sure it needs firmware? Ask Claude to write it as a <code>.cvm</code> script first. If the numbers in the table above say it is too slow, promote it to firmware.</aside>
+
+  <div class="links"><h3>further</h3><!--LINKS:making--></div>
+</section>

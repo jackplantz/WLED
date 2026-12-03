@@ -1,0 +1,168 @@
+<section class="sec" id="s-cue">
+  <header class="sh"><span class="sn">04</span><h1>CUE AN EFFECT</h1><span class="sk">pick it, shape it, line it up, send it</span></header>
+
+  <p>The loop of a night: pick an effect, tweak it in private, send it live, save what you like, line saved looks up in the cue.</p>
+
+  <h2>Pick an effect</h2>
+  <p>Effects live in the right sidebar of the PERFORM tab. If it is hidden, click the <b class="ui">EFFECTS</b> tab at the right edge.</p>
+  <ol class="steps">
+    <li>Open a folder. Built-in folders: <b class="ui">SIMPLE</b> (ENGINE), <b class="ui">ROOTS</b>, <b class="ui">SPACE</b>, <b class="ui">BEAT</b>, <b class="ui">AUDIO</b>, <b class="ui">EMMA</b>, <b class="ui">TESTS</b>, <b class="ui">SCRIPTS</b>. Your own saved effects go in <b class="ui">CUSTOM</b>.</li>
+    <li>Switch between grid and list view. The grid shows animated tiles. The list also shows each effect's firmware size.</li>
+    <li>Or use <b class="ui">SEARCH</b> to find an effect by name.</li>
+    <li>Tap the effect. In <b class="ui">LIVE</b> it plays on the cube right away. In <b class="ui">PREVIEW</b> it loads into the preview only.</li>
+  </ol>
+  <aside class="note"><b>note</b> <b class="ui">SIMPLE</b> holds ENGINE, a saved Plane Sweep look. It is the start-up effect and is always there. It can't be deleted.</aside>
+  <p>The sidebar title shows the active effect. Saved effects in <b class="ui">CUSTOM</b>: double-click the title to rename, <b class="ui">×</b> deletes. Move them between devices with <b class="ui">EXPORT / IMPORT EFFECTS</b> in PRESETS.</p>
+
+  <h2>Knobs and options</h2>
+  <p>Every effect has 4 knobs (right of the cube) and up to 3 option buttons beneath them. Plane Sweep, for example, has THICKNESS, TILT, TRAIL and DIRECTION, plus <b class="ui">BOUNCE</b> and <b class="ui">TWO PLANES</b>.</p>
+  <ul class="dots">
+    <li>Drag a knob to change it. The number shows the value.</li>
+    <li>An option button is on when it has an outline. Tap to toggle.</li>
+    <li>No effect knob is "brightness". Brightness is <b class="ui">MASTER</b> only.</li>
+    <li>Every effect follows the shared BPM clock (BPM times TIMING).</li>
+    <li>A knob wired to an LFO shows a grey pointer at the set value, plus two faint lines for the lowest and highest point the modulation reaches (section 05).</li>
+  </ul>
+
+  <h2>LIVE vs PREVIEW</h2>
+  <figure class="dg" data-dg="live-preview-flow"><figcaption>Pick and tweak in PREVIEW. GO LIVE sends it to the cube.</figcaption></figure>
+  <p><b class="ui">LIVE</b> is what the real cube is showing. <b class="ui">PREVIEW</b> is a private second slot. You can pick and tweak there without touching the cube. Touch effects in preview only play on the 3D model.</p>
+  <p>The label under the logo always says which one you are editing: <b class="ui">LIVE</b> or <b class="ui">PREVIEW</b>. You can also swipe between the LIVE, PREVIEW and cue squares.</p>
+  <ol class="steps">
+    <li>Tap the <b class="ui">PREVIEW</b> square. The label under the logo reads PREVIEW.</li>
+    <li>Pick an effect and shape its knobs, options and colors. The cube does not change.</li>
+    <li>Happy? Tap <b class="ui">GO LIVE</b>. The previewed effect goes to the cube. Tapping the <b class="ui">LIVE</b> square while in preview does the same.</li>
+  </ol>
+
+  <h2>SAVE</h2>
+  <p><b class="ui">SAVE</b> stores the current effect with everything on it: knobs, options, colors, touch settings and LFOs. It goes into <b class="ui">CUSTOM</b> and is added to the end of the cue.</p>
+  <ol class="steps">
+    <li>Get the look you want.</li>
+    <li>Tap <b class="ui">SAVE</b>.</li>
+    <li>Find it as the last square of the cue and as a new item in CUSTOM.</li>
+  </ol>
+
+  <div class="pb"></div>
+  <h2>The cue</h2>
+  <figure class="dg" data-dg="cue-flow"><figcaption>The cue: squares you can play, reorder and fill from the sidebar.</figcaption></figure>
+  <p>The cue is the row of squares at the bottom. Each square is a saved look. It scrolls sideways when it is long.</p>
+  <table class="kv">
+    <tr><th>RED OUTLINE</th><td>Playing live on the cube.</td></tr>
+    <tr><th>WHITE OUTLINE</th><td>In preview.</td></tr>
+    <tr><th>EDIT ICON</th><td>Bottom-left of a square. Opens it in the editor.</td></tr>
+    <tr><th>×</th><td>Removes it from the cue.</td></tr>
+  </table>
+  <ol class="steps">
+    <li><b>Play one:</b> tap a square. It plays using the current <b class="ui">CUT</b> or <b class="ui">FADE</b> setting.</li>
+    <li><b>Add one:</b> drag an effect from the sidebar into the cue.</li>
+    <li><b>Reorder:</b> drag a square to a new spot.</li>
+    <li><b>Edit one:</b> tap its edit icon, change it, then SAVE.</li>
+  </ol>
+
+  <h3>CUT or FADE</h3>
+  <ul class="dots">
+    <li><b class="ui">CUT</b> (scissors): instant change.</li>
+    <li><b class="ui">FADE</b>: crossfade over the number of bars shown (for example <b class="ui">FADE 1 bar</b>). On the cube this is the WLED transition time.</li>
+  </ul>
+  <p>Tap the one you want. The chosen one is outlined.</p>
+
+  <h3>PLAY</h3>
+  <p><b class="ui">PLAY</b> walks through the cue by itself, moving on every N bars (4 bars by default; the button shows the number). Tap it again to stop.</p>
+
+  <aside class="note"><b>note</b> Playing a cue item is not undoable.</aside>
+
+  <h2>Colors</h2>
+  <p>Click the <b class="ui">COLOR</b> tab to the right of the cube to open the color drawer.</p>
+  <figure class="shot"><img src="img/colors.jpg" alt="The color drawer: quick colors, color wheel, hex field, HARMONY, ACCENTS ON, PALETTE row and EDIT"><figcaption>The COLORS drawer: quick colors, wheel, hex and HARMONY, ACCENTS ON, the palette with its scheme name, EDIT.</figcaption></figure>
+
+  <h3>Making a color</h3>
+  <ul class="dots">
+    <li><b>Color wheel</b> with <b class="ui">HUE</b>, <b class="ui">SAT</b> and <b class="ui">VAL</b> sliders.</li>
+    <li><b>Quick colors:</b> the grid of swatches at the top. One tap.</li>
+    <li><b>Hex field:</b> type a value like #FF3B30.</li>
+    <li><b class="ui">HARMONY</b>: builds matching colors around the one you picked.</li>
+    <li><b class="ui">ACCENTS ON</b>: toggles whether the accent color is used.</li>
+  </ul>
+
+  <h3>The palette and the accent</h3>
+  <p>Every effect draws from one palette, shown as a row of color stops under <b class="ui">PALETTE</b>. The scheme's name sits under it. Tap <b class="ui">EDIT</b> to change the stops. The accent is a separate swatch: it is color slot 3, and the <b class="ui">ACCENT</b> knob sets how much of it shows.</p>
+  <ol class="steps">
+    <li>Open the drawer and tap <b class="ui">EDIT</b>.</li>
+    <li>Pick a stop, then choose its color from the wheel, quick colors or hex.</li>
+    <li>Pick the accent swatch and set it the same way.</li>
+  </ol>
+
+  <h3>Schemes library</h3>
+  <p><b class="ui">SCHEMES</b> are ready-made palettes in folders: ROOTMAN (first), SIMPLE, ROOTS (DEFAULT), COOL, WARM, SUNSET, NEON, SPECTRUM, LUSH, and your own CUSTOM folder or any folder you make with <b class="ui">+ FOLDER</b>.</p>
+  <ol class="steps">
+    <li>Open a folder and tap a scheme. It sets the palette and its accent. Hue rotation resets to 0.</li>
+    <li>Switch between list and icon view if you like.</li>
+    <li>To organize, drag a scheme from one folder to another.</li>
+  </ol>
+
+  <h3>SEND TO CUBE</h3>
+  <p>The cube needs custom palettes as files. Tap <b class="ui">SEND TO CUBE</b> before the show to upload them. A note tells you how many are not on the cube yet.</p>
+  <aside class="tip"><b>tip</b> Do this at soundcheck, not mid-set.</aside>
+
+  <h3>How colors are remembered</h3>
+  <figure class="dg" data-dg="color-model"><figcaption>One shared live look; each cue item and saved effect keeps its own colors.</figcaption></figure>
+  <ul class="dots">
+    <li><b>Live colors</b> are one shared look for <b class="ui">LIVE</b>. Change a color and it changes now.</li>
+    <li><b>Cue items and saved effects</b> keep their own colors. They are snapshotted when you add them. Changing the live look later will not recolor them.</li>
+  </ul>
+  <p>Global color knobs: <b class="ui">MASTER</b> is overall brightness, <b class="ui">ACCENT</b> is accent amount, <b class="ui">HUE</b> rotates every color.</p>
+
+  <div class="pb"></div>
+  <h2>Touch effects</h2>
+  <figure class="dg" data-dg="touch-flow"><figcaption>A tap on the 3D cube fires a touch effect on the model and on the real cube.</figcaption></figure>
+  <p>Tap an edge, a corner or a face of the 3D cube and a touch effect plays right there, on the real cube too. Set it up in the <b class="ui">TOUCH</b> section of the sidebar.</p>
+
+  <h3>The six effects</h3>
+  <table class="kv">
+    <tr><th>GLOW</th><td>Soft light swells out from the touch point and fades. Knobs: SPREAD, SOFTNESS, PULSE, BRIGHT.</td></tr>
+    <tr><th>RINGS</th><td>Rings run outward from the touch along the edges. Knobs: WIDTH, SPEED.</td></tr>
+    <tr><th>LIGHTNING</th><td>A bolt branches out from the touch along the tubes. Knobs: REACH, SPEED, BRANCHES, FLICKER.</td></tr>
+    <tr><th>SPARKLE</th><td>Twinkling pixels scatter around the touch. Knobs: SPREAD, DENSITY, TWINKLE, FADE.</td></tr>
+    <tr><th>WAVE</th><td>A wave sweeps around the cube from the touch. Knobs: LAPS, SPEED, WIDTH, DECAY.</td></tr>
+    <tr><th>GLITCH</th><td>Digital glitch bursts and shifts near the touch. Knobs: INTENSITY, SPREAD, SHIFT, RATE.</td></tr>
+  </table>
+  <p>The four touch knobs under the buttons follow the chosen effect: their names change with it (GLOW shows <b class="ui">SPREAD</b>, <b class="ui">SOFTNESS</b>, <b class="ui">PULSE</b>, <b class="ui">BRIGHT</b>).</p>
+
+  <h3>Touch color</h3>
+  <ul class="dots">
+    <li><b class="ui">ACCENT</b>: the touch uses the accent color.</li>
+    <li><b class="ui">PALETTE</b>: the touch uses the whole palette.</li>
+  </ul>
+  <p>Two buttons, the chosen one is outlined. A round swatch sits left of them: that is the touch accent. Click it for a hue ring.</p>
+
+  <h3>Give touches their own palette</h3>
+  <ol class="steps">
+    <li>Open the color drawer.</li>
+    <li>Drag a color scheme onto the round swatch in the TOUCH section.</li>
+    <li>The scheme's icon replaces the dot. This effect now has its own touch palette.</li>
+    <li>To go back, click the <b class="ui">×</b> on the swatch.</li>
+  </ol>
+  <p>Without its own palette, touches use the active effect's palette and accent. In accent mode, a touch palette uses that palette's accent.</p>
+  <aside class="warn"><b>careful</b> On the real cube, a separate touch palette in <b class="ui">PALETTE</b> mode needs a future firmware. Accent colors already work. In the 3D view it works today.</aside>
+  <ul class="dots">
+    <li>Touch settings are saved per effect.</li>
+    <li><b class="ui">TOUCH EFFECTS ON/OFF</b> is in SETTINGS.</li>
+    <li>In <b class="ui">PREVIEW</b>, touches only play on the 3D model.</li>
+    <li>Cables into the cube's corners and pads can also fire touches (sections 05 and the pad section).</li>
+  </ul>
+
+  <h2>Undo and redo rules</h2>
+  <ul class="dots">
+    <li>Every change counts: knobs, options, colors, cue edits.</li>
+    <li>The last 100 steps are kept. Reloading the page clears them.</li>
+    <li>Undo on <b class="ui">LIVE</b> sends the old value back to the cube.</li>
+    <li>Playing a cue item is not undoable. Tap the old square instead.</li>
+    <li>After <b class="ui">CLEAR WIRES</b>, undo brings the cables and mixers back.</li>
+  </ul>
+  <ol class="steps">
+    <li>Tap the left arrow (above MASTER) to undo.</li>
+    <li>Tap the right arrow to redo.</li>
+  </ol>
+
+  <div class="links"><h3>further</h3><!--LINKS:cue--></div>
+</section>

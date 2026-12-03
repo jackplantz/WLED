@@ -1,0 +1,74 @@
+<section class="sec" id="s-tech">
+  <header class="sh"><span class="sn">11</span><h1>DEEP TECHNICAL KNOWLEDGE</h1><span class="sk">how it's built, how it talks, how it gets on the cube</span></header>
+
+  <p>Three things work together: <b>WLED</b> (the firmware on the controller), our <b>Cube FX</b> add-on compiled into it (<b>CUBE_3Firmware</b>), and <b>CUBE³ ENGINE</b>, the web page you're using. The page never runs on a server. It's a set of files the browser downloads from the cube itself, or one standalone file.</p>
+  <figure class="dg" data-dg="tech-stack"><figcaption>the whole stack, from your laptop to 1,032 pixels</figcaption></figure>
+
+  <h2>WLED, the base layer</h2>
+  <p>WLED is open-source firmware for ESP32 LED controllers. It drives the strips, keeps settings and presets, runs effects on <i>segments</i> (ranges of LEDs) with palettes and three color slots, and exposes everything as a JSON API over HTTP and WebSocket. It can also be extended with <i>usermods</i>: C++ add-ons compiled into the firmware.</p>
+  <table class="kv">
+    <tr><th>segment</th><td>One segment spans the whole cube. It holds the effect (<code>fx</code>), its knobs (<code>sx ix c1 c2 c3</code>), options (<code>o1 o2 o3</code>), palette (<code>pal</code>) and 3 colors (<code>col</code>: primary, secondary, accent).</td></tr>
+    <tr><th>transition</th><td><code>tt</code>, in tenths of a second. FADE sends a transition time so WLED crossfades the two effects; CUT sends 0.</td></tr>
+    <tr><th>palettes</th><td>Built-in palettes plus custom palette files (<code>/palette0.json</code> …). SEND TO CUBE writes your schemes as these files.</td></tr>
+    <tr><th>presets</th><td>WLED's own saved states. The app's shows are separate (see section 08); WLED presets are listed in PRESETS when connected.</td></tr>
+    <tr><th>audioreactive</th><td>WLED's audio usermod reads the board's PDM mic and turns it into 16 frequency bands (GEQ). Our firmware reads those for BEAT DETECT and the audio effects.</td></tr>
+  </table>
+
+  <h2>Cube FX, the cube layer</h2>
+  <p>The <code>cube_fx</code> usermod is where the cube lives in the firmware:</p>
+  <ul class="dots">
+    <li><b>Geometry.</b> 12 edges, 8 corners, 6 faces, which pixel sits where, the wire routes, LEDs per edge, dark pixels per corner, which way is up and which face looks at the crowd. Every effect asks the geometry instead of assuming numbers, so a rewired cube only needs new layout settings.</li>
+    <li><b>Effects.</b> The built-in effects, registered with WLED like any other effect, each with 4 knobs and up to 3 options. Per-effect memory stays under about 2 KB and nothing allocates memory per frame.</li>
+    <li><b>Script player.</b> A small stack-machine interpreter that plays uploaded <code>.cvm</code> effects (section 04).</li>
+    <li><b>Modulation engine.</b> 6 LFOs, the pulse with drum patterns, 7 mixers and the cable matrix run on the cube every frame, so modulation keeps going with the laptop closed.</li>
+    <li><b>Touch effects.</b> Six touch effects layered on top of whatever is playing, fired by taps, pads or corner cables.</li>
+    <li><b>Beat clock.</b> BPM, timing, swing, downbeat and nudge, shared by every effect, plus kick / snare / hat detection from the mic bands.</li>
+    <li><b>Hue rotation</b> of the whole output, and the corner trigger inputs.</li>
+  </ul>
+  <p>The page sends cube-only settings under one key: <code>{"cube":{…}}</code>. For example <code>{"cube":{"bpm":124}}</code>, <code>{"cube":{"touch":{"c":3,"col":"5246FF","dur":1500}}}</code> or the whole modulation patch <code>{"cube":{"lfo":[…],"pls":{…},"pt":[[0,1]],"mix":[…]}}</code>.</p>
+
+  <h2>How the app talks to the cube</h2>
+  <figure class="dg sm" data-dg="app-cube-link"><figcaption>one round trip: send state, render, mirror the real pixels</figcaption></figure>
+  <ol class="steps">
+    <li><b>Connect.</b> CONNECT takes the cube's IP. The page opens WLED's WebSocket (<code>ws://&lt;ip&gt;/ws</code>) and reads <code>/json/info</code> (firmware, LED count, script slots) and <code>/json/state</code>.</li>
+    <li><b>Send.</b> Every knob turn, effect change and cable goes out as a small JSON message over the WebSocket. Fast moves are thinned so the cube isn't flooded.</li>
+    <li><b>Live view.</b> The page asks WLED for its live LED colors and paints them onto the 3D model, so the screen shows what the real cube shows, touches and all.</li>
+    <li><b>Files.</b> Palettes, scripts, show files and backups are written through WLED's file editor endpoints (<code>/edit</code>, <code>/upload</code>).</li>
+    <li><b>Demo mode.</b> Without a cube, the page runs the same effects itself (see below) and the model shows those instead.</li>
+  </ol>
+
+  <h2>Installing on the cube</h2>
+  <h3>Firmware: CUBE_3Firmware</h3>
+  <p>The firmware is built in the cloud by GitHub Actions (workflow "Cube FX firmware") with PlatformIO, from <code>github.com/jackplantz/WLED</code>, branch <code>cube-v3</code>. The V3 release attaches three builds:</p>
+  <table class="kv">
+    <tr><th>CUBE_3Firmware_slim_OTA.bin</th><td>Fits the board's current ~1.5 MB app slot. Use this one for an over-the-air update.</td></tr>
+    <tr><th>CUBE_3Firmware_16M_eth.bin</th><td>The full build for the 16 MB layout. Needs a one-time USB install that re-partitions the flash first.</td></tr>
+    <tr><th>CUBE_3Firmware_16M_eth_full.bin</th><td>Everything switched on, 16 MB layout only.</td></tr>
+  </table>
+  <ol class="steps">
+    <li>Open <code>http://&lt;cube-ip&gt;</code> → <b class="ui">config</b> → <b class="ui">security &amp; updates</b>. Back up presets and configuration first.</li>
+    <li>Check the release name on the Info page reads <code>Dig-Octa-v4</code>. The builds carry the same name, so WLED accepts them.</li>
+    <li><b class="ui">manual ota update</b> → pick the .bin → update. The cube reboots in about a minute.</li>
+  </ol>
+  <aside class="warn"><b>careful</b>Don't update firmware right before a show, and never power the cube off mid-update. If anything goes wrong, the backups from step 1 restore the settings.</aside>
+  <h3>The app</h3>
+  <ol class="steps">
+    <li>Open <code>http://&lt;cube-ip&gt;/edit</code> and upload everything in the release's <code>upload</code> folder: <code>cube2.htm.gz</code>, <code>cubefx.js.gz</code>, <code>three.js.gz</code>, <code>dj_m.bin.gz</code>, <code>dj_f.bin.gz</code> and the three fonts.</li>
+    <li>Open <code>http://&lt;cube-ip&gt;/cube2.htm</code>. WLED serves the zipped file when the plain name is asked for.</li>
+  </ol>
+  <p>UI updates are just new files: no firmware change, unless a new effect or engine feature needs the cube to calculate something new.</p>
+
+  <h2>The web side</h2>
+  <table class="kv">
+    <tr><th>page</th><td>One HTML page with plain JavaScript, no framework. About 1.9 MB as a single file with everything inside, or about 650 KB zipped on the cube.</td></tr>
+    <tr><th>3D view</th><td>three.js on WebGL. Custom GLSL shaders draw the glowing tubes, the floor light pools (each strip lights the floor under it), the corner balls and the glossy DJ. A second renderer draws the front edges over the start screen's title.</td></tr>
+    <tr><th>effect twins</th><td><code>cube_fx.js</code> is a JavaScript copy of every firmware effect. Parity tests run the C++ and the JS side by side and require them to match within a few steps out of 255, so the preview is the real thing.</td></tr>
+    <tr><th>modulation twin</th><td><code>cube_lfo.js</code> mirrors the firmware's LFO / pulse / mixer engine, checked by hundreds of parity scenarios.</td></tr>
+    <tr><th>DJ</th><td>Rigged 3D figures (male, female, michelin man) packed into small binary files, animated with code: two-bone arm IK onto the decks, finger curls, head nods, dance moves picked by the beat.</td></tr>
+    <tr><th>MIDI</th><td>Web MIDI in Chrome / Edge reads the SMC-PAD, over Bluetooth or USB.</td></tr>
+    <tr><th>storage</th><td>localStorage keeps the session; IndexedDB keeps autosave backups; files export as <code>.cubeshow.json</code>, <code>.cubefx.json</code>, <code>.cubepads.json</code>.</td></tr>
+    <tr><th>build</th><td><code>cube/build_www.py</code> bundles, inlines and gzips the upload set and the standalone file.</td></tr>
+    <tr><th>tests</th><td>Playwright suites drive the real page against a fake WLED (<code>mockwled.py</code>), plus parity tests for effects, touch, LFOs and the script VM.</td></tr>
+  </table>
+  <div class="links"><h3>further</h3><!--LINKS:tech--></div>
+</section>

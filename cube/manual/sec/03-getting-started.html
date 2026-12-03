@@ -1,0 +1,124 @@
+<section class="sec" id="s-getting-started">
+  <header class="sh"><span class="sn">03</span><h1>GETTING STARTED</h1><span class="sk">open it, connect it, find your way around</span></header>
+
+  <h2>Opening the app</h2>
+  <p>CUBE³ ENGINE is a web page. There is nothing to install. Two ways to open it:</p>
+  <table class="kv">
+    <tr><th>ON THE CUBE</th><td>Type <code>http://&lt;cube-ip&gt;/cube2.htm</code> into your browser, using the cube's IP address. This is the real thing: it talks to the cube straight away.</td></tr>
+    <tr><th>STANDALONE FILE</th><td>Open <code>CUBE_3Engine.html</code> from your computer. It runs in demo mode with a simulated cube. Good for practicing, building cues and trying ideas away from the booth.</td></tr>
+  </table>
+  <h3>Which browser</h3>
+  <ul class="dots">
+    <li><b>Chrome or Edge:</b> best. Everything works, including the MIDI pad.</li>
+    <li><b>Firefox:</b> works. MIDI needs a site-permission add-on.</li>
+    <li><b>Safari:</b> works, but it has no Web MIDI, so no pad.</li>
+  </ul>
+  <aside class="note"><b>note</b> Whatever you see in the browser uses the same math as the firmware, so what you preview is what the cube will do.</aside>
+
+  <h2>The start screen</h2>
+  <figure class="shot"><img src="img/intro.jpg" alt="The start screen: CUBE³ ENGINE title over a slowly spinning cube, with the start choices below"><figcaption>The start screen. The cube behind the title is alive.</figcaption></figure>
+  <p>You see the <b class="ui">CUBE³ ENGINE</b> title, "BY JACK PLANTZ", a green-outlined <b class="ui">ENTER</b>, and four ways to begin:</p>
+  <table class="kv">
+    <tr><th>CONTINUE LAST SESSION</th><td>Keeps everything exactly as you left it.</td></tr>
+    <tr><th>DEFAULT</th><td>Loads Jack's baked-in setup.</td></tr>
+    <tr><th>BLANK</th><td>An empty show. Your settings are kept.</td></tr>
+    <tr><th>LOAD SHOW</th><td>Opens the file browser right away so you can pick a saved show file.</td></tr>
+  </table>
+  <p>The cube behind the title spins on two axes. Drag it to spin it by hand; flick it and it keeps going with momentum. It gently steers its corners away from the title. It starts on the effect ENGINE, and each time you click a start choice it moves on to the next effect in the cue.</p>
+  <p>Press <b class="ui">ENTER</b> and the camera swings to a 3/4 view of the DJ's front. The DJ fades in during the turn, then the decks and table fade in once it lands. Wires start hidden and the LFOs start collapsed, so the first view is clean.</p>
+  <aside class="tip"><b>tip</b> Click the <b class="ui">CUBE</b> logo (top left) any time to come back to the start screen.</aside>
+
+  <h2>Connect to the cube, or stay in demo</h2>
+  <p>The status text at the top says where you stand. It reads <b class="ui">DEMO · SIMULATED</b> when no cube is attached. Next to it is <b class="ui">CONNECT</b>, and then the pad status (<b class="ui">SMC-PAD</b> connected or not).</p>
+  <ol class="steps">
+    <li>Click <b class="ui">CONNECT</b> in the top row.</li>
+    <li>Type the cube's IP address.</li>
+    <li>Confirm. The status changes from demo to connected, and the 3D cube starts mirroring the real LEDs.</li>
+  </ol>
+  <p>If you opened the page from the cube itself (<code>/cube2.htm</code>), it already knows where the cube is.</p>
+  <aside class="warn"><b>careful</b> Once connected, <b class="ui">LIVE</b> changes show up on the real cube immediately. To try things privately, use <b class="ui">PREVIEW</b> (section 03).</aside>
+  <p>In demo mode everything works against a simulated cube. Shows are saved in your browser, so a show you build in the standalone file can be exported and loaded later (see the PRESETS tab).</p>
+
+  <div class="pb"></div>
+  <h2>The workspace, region by region</h2>
+  <figure class="dg" data-dg="workspace-map"><figcaption>The PERFORM workspace: top row, 3D cube, global knobs, effect knobs, LFO and tempo area, bottom strip.</figcaption></figure>
+  <figure class="shot"><img src="img/workspace.jpg" alt="The PERFORM workspace on a laptop, with the 3D cube and DJ in the middle"><figcaption>The PERFORM tab on a laptop. Sidebar hidden, so the cube gets the whole screen.</figcaption></figure>
+
+  <h3>Top row</h3>
+  <ul class="dots">
+    <li><b>CUBE³ logo</b> with a small label under it: <b class="ui">LIVE</b> or <b class="ui">PREVIEW</b>. This tells you which slot you are editing. Click the logo to go back to the start screen.</li>
+    <li><b>Status</b>: demo or connected, <b class="ui">CONNECT</b>, and the SMC-PAD status.</li>
+    <li><b>Tabs</b> on the right. See below.</li>
+    <li><b class="ui">SEARCH</b> over the sidebar, and <b class="ui">HIDE →</b> to collapse the sidebar and give the cube more room.</li>
+  </ul>
+
+  <h3>Centre: the 3D cube</h3>
+  <p>The big cube with the DJ inside. Details in the next part.</p>
+
+  <h3>Right of the cube: global controls</h3>
+  <ul class="dots">
+    <li>Undo and redo arrows, above the knobs.</li>
+    <li><b class="ui">MASTER</b>, <b class="ui">ACCENT</b>, <b class="ui">HUE</b> knobs.</li>
+    <li>A vertical <b class="ui">COLOR</b> tab that opens the color drawer, and an <b class="ui">EFFECTS</b> tab that brings the sidebar back.</li>
+  </ul>
+
+  <h3>Right: the effect's knobs</h3>
+  <p>Four knobs stacked vertically, named for whatever the current effect needs (THICKNESS, TILT, TRAIL, DIRECTION for Plane Sweep). Under them sit the effect's option buttons (for example <b class="ui">BOUNCE</b>, <b class="ui">TWO PLANES</b>). Section 03 covers them.</p>
+
+  <h3>Left: LFOs and tempo</h3>
+  <p>The top-left stack is for LFOs: knobs that turn themselves. It has <b class="ui">+ LFO</b>, <b class="ui">COLLAPSE</b> / <b class="ui">EXPAND</b>, <b class="ui">HIDE WIRES</b> / <b class="ui">SHOW WIRES</b> and <b class="ui">CLEAR WIRES</b>. Below that is the tempo row:</p>
+  <ul class="dots">
+    <li>The <b class="ui">BPM</b> square, with <b class="ui">TAP</b>, a BPM knob and a <b class="ui">BEAT DETECT</b> mic button.</li>
+    <li>The <b class="ui">TIMING</b> knob (how often the pulse fires, 8/1 down to 1/32, default 1/4) and <b class="ui">SWING</b>.</li>
+    <li>The <b class="ui">PULSE</b> graph, its shape picker, and the <b class="ui">KICK</b> / <b class="ui">SNARE</b> / <b class="ui">HATS</b> toggles.</li>
+    <li><b class="ui">+ MIXER</b>.</li>
+  </ul>
+  <p>All of this is the modulation system. It is covered in section 05.</p>
+
+  <h3>Bottom strip</h3>
+  <p>From the left: the <b class="ui">LIVE</b> square, the <b class="ui">PREVIEW</b> square, <b class="ui">SAVE</b>, <b class="ui">GO LIVE</b>, then the cue, a row of squares that scrolls (the screen shows squares 13-16 in the capture). On the right: <b class="ui">PLAY</b> (auto-advance), <b class="ui">CUT</b> / <b class="ui">FADE</b>, and the <b class="ui">^</b> arrow that opens the pad view. All of these are in section 03 except the pad (see the pad section).</p>
+
+  <h3>Right sidebar (PERFORM tab)</h3>
+  <p>The active effect's title, then <b class="ui">EFFECTS</b> in grid or list view, sorted into folders: <b class="ui">CUSTOM</b> (your saved effects), <b class="ui">SIMPLE</b> (ENGINE), <b class="ui">ROOTS</b>, <b class="ui">SPACE</b>, <b class="ui">BEAT</b>, <b class="ui">AUDIO</b>, <b class="ui">EMMA</b>, <b class="ui">TESTS</b>, <b class="ui">SCRIPTS</b>. Under the effects is the <b class="ui">TOUCH</b> section. Section 03 explains all of it.</p>
+
+  <h2>The four tabs</h2>
+  <table class="kv">
+    <tr><th>PERFORM</th><td>Your main stage. Effects, cue, colors, LFOs, touch. This is where you spend the night.</td></tr>
+    <tr><th>TEST</th><td>Test patterns for the real cube: wire colors, data chase, edge starts, walk edges. Opening it saves the current look; leaving it restores it.</td></tr>
+    <tr><th>SETTINGS</th><td>Display options, backups, corner numbers, cube layout.</td></tr>
+    <tr><th>PRESETS</th><td>Shows, effect and pad import/export, scripts, presets on the cube.</td></tr>
+  </table>
+
+  <h2>The 3D view</h2>
+  <p>The cube in the middle is a live model of the real one. It shows the same colors the cube is showing, and when you are in <b class="ui">PREVIEW</b> it shows the preview instead.</p>
+  <ol class="steps">
+    <li><b>Orbit:</b> drag on empty space to turn the view around the cube.</li>
+    <li><b>Touch:</b> tap an edge, a corner or a face. A touch effect plays right there, on the model and on the real cube.</li>
+  </ol>
+  <p>Which touch effect plays, and how, is set in the <b class="ui">TOUCH</b> section (see section 03). In <b class="ui">PREVIEW</b>, touches only play on the 3D model, never on the cube.</p>
+
+  <h2>The DJ</h2>
+  <p>A DJ stands inside the cube at the decks, dancing. It is there so you can judge how the light looks on a person. In <b class="ui">SETTINGS</b> you can switch the DJ on or off (<b class="ui">SHOW DJ</b>), stop the dancing, change the speed, pick male, female or michelin man, and choose which face the DJ looks at.</p>
+
+  <h2>MASTER, ACCENT, HUE</h2>
+  <table class="kv">
+    <tr><th>MASTER</th><td>Overall brightness of the whole cube. This is the only brightness control: effect knobs never do brightness.</td></tr>
+    <tr><th>ACCENT</th><td>How much of the accent color (color slot 3) shows.</td></tr>
+    <tr><th>HUE</th><td>Rotates every color around the wheel. Turn it and the whole look shifts together. It can also be modulated by an LFO.</td></tr>
+  </table>
+
+  <h2>Undo and redo</h2>
+  <p>The two arrows above the global knobs. Every change counts, and the last 100 steps are kept (cleared when you reload the page). Undoing on <b class="ui">LIVE</b> re-sends the old value to the cube. Details and the one exception are in section 03.</p>
+
+  <h2>Smaller screens</h2>
+  <ul class="dots">
+    <li><b>Tablet, sideways:</b> you get the laptop layout, scaled down.</li>
+    <li><b>Phone and upright tablet:</b> a compact layout. The cube sits on top, and four tabs below it switch the controls: <b class="ui">CUE</b>, <b class="ui">KNOBS</b>, <b class="ui">TEMPO</b>, <b class="ui">EFFECTS</b>.</li>
+    <li><b>Phone sideways:</b> the app asks you to turn it upright.</li>
+    <li><b>Big-screen only:</b> LFOs, mixers, wires and the pad drawing.</li>
+  </ul>
+  <figure class="shot"><img src="img/phone.jpg" alt="The compact phone layout with the cube on top and CUE, KNOBS, TEMPO, EFFECTS tabs below"><figcaption>Phone layout, CUE tab: LIVE, PREVIEW, SAVE, GO LIVE and the cue squares.</figcaption></figure>
+  <aside class="note"><b>note</b> The compact layout still has <b class="ui">MASTER</b>, <b class="ui">ACCENT</b>, <b class="ui">HUE</b>, undo/redo and the <b class="ui">COLOR</b> tab next to the cube.</aside>
+
+  <div class="links"><h3>further</h3><!--LINKS:getting-started--></div>
+</section>

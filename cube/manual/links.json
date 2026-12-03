@@ -1,0 +1,232 @@
+{
+ "welcome": [
+  {
+   "title": "WLED on GitHub",
+   "url": "https://github.com/wled/WLED",
+   "note": "Project home: open-source ESP32 firmware for addressable LEDs."
+  },
+  {
+   "title": "QuinLED-Dig-Octa",
+   "url": "https://quinled.info/quinled-dig-octa/",
+   "note": "Overview of the Dig-Octa controller and power boards."
+  },
+  {
+   "title": "QuinLED 12V WS2811 pixel guide",
+   "url": "https://quinled.info/12v-ws2811-pixel-guide/",
+   "note": "Practical intro to building with 12V WS2811 pixels."
+  },
+  {
+   "title": "WLED Quick Start",
+   "url": "https://kno.wled.ge/basics/getting-started/",
+   "note": "Flash, connect and control your first strip."
+  }
+ ],
+ "getting-started": [
+  {
+   "title": "WLED Quick Start",
+   "url": "https://kno.wled.ge/basics/getting-started/",
+   "note": "Connect the device to WiFi and find it on the network."
+  },
+  {
+   "title": "The WLED Web UI",
+   "url": "https://kno.wled.ge/basics/web-ui/",
+   "note": "Tour of the Colors, Effects, Segments and Presets tabs."
+  },
+  {
+   "title": "three.js fundamentals",
+   "url": "https://threejs.org/manual/en/fundamentals.html",
+   "note": "Scene, camera and renderer basics behind the 3D preview."
+  },
+  {
+   "title": "MDN: WebGL API",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API",
+   "note": "What WebGL is and what the browser needs for 3D."
+  }
+ ],
+ "cue": [
+  {
+   "title": "WLED Web UI tour",
+   "url": "https://kno.wled.ge/basics/web-ui/",
+   "note": "Segments tab covers transition time and blend style."
+  },
+  {
+   "title": "WLED palettes",
+   "url": "https://kno.wled.ge/features/palettes/",
+   "note": "Built-in palettes and how custom ones work."
+  },
+  {
+   "title": "WLED effects",
+   "url": "https://kno.wled.ge/features/effects/",
+   "note": "Catalog of built-in effects and blend modes."
+  },
+  {
+   "title": "Adobe: the color wheel explained",
+   "url": "https://www.adobe.com/express/learn/blog/color-wheel-explained",
+   "note": "Complementary, analogous and triadic harmony basics."
+  }
+ ],
+ "making": [
+  {
+   "title": "WLED custom features",
+   "url": "https://kno.wled.ge/advanced/custom-features/",
+   "note": "How usermods and custom effects are added to firmware."
+  },
+  {
+   "title": "WLED community usermods",
+   "url": "https://kno.wled.ge/advanced/community-usermods/",
+   "note": "Index of community-made usermods."
+  },
+  {
+   "title": "ESP-IDF speed optimization",
+   "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/performance/speed.html",
+   "note": "Espressif tips for fast, efficient ESP32 code."
+  },
+  {
+   "title": "Claude prompt engineering overview",
+   "url": "https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/overview",
+   "note": "Anthropic guide to writing better prompts."
+  }
+ ],
+ "signal": [
+  {
+   "title": "Sweetwater: Guide to LFO modulation",
+   "url": "https://www.sweetwater.com/insync/a-simple-guide-to-modulation-lfo/",
+   "note": "Plain-language intro to what an LFO does."
+  },
+  {
+   "title": "Moog: Synthesizing, Lesson 5 (video)",
+   "url": "https://www.youtube.com/watch?v=te1ZyIjKpeE",
+   "note": "Moog's video on LFOs, modulation and randomness."
+  },
+  {
+   "title": "Sweetwater: Sample & Hold",
+   "url": "https://www.sweetwater.com/insync/a-simple-guide-to-modulation-sample-and-hold/",
+   "note": "How sample and hold makes stepped random modulation."
+  },
+  {
+   "title": "Wikipedia: Aliasing",
+   "url": "https://en.wikipedia.org/wiki/Aliasing",
+   "note": "Why fast signals sampled too slowly look wrong."
+  }
+ ],
+ "pad": [
+  {
+   "title": "MDN: Web MIDI API",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/Web_MIDI_API",
+   "note": "How browsers talk to MIDI devices and ask permission."
+  },
+  {
+   "title": "M-VAVE SMC-PAD",
+   "url": "https://www.m-vave.com/product?id=smc-pad",
+   "note": "Official product page with software and firmware."
+  },
+  {
+   "title": "M-VAVE downloads",
+   "url": "https://www.m-vave.com/download",
+   "note": "MidiSuite editor and firmware for the SMC-PAD."
+  },
+  {
+   "title": "Apple: Bluetooth MIDI on Mac",
+   "url": "https://support.apple.com/guide/audio-midi-setup/ams33f013765/mac",
+   "note": "Pair Bluetooth MIDI devices in Audio MIDI Setup."
+  }
+ ],
+ "settings": [
+  {
+   "title": "WLED settings",
+   "url": "https://kno.wled.ge/features/settings/#led-preferences",
+   "note": "LED preferences, max current and brightness limiter."
+  },
+  {
+   "title": "WLED top 5 mistakes",
+   "url": "https://kno.wled.ge/basics/top5_mistakes/",
+   "note": "Common LED type, GPIO and current-limit errors."
+  },
+  {
+   "title": "Dig-Octa power connections",
+   "url": "https://quinled.info/quinled-dig-octa-power-connections/",
+   "note": "How to power the Dig-Octa brain and power boards."
+  },
+  {
+   "title": "Dig-Octa getting started",
+   "url": "https://quinled.info/quinled-dig-octa-system-getting-started/",
+   "note": "Power input, WLED settings and stacking boards."
+  }
+ ],
+ "saving": [
+  {
+   "title": "WLED presets",
+   "url": "https://kno.wled.ge/features/presets/",
+   "note": "Saving, recalling and backing up presets.json."
+  },
+  {
+   "title": "WLED settings: backup & restore",
+   "url": "https://kno.wled.ge/features/settings/#security-settings",
+   "note": "Where backup and restore live in WLED."
+  },
+  {
+   "title": "MDN: IndexedDB API",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API",
+   "note": "Browser database for larger saved data."
+  },
+  {
+   "title": "MDN: localStorage",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage",
+   "note": "Simple persistent storage in the browser."
+  }
+ ],
+ "test": [
+  {
+   "title": "WLED wiring guides",
+   "url": "https://kno.wled.ge/basics/wiring-guides/",
+   "note": "Wiring diagrams for strips and level shifters."
+  },
+  {
+   "title": "WLED wiring protips",
+   "url": "https://kno.wled.ge/advanced/wiring/",
+   "note": "Power sizing, fusing and power injection."
+  },
+  {
+   "title": "QuinLED power injection guide",
+   "url": "https://quinled.info/the-ultimate-led-strip-power-injection-guide/",
+   "note": "Prevent voltage drop and color shift along strips."
+  },
+  {
+   "title": "QuinLED data cable conditioning",
+   "url": "https://quinled.info/data-signal-cable-conditioning/",
+   "note": "Fix flicker and glitches on long data runs."
+  }
+ ],
+ "tech": [
+  {
+   "title": "WLED JSON API",
+   "url": "https://kno.wled.ge/interfaces/json-api/",
+   "note": "Read and control state over HTTP."
+  },
+  {
+   "title": "WLED WebSocket",
+   "url": "https://kno.wled.ge/interfaces/websocket/",
+   "note": "Live state updates and commands over /ws."
+  },
+  {
+   "title": "Compiling WLED (PlatformIO)",
+   "url": "https://kno.wled.ge/advanced/compiling-wled/",
+   "note": "Build firmware with VS Code and PlatformIO."
+  },
+  {
+   "title": "three.js docs",
+   "url": "https://threejs.org/docs/",
+   "note": "API reference for the 3D preview."
+  },
+  {
+   "title": "ESP-IDF OTA updates",
+   "url": "https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/system/ota.html",
+   "note": "How ESP32 over-the-air updates work safely."
+  },
+  {
+   "title": "PlatformIO docs",
+   "url": "https://docs.platformio.org/en/latest/",
+   "note": "Docs for the embedded build toolchain."
+  }
+ ]
+}

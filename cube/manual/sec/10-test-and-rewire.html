@@ -1,0 +1,101 @@
+<section class="sec" id="s-test">
+  <header class="sh"><span class="sn">10</span><h1>TEST + REWIRE</h1><span class="sk">prove the wiring, fix what's off</span></header>
+
+  <p>The <b class="ui">TEST</b> tab lights the real cube in patterns that show how it is wired. It works on the firmware already on the controller. Opening the tab saves your current look; leaving it restores the look.</p>
+  <figure class="shot"><img src="img/tab_test.jpg" alt="The TEST tab"><figcaption>The TEST tab: patterns, wiring editor, and the WHAT TO CHECK list.</figcaption></figure>
+
+  <h2>Patterns</h2>
+  <table class="kv">
+    <tr><th>WIRE COLORS</th><td>Each wire lights in its own color: white, brown, yellow, purple, green, orange (wires 1-6).</td></tr>
+    <tr><th>DATA CHASE</th><td>A pulse leaves the controller corner and runs along the data direction.</td></tr>
+    <tr><th>EDGE STARTS</th><td>A white LED at the data-entry end of every edge.</td></tr>
+    <tr><th>TAPPED EDGE</th><td>Tap an edge on the 3D cube and that edge lights on the real one.</td></tr>
+    <tr><th>WALK EDGES</th><td>Lights the edges one by one in order.</td></tr>
+    <tr><th>ALL OFF</th><td>Everything dark.</td></tr>
+    <tr><th>CYCLE WIRES</th><td>Steps through the 6 wires on its own.</td></tr>
+    <tr><th>W1 - W6</th><td>One wire at a time.</td></tr>
+  </table>
+
+  <h2>How the cube is wired</h2>
+  <figure class="dg" data-dg="wiring"><figcaption>All 6 data wires start at corner 1 and each runs 4 edges.</figcaption></figure>
+  <p>12 edges, 2 strips each = 24 strips. 43 pixels per strip, 172 per wire, 6 wires, 1,032 pixels. WLED outputs 1-6 are wires 1-6. Every edge carries exactly 2 strips.</p>
+  <table class="kv">
+    <tr><th>WIRE 1 (white)</th><td>1 - 2 - 3 - 4 - 8</td></tr>
+    <tr><th>WIRE 2 (brown)</th><td>1 - 5 - 8 - 7 - 6</td></tr>
+    <tr><th>WIRE 3 (yellow)</th><td>1 - 2 - 6 - 7 - 3</td></tr>
+    <tr><th>WIRE 4 (purple)</th><td>1 - 4 - 3 - 7 - 8</td></tr>
+    <tr><th>WIRE 5 (green)</th><td>1 - 4 - 8 - 5 - 6</td></tr>
+    <tr><th>WIRE 6 (orange)</th><td>1 - 5 - 6 - 2 - 3</td></tr>
+  </table>
+  <p>Corner 1 is the controller corner. Corners 1-2-3-4 run clockwise from above; 5-6-7-8 sit above 1-2-3-4.</p>
+  <figure class="dg" data-dg="data-chase"><figcaption>DATA CHASE: the pulse leaves corner 1 and follows the data direction along each wire.</figcaption></figure>
+
+  <h2>EDIT WIRING</h2>
+  <p>Tap <b class="ui">EDIT WIRING</b> to open the wire-route editor. Change which corners a wire visits. The validator checks that every edge has exactly 2 strips and tells you if not. Use it if you rebuild or re-route the cube.</p>
+
+  <h2>WHAT TO CHECK</h2>
+  <p>The tab has a <b class="ui">WHAT TO CHECK</b> list next to the patterns. Run a pattern, compare with the list. If anything is off, fix it in <b class="ui">SETTINGS</b> &rarr; <b class="ui">CUBE LAYOUT</b> (section 07) and test again.</p>
+
+  <h2>Troubleshooting with the real cube</h2>
+  <p>Go in this order. Test after every change.</p>
+
+  <h3>1. Swapped output</h3>
+  <p>Symptom: a wire shows on the wrong edges.</p>
+  <ol class="steps">
+    <li>Tap <b class="ui">W1</b>. Only wire 1 (white route) should light.</li>
+    <li>Check W2, W3, W4, W5, W6 the same way.</li>
+    <li>If W3 lights wire 4's edges, two cables are swapped at the controller. Swap them back, or change the route in <b class="ui">EDIT WIRING</b>.</li>
+  </ol>
+
+  <h3>2. Reversed strip</h3>
+  <p>Symptom: a pattern runs the wrong way along an edge.</p>
+  <ol class="steps">
+    <li>Run <b class="ui">DATA CHASE</b>. The pulse should leave corner 1 and travel outward.</li>
+    <li>Run <b class="ui">EDGE STARTS</b>. The white LED sits at the data-entry end of each edge. If one is at the far end, that strip is reversed.</li>
+    <li>Fix the strip's direction in <b class="ui">EDIT WIRING</b>, or re-solder it the right way round.</li>
+  </ol>
+
+  <h3>3. Offset LEDs</h3>
+  <p>Symptom: patterns land a few LEDs off at the corners, or edges look shifted.</p>
+  <ol class="steps">
+    <li>Check <b class="ui">LEDS PER EDGE</b> (43) and <b class="ui">LEDS PER WIRE</b> (172) in CUBE LAYOUT.</li>
+    <li>Adjust <b class="ui">DARK PER CORNER</b> until the corners line up.</li>
+    <li><b class="ui">APPLY TO MODEL</b>, test, then <b class="ui">SAVE TO CUBE</b>.</li>
+  </ol>
+
+  <h3>4. Wrong orientation</h3>
+  <p>Symptom: a plane sweeps sideways when it should go up, or the front is the back.</p>
+  <ol class="steps">
+    <li>Set <b class="ui">UP IS</b> to the axis that points up on the real cube.</li>
+    <li>Set <b class="ui">FACING CROWD</b> to the side the crowd sees.</li>
+    <li>Run <b class="ui">WALK EDGES</b> and compare with the 3D model.</li>
+  </ol>
+
+  <h3>5. Nothing lights</h3>
+  <ol class="steps">
+    <li>Is the 12 V supply on? Are the status and mode label in the app showing the cube connected?</li>
+    <li>Tap <b class="ui">ALL OFF</b>, then <b class="ui">WIRE COLORS</b>. If still nothing, open WLED's own page (below).</li>
+    <li>In WLED <b>Info</b>, check the LED count is 1032.</li>
+    <li>In <b>LED Preferences</b>, check the 6 outputs exist and have the right lengths.</li>
+    <li>A dim <b>red cube</b> means a broken script is the current effect. Pick a normal effect, or <b class="ui">REMOVE ALL SCRIPTS</b> in PRESETS (tap twice).</li>
+  </ol>
+
+  <h3>6. Flicker, brownout, power limit</h3>
+  <p>Symptom: the cube dims, flickers or resets when it goes bright white.</p>
+  <ul class="dots">
+    <li>The supply is 12 V and 600 W. Full white draws about 620 W, which is more than the supply gives.</li>
+    <li>Turn <b class="ui">MASTER</b> down. Avoid all-white effects at full.</li>
+    <li>In WLED <b>LED Preferences</b>, set the maximum current. Recommended 50 mA per LED, 40 A max.</li>
+  </ul>
+  <aside class="warn"><b>careful</b> The current limit protects the supply and wiring. Don't raise it past 40 A to get brighter output.</aside>
+
+  <h2>What to check on WLED's own pages</h2>
+  <p>Open <code>http://&lt;cube-ip&gt;/</code>, then the settings pages.</p>
+  <table class="kv">
+    <tr><th>Info</th><td>Total LEDs should be 1032. Also shows Filesystem size and the release name.</td></tr>
+    <tr><th>LED Preferences</th><td>The outputs (6 used) and their lengths, and the maximum current (50 mA per LED recommended, 40 A max).</td></tr>
+  </table>
+  <aside class="tip"><b>tip</b> If the release name on Info doesn't match what the firmware expects (Dig-Octa-v4), over-the-air updates will be refused.</aside>
+
+  <div class="links"><h3>further</h3><!--LINKS:test--></div>
+</section>

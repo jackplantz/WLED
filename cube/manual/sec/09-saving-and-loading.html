@@ -1,0 +1,94 @@
+<section class="sec" id="s-saving">
+  <header class="sh"><span class="sn">09</span><h1>SAVING + LOADING</h1><span class="sk">what gets kept, where, and how to move it</span></header>
+
+  <p>The <b class="ui">PRESETS</b> tab is the file cabinet. Everything you build can be saved in the browser, on the cube, or as a file.</p>
+  <figure class="shot"><img src="img/tab_presets.jpg" alt="The PRESETS tab"><figcaption>The PRESETS tab: SHOW, saved shows, presets on the cube, scripts.</figcaption></figure>
+
+  <h2>Shows</h2>
+  <p>A show is the whole set: effects, cue, pads, palettes, and BPM.</p>
+  <ul class="dots">
+    <li>Type a name, tap <b class="ui">SAVE</b>. It appears in <b class="ui">SAVED SHOWS</b> (on this device).</li>
+    <li><b class="ui">NEW SHOW</b> starts a clean one.</li>
+    <li><b class="ui">EXPORT FILE</b> / <b class="ui">IMPORT FILE</b> write and read a <code>.cubeshow.json</code>.</li>
+  </ul>
+
+  <h2>Effects</h2>
+  <ul class="dots">
+    <li><b class="ui">SAVE</b> in the bottom strip stores the current effect (knobs, options, colors, touch, LFOs) in <b class="ui">CUSTOM</b> and adds it to the end of the cue.</li>
+    <li>Double-click a title to rename it. <b>x</b> deletes it. ENGINE can't be deleted.</li>
+    <li><b class="ui">EXPORT EFFECTS</b> / <b class="ui">IMPORT EFFECTS</b> use <code>.cubefx.json</code>.</li>
+  </ul>
+
+  <h2>Pads</h2>
+  <p><b class="ui">SAVE PADS</b> stores one bank in the pad view. <b class="ui">EXPORT PADS</b> / <b class="ui">IMPORT PADS</b> use <code>.cubepads.json</code>. See section 06.</p>
+
+  <h2>Colors</h2>
+  <ul class="dots">
+    <li><b>Schemes</b> live in library folders in the COLOR drawer. Drag them between folders.</li>
+    <li><b>Custom folders</b>: <b class="ui">CUSTOM</b> and <b class="ui">+ FOLDER</b> keep your own palettes.</li>
+    <li><b class="ui">SEND TO CUBE</b> uploads custom palettes as WLED palette files. A note tells you how many are not on the cube yet. Do it before the show.</li>
+    <li>Cue items and saved effects keep their own colors (snapshotted when added).</li>
+  </ul>
+
+  <h2>Backups</h2>
+  <p>Snapshots from SETTINGS (section 07): <b class="ui">AUTOSAVE BACKUPS</b>, <b class="ui">BACK UP NOW</b>, <b class="ui">RESTORE FROM CUBE</b>.</p>
+
+  <h2>Copy whole setup</h2>
+  <p><b class="ui">COPY WHOLE SETUP</b> copies every saved setting as text to the clipboard. Paste it into a note or a chat when you want to keep or share the lot, or to ask for help.</p>
+
+  <h2>Sync with the cube</h2>
+  <ul class="dots">
+    <li><b class="ui">SYNC TO CUBE</b> stores the show file on the cube.</li>
+    <li><b class="ui">LOAD FROM CUBE</b> pulls it back, to this or any other device.</li>
+    <li><b class="ui">PRESETS ON THE CUBE</b> lists WLED's own presets when connected.</li>
+  </ul>
+  <p>Script files (<code>.cvm</code>) are uploaded in <b class="ui">SCRIPTS</b>: <b class="ui">UPLOAD &middot; RUN</b>, then <b class="ui">STATUS</b> shows each slot's name, ok or error, and render time. <b class="ui">REMOVE ALL SCRIPTS</b> needs two taps.</p>
+
+  <h2>File types</h2>
+  <table class="kv">
+    <tr><th>.cubeshow.json</th><td>A whole show: effects, cue, pads, palettes, BPM.</td></tr>
+    <tr><th>.cubefx.json</th><td>Your saved custom effects.</td></tr>
+    <tr><th>.cubepads.json</th><td>Pad layouts.</td></tr>
+    <tr><th>.cvm</th><td>A script effect, uploaded to the cube.</td></tr>
+  </table>
+
+  <h2>What lives where</h2>
+  <table class="kv">
+    <tr><th>This browser</th><td>Your session, saved shows, custom effects, pad layouts, palettes. Survives a reload. Lost if you clear site data.</td></tr>
+    <tr><th>The cube</th><td>WLED presets, the synced show file, custom palettes (after SEND TO CUBE), scripts, layout (after SAVE TO CUBE), backups copy, and the firmware itself.</td></tr>
+    <tr><th>A file</th><td>Whatever you exported. The only copy that travels between devices without the cube.</td></tr>
+  </table>
+  <aside class="note"><b>note</b> Undo / redo keeps the last 100 steps and is cleared on reload.</aside>
+
+  <h2>The start screen</h2>
+  <p>On the intro, tap <b class="ui">ENTER</b>, then pick:</p>
+  <table class="kv">
+    <tr><th>CONTINUE LAST SESSION</th><td>Everything as you left it.</td></tr>
+    <tr><th>DEFAULT</th><td>Jack's baked-in setup.</td></tr>
+    <tr><th>BLANK</th><td>An empty show. Your settings are kept.</td></tr>
+    <tr><th>LOAD SHOW</th><td>Opens the file browser straight away to pick a <code>.cubeshow.json</code>.</td></tr>
+  </table>
+  <p>Click the CUBE logo (top left) any time to go back to this screen.</p>
+
+  <h2>Moving a show to another device</h2>
+  <div class="cols">
+    <div>
+      <h3>With a file</h3>
+      <ol class="steps">
+        <li>On the old device: <b class="ui">EXPORT FILE</b>.</li>
+        <li>Send the file over (AirDrop, cloud, USB stick).</li>
+        <li>On the new device: <b class="ui">IMPORT FILE</b>, or <b class="ui">LOAD SHOW</b> on the start screen.</li>
+      </ol>
+    </div>
+    <div>
+      <h3>Through the cube</h3>
+      <ol class="steps">
+        <li>On the old device: <b class="ui">SYNC TO CUBE</b>.</li>
+        <li>On the new device, connected to the same cube: <b class="ui">LOAD FROM CUBE</b>.</li>
+      </ol>
+    </div>
+  </div>
+  <aside class="warn"><b>careful</b> Downloads don't work inside the claude.ai demo viewer. Export from the cube's page or the standalone file.</aside>
+
+  <div class="links"><h3>further</h3><!--LINKS:saving--></div>
+</section>

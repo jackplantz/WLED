@@ -1,0 +1,194 @@
+<section class="sec" id="s-signal">
+  <header class="sh"><span class="sn">06</span><h1>DEEP ESOTERIC SIGNAL FLOW</h1><span class="sk">LFOs, pulse, mixers, cables, and the loops you can safely make</span></header>
+
+  <p>Everything that moves a knob by itself lives on the left side of the workspace: a stack of LFOs, a tempo row with a pulse graph, and mixers. You connect them with cables to knobs, to each other, or to the corners of the cube.</p>
+  <aside class="note"><b>note</b> The LFO stack, mixers, wires and the pad drawing are big-screen only. Phones and upright tablets use the compact layout without them.</aside>
+  <figure class="shot"><img src="img/workspace.jpg" alt="The full workspace with LFO stack on the left, cube in the center, knobs on the right"><figcaption>Left: LFOs, tempo row, pulse graph, mixers. Right: knobs that receive the cables.</figcaption></figure>
+
+  <h2>LFO rows</h2>
+  <p>An LFO is a knob that turns itself. Press <b class="ui">+ LFO</b> to add one. You can have up to 6. Their colors, in order: cyan, magenta, yellow, green, orange, purple. Cables take the color of their source.</p>
+  <figure class="dg" data-dg="lfo-waves"><figcaption>The wave shapes: sine, triangle, saw up, saw down, square, random steps, smooth random.</figcaption></figure>
+  <table class="kv">
+    <tr><th>WAVE PICKER</th><td>Sine, triangle, saw, square, random steps, smooth random. Tap saw again to flip it to saw down.</td></tr>
+    <tr><th>FREQ</th><td>Rate, shown in note values and synced to the BPM, from 1/32 up to 8 cycles. Slow values are drifts; fast values are shimmer.</td></tr>
+    <tr><th>AMP</th><td>How big the wave is, which means how far it can push a target.</td></tr>
+    <tr><th>OUTPUT LEVEL</th><td>A slider just left of the output jack. A final volume on the signal leaving the LFO.</td></tr>
+    <tr><th>GRAPH</th><td>Scrolls right to left, showing recent history. The kick and snare ticks show behind it.</td></tr>
+    <tr><th>OUTPUT JACK</th><td>The circle right of the graph. Drag from here to start a cable.</td></tr>
+    <tr><th>×</th><td>Removes this LFO.</td></tr>
+  </table>
+  <aside class="tip"><b>tip</b> LFOs are synced to the BPM and never reset, so they keep their phase. Change tempo and they follow without a hiccup.</aside>
+  <figure class="shot"><img src="img/lfo_open.jpg" alt="An open LFO row"><figcaption>One LFO row, open.</figcaption></figure>
+
+  <h2>The pulse row</h2>
+  <p>The tempo row is the beat's home. Its pulse is a shape that fires on the beat and can be wired like an LFO.</p>
+  <table class="kv">
+    <tr><th>BPM</th><td>The big square, with the BPM knob inside. Every effect follows it.</td></tr>
+    <tr><th>TAP</th><td>Tap the tempo with your finger.</td></tr>
+    <tr><th>BEAT DETECT</th><td>The mic button. Listens to the room (onboard microphone) to find the tempo.</td></tr>
+    <tr><th>TIMING</th><td>How often the pulse fires: 8/1, 4/1, 2/1, 1/1, 1/2, 1/2T, 1/4, 1/4T, 1/8, 1/8T, 1/16, 1/16T, 1/32. 1/4 is one per beat and is the default.</td></tr>
+    <tr><th>SWING</th><td>Pushes the off-beats late for a shuffle feel.</td></tr>
+    <tr><th>AMP</th><td>The pulse amount slider. It has an input jack, so a cable can modulate it.</td></tr>
+    <tr><th>PULSE GRAPH</th><td>Shows the shape firing. Scrolls right to left.</td></tr>
+  </table>
+  <figure class="dg" data-dg="pulse-shapes"><figcaption>Pulse shapes: spike, gate, duck, swell, bounce, and what the slider changes in each.</figcaption></figure>
+  <h3>Shapes and what the slider does</h3>
+  <table class="kv">
+    <tr><th>SPIKE</th><td>Hit and fall. Slider sets the decay.</td></tr>
+    <tr><th>GATE</th><td>On, then off. Slider sets the duty, 5 to 95%.</td></tr>
+    <tr><th>DUCK</th><td>Drops on the beat, then comes back. Slider sets the recovery.</td></tr>
+    <tr><th>SWELL</th><td>Rises into the beat. Slider sets the curve.</td></tr>
+    <tr><th>BOUNCE</th><td>Slider sets the width.</td></tr>
+  </table>
+  <h3>KICK, SNARE, HATS</h3>
+  <p>Three drum toggles ride on the main pulse. They don't make sound; they mark where the hits fall.</p>
+  <ul class="dots">
+    <li><b class="ui">KICK</b>: beats 1 and 3.</li>
+    <li><b class="ui">SNARE</b>: beats 2 and 4.</li>
+    <li><b class="ui">HATS</b>: eighth notes, with swing.</li>
+  </ul>
+  <p>Their ticks show behind the pulse graph. LFO graphs show only kick and snare ticks.</p>
+
+  <h2>Mixers</h2>
+  <p>Press <b class="ui">+ MIXER</b> to add one. You can have up to 7. A mixer adds signals together.</p>
+  <ul class="dots">
+    <li>Starts with 2 inputs. A 3rd appears once both are wired, up to 5.</li>
+    <li>Each input has a gain fader. There is also an output level.</li>
+    <li>Output = sum of inputs × gains × output level, clamped.</li>
+    <li>A mixer's color is the average of the colors wired into it.</li>
+  </ul>
+
+  <div class="pb"></div>
+
+  <h2>Cables</h2>
+  <ol class="steps">
+    <li>Find an output jack: the circle to the right of an LFO, mixer or pulse graph.</li>
+    <li>Drag from it to an input dot. A cable in the source's color follows your finger and sticks to the dot.</li>
+    <li>Wiggle the source. The target moves.</li>
+  </ol>
+  <ul class="dots">
+    <li><b>One cable per input.</b> Drop a new cable on a used input and it replaces the old one.</li>
+    <li><b>One source to many.</b> Drag again from the same jack to as many inputs as you like.</li>
+    <li><b>Delete:</b> click a cable and press Delete, or drag its end off the input.</li>
+    <li><b class="ui">CLEAR WIRES</b> removes all cables and all mixers. LFOs stay. Undo brings everything back.</li>
+    <li><b class="ui">HIDE WIRES</b> fades cables to about 20%. Cables going into the cube fade out entirely, but wired corners keep their dot. Hidden cables still work.</li>
+  </ul>
+  <aside class="note"><b>note</b> A full-strength cable moves its target by ±50% of the target's range.</aside>
+
+  <h3>Every possible destination</h3>
+  <table class="kv">
+    <tr><th>EFFECT KNOBS</th><td>All 4 of them, whatever effect is active.</td></tr>
+    <tr><th>LFO FREQ</th><td>Any LFO's rate.</td></tr>
+    <tr><th>LFO AMP</th><td>Any LFO's size.</td></tr>
+    <tr><th>LFO OUTPUT LEVEL</th><td>Any LFO's output slider.</td></tr>
+    <tr><th>MIXER INPUTS</th><td>Any input on any mixer.</td></tr>
+    <tr><th>HUE</th><td>The global hue rotation knob.</td></tr>
+    <tr><th>PULSE AMOUNT</th><td>The pulse AMP slider.</td></tr>
+    <tr><th>CUBE CORNERS</th><td>All 8 corners. Fires touch effects (see below).</td></tr>
+  </table>
+
+  <h2>Seeing the modulation range</h2>
+  <figure class="dg" data-dg="modulation-range"><figcaption>A modulated knob: grey pointer at the set value, two colored lines at the lowest and highest points the modulation reaches.</figcaption></figure>
+  <p>A modulated knob keeps a grey pointer at the value you set. The number stays steady. Two faint lines in the cable's color mark the lowest and highest point the modulation reaches. That is your travel. If the lines hit the end stops, turn the knob toward the middle or turn the AMP down.</p>
+
+  <h2>Stacking</h2>
+  <p>Sources can modulate other sources. This is where it gets deep.</p>
+  <figure class="dg" data-dg="stacking"><figcaption>Stacking: LFO into LFO FREQ, LFO into AMP, pulse into LFO AMP, a mixer summing two LFOs, and a self-modulating loop.</figcaption></figure>
+  <table class="kv">
+    <tr><th>LFO → LFO FREQ</th><td>Wobbling speed. The second LFO speeds up and slows down.</td></tr>
+    <tr><th>LFO → LFO AMP</th><td>Tremolo of the modulation. The wobble swells and fades.</td></tr>
+    <tr><th>PULSE → LFO AMP</th><td>Beat-gated wobble. The LFO only speaks on the beat.</td></tr>
+    <tr><th>MIXER</th><td>Sums or scales several sources into one.</td></tr>
+  </table>
+
+  <h3>Self-modulation</h3>
+  <p>An LFO can feed its own <b class="ui">FREQ</b> or <b class="ui">AMP</b>. These cables are drawn dashed.</p>
+  <aside class="tip"><b>tip</b> Loops are safe. Each source is computed once per frame from the previous frame's values, and everything is clamped. A loop can get wild but can't run away or crash.</aside>
+  <aside class="warn"><b>careful</b> Above about 20 Hz an LFO aliases on the cube's ~40 fps, so very fast rates look like random slow drift, not fast flicker. Sometimes that is exactly what you want.</aside>
+
+  <h2>Modulating touch effects</h2>
+  <p>Cables can go into any of the 8 cube corners. No circles show on the corners until you start dragging a cable. When a corner is wired, it shows a dot in the cable's color and a small threshold fader to its right.</p>
+  <figure class="dg" data-dg="corner-trigger"><figcaption>Corner trigger: when the signal rises past the threshold, the corner's touch effect fires once.</figcaption></figure>
+  <ul class="dots">
+    <li>When the signal rises past the threshold (default 0.5), the corner's touch effect fires once.</li>
+    <li>The strength of the touch equals the signal level.</li>
+    <li>Set the touch look in the <b class="ui">TOUCH</b> section: GLOW, RINGS, LIGHTNING, SPARKLE, WAVE, GLITCH.</li>
+  </ul>
+
+  <h2>HUE and pulse amount</h2>
+  <p>The <b class="ui">HUE</b> knob rotates every color in the output, and it takes a cable. A slow LFO into HUE slides the whole palette around the wheel. Wiring something into the pulse <b class="ui">AMP</b> lets another source scale how hard the beat hits.</p>
+
+  <h2>COLLAPSE / EXPAND</h2>
+  <p><b class="ui">COLLAPSE</b> folds all LFO lines onto the pulse graph, with their outputs in a column, to save screen space. Mixers fold into one graph. <b class="ui">EXPAND</b> brings them back. Cables still work while collapsed.</p>
+
+  <h2>What carries over</h2>
+  <ul class="dots">
+    <li>When you switch effects, LFOs carry over.</li>
+    <li>Cables into effect knobs are removed (the new effect has different knobs). Cables into LFO knobs stay.</li>
+    <li>An item with its own LFOs brings them when played.</li>
+    <li>LFOs are saved with each cue item and custom effect.</li>
+  </ul>
+
+  <h2>Where it runs</h2>
+  <p>The engine runs on the cube, in the firmware. The page runs an identical JavaScript twin and mirrors it. So the cube keeps modulating with the laptop closed. Behind the scenes it is sent as JSON: <code>{"cube":{"lfo":[…],"pls":{…},"pt":[[src,dst]],"mix":[…]}}</code>.</p>
+
+  <div class="pb"></div>
+
+  <h2>Recipes</h2>
+
+  <h3>1. Breathing</h3>
+  <ol class="steps">
+    <li>Press <b class="ui">+ LFO</b>. Pick sine.</li>
+    <li>Set <b class="ui">FREQ</b> slow, such as 2/1.</li>
+    <li>Drag from its output jack to an effect knob that controls size or width, such as Plane Sweep's Thickness. (Effect knobs are never brightness.)</li>
+    <li>Turn the effect knob to the middle so the swing has room both ways. Read the two range lines.</li>
+  </ol>
+
+  <h3>2. Beat-gated wobble</h3>
+  <ol class="steps">
+    <li>Add an LFO with a fast triangle, 1/8.</li>
+    <li>Wire the LFO to an effect knob.</li>
+    <li>Set the pulse shape to <b class="ui">SPIKE</b> and <b class="ui">TIMING</b> to 1/4.</li>
+    <li>Drag from the pulse output jack to the LFO's <b class="ui">AMP</b>.</li>
+    <li>The wobble now barks on every beat and goes quiet between. Slide the spike decay for a longer or shorter bark.</li>
+  </ol>
+
+  <h3>3. Chaos fountain (self-mod)</h3>
+  <ol class="steps">
+    <li>Add an LFO with <b>smooth random</b>.</li>
+    <li>Drag from its output jack back to its own <b class="ui">FREQ</b>. The cable is dashed.</li>
+    <li>Add a second LFO, a sine, and wire the first into the second's <b class="ui">FREQ</b>.</li>
+    <li>Wire the second LFO to an effect knob.</li>
+    <li>Watch it go unpredictable but never out of bounds. Lower <b class="ui">AMP</b> on the first to calm it.</li>
+  </ol>
+
+  <h3>4. Corner fireworks</h3>
+  <ol class="steps">
+    <li>Add an LFO with <b>square</b>, <b class="ui">FREQ</b> 1/2.</li>
+    <li>Drag a cable from it to any cube corner. A dot and a threshold fader appear on that corner.</li>
+    <li>Pick LIGHTNING or SPARKLE in the <b class="ui">TOUCH</b> section.</li>
+    <li>Every time the square rises past the threshold, the corner fires.</li>
+    <li>Add random steps into other corners with different <b class="ui">FREQ</b> values for a scattered show. Move the thresholds to taste.</li>
+  </ol>
+
+  <h3>5. Two-LFO blend with a mixer</h3>
+  <ol class="steps">
+    <li>Add two LFOs: a slow sine and a fast triangle.</li>
+    <li>Press <b class="ui">+ MIXER</b>.</li>
+    <li>Wire both LFOs into the mixer's two inputs.</li>
+    <li>Set each input's gain fader. The slow one big, the fast one small.</li>
+    <li>Wire the mixer's output to an effect knob. You get a slow drift with a little shimmer on top.</li>
+  </ol>
+
+  <h3>6. Color drift</h3>
+  <ol class="steps">
+    <li>Add a slow sine LFO, <b class="ui">FREQ</b> 8/1 or slower.</li>
+    <li>Drag its cable to the <b class="ui">HUE</b> knob.</li>
+    <li>Lower <b class="ui">AMP</b> for a small shift between neighbors on the wheel, raise it to swing through the rainbow.</li>
+    <li>Wire the pulse into the LFO's <b class="ui">AMP</b> and the hue kicks on each beat.</li>
+  </ol>
+
+  <aside class="tip"><b>tip</b> Found a good one? <b class="ui">SAVE</b>. The LFOs, pulse and wires go with the effect.</aside>
+
+  <div class="links"><h3>further</h3><!--LINKS:signal--></div>
+</section>

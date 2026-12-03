@@ -1,0 +1,66 @@
+<section class="sec" id="s-settings">
+  <header class="sh"><span class="sn">08</span><h1>SETTINGS</h1><span class="sk">display, backups, and how the app thinks your cube is built</span></header>
+
+  <p>Open the <b class="ui">SETTINGS</b> tab at the top. Most of it is about how the app looks. The last block, <b class="ui">CUBE LAYOUT</b>, is the one that matters for the real cube.</p>
+  <figure class="shot"><img src="img/tab_layout.jpg" alt="The SETTINGS tab"><figcaption>The SETTINGS tab: display, backups, corners, cube layout.</figcaption></figure>
+
+  <h2>Display</h2>
+  <table class="kv">
+    <tr><th>TOUCH EFFECTS ON</th><td>Allows tapping the cube (edges, corners, faces) to fire touch effects. Off = taps do nothing.</td></tr>
+    <tr><th>ANIMATE PREVIEWS</th><td>The tile previews in the sidebar move. Off = still images. Turn it off on a slow laptop.</td></tr>
+    <tr><th>DJ DANCING</th><td>The DJ in the 3D view dances to the BPM.</td></tr>
+    <tr><th>SHOW DJ</th><td>Show or hide the DJ model.</td></tr>
+    <tr><th>DJ FACES</th><td>Which side of the cube the DJ looks at. Four choices, named by corners: 2 3 6 7, 3 4 7 8, 1 4 5 8, 1 2 5 6.</td></tr>
+    <tr><th>DJ</th><td>Pick the model: male, female, or michelin man.</td></tr>
+    <tr><th>DJ SPEED</th><td>How fast the DJ moves.</td></tr>
+  </table>
+  <aside class="note"><b>note</b> These are about the 3D view on your screen. They never change what the real cube shows.</aside>
+
+  <h2>Backups</h2>
+  <p>The browser always keeps your current session by itself. Backups are extra snapshots for when something goes wrong.</p>
+  <table class="kv">
+    <tr><th>AUTOSAVE BACKUPS</th><td>Off by default. When on: a snapshot every minute (the last 10, plus one a day for a week). When connected, a copy also goes to the cube every 5 minutes.</td></tr>
+    <tr><th>BACK UP NOW</th><td>Take a snapshot right now.</td></tr>
+    <tr><th>RESTORE FROM CUBE</th><td>Pull the backup that lives on the cube.</td></tr>
+    <tr><th>backup list</th><td>Every snapshot is listed. Tap one to restore it.</td></tr>
+  </table>
+  <h3>When to use them</h3>
+  <ul class="dots">
+    <li>Turn <b class="ui">AUTOSAVE BACKUPS</b> on while you build a show. Turn it off again for gigs where other people use the cube too.</li>
+    <li>Tap <b class="ui">BACK UP NOW</b> before a big change, an import, or trying a wild wiring idea.</li>
+    <li>Use <b class="ui">RESTORE FROM CUBE</b> on a new laptop or after clearing browser data.</li>
+  </ul>
+  <aside class="warn"><b>careful</b> Leave autosave off while several people share the cube. Each person's laptop would write its own copy onto the cube every 5 minutes, and the last one wins.</aside>
+
+  <h2>Corners</h2>
+  <p><b class="ui">CORNERS</b> shows the corner numbers (1-8) on the 3D cube while the tab is open. Corner 1 is the controller corner at the bottom. Bottom corners 1-2-3-4 run clockwise seen from above; 5-6-7-8 sit directly above 1-2-3-4. Corner numbers are what the wiring, DJ FACES and the corner triggers refer to.</p>
+
+  <h2>Cube layout</h2>
+  <p>This tells the app (and the firmware) how your strips are laid out, so the preview and the real cube match. The numbers for the booth: 6 wires, 172 LEDs per wire, 43 per edge.</p>
+  <table class="kv">
+    <tr><th>LEDS PER WIRE</th><td>How many pixels each of the 6 data wires carries. Here 172 (4 edges x 43). 6 x 172 = 1,032 pixels in total.</td></tr>
+    <tr><th>LEDS PER EDGE</th><td>Pixels on one edge strip. Here 43. Effects never assume 43; they read this number.</td></tr>
+    <tr><th>DARK PER CORNER</th><td>Pixels at each corner that are left out of the picture, so a corner can be a dead spot or joint instead of a lit LED. Use it if the lit pattern is shifted at the corners.</td></tr>
+    <tr><th>UP IS</th><td>Which model axis (&plusmn;X, &plusmn;Y, &plusmn;Z) is up on the real cube. Fixes a cube that runs upside down or on its side.</td></tr>
+    <tr><th>FACING CROWD</th><td>Which side faces the crowd. Turns the cube around so front, left and right match the room.</td></tr>
+  </table>
+
+  <h3>APPLY TO MODEL vs SAVE TO CUBE</h3>
+  <div class="cols">
+    <div>
+      <p><b class="ui">APPLY TO MODEL</b> changes only the 3D model in your browser. Safe, instant, undoable by changing the numbers back. Use it to try things.</p>
+    </div>
+    <div>
+      <p><b class="ui">SAVE TO CUBE</b> writes the layout to the cube's firmware settings. The real LEDs change. It needs the Cube FX firmware on the controller.</p>
+    </div>
+  </div>
+  <ol class="steps">
+    <li>Change a field.</li>
+    <li>Tap <b class="ui">APPLY TO MODEL</b> and look at the 3D cube.</li>
+    <li>Open the <b class="ui">TEST</b> tab and check the real cube (section 09).</li>
+    <li>When it matches, come back and tap <b class="ui">SAVE TO CUBE</b>.</li>
+  </ol>
+  <aside class="tip"><b>tip</b> If the real cube and the 3D model disagree, the layout fields are the first place to look. Then follow the TEST + REWIRE steps.</aside>
+
+  <div class="links"><h3>further</h3><!--LINKS:settings--></div>
+</section>
