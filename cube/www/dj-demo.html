@@ -267,43 +267,7 @@ gl_FragColor=vec4(c,1.);}`;
         else { const t = new T.Mesh(o.geometry, reflOf(o.material)); t.userData.refl = 1; t.frustumCulled = false; o.add(t) }
       }
     }
-    // headphone cord: a rope of N points (Verlet), pinned at the ear cup and the mixer's headphone jack (front left)
-    const CN = 30, CRING = 6, cordP = [], cordO = [], cordG = new T.BufferGeometry();
-    for (let i = 0; i < CN; i++) { cordP.push(new T.Vector3()); cordO.push(new T.Vector3()) }
-    const cpos = new Float32Array(CN * CRING * 3), cnrm = new Float32Array(CN * CRING * 3), cidx = [];
-    for (let i = 0; i < CN - 1; i++) for (let j = 0; j < CRING; j++) { const a = i * CRING + j, b = i * CRING + (j + 1) % CRING, c = a + CRING, d = b + CRING; cidx.push(a, c, b, b, c, d) }
-    cordG.setAttribute('position', new T.BufferAttribute(cpos, 3)); cordG.setAttribute('normal', new T.BufferAttribute(cnrm, 3)); cordG.setIndex(cidx);
-    const cord = new T.Mesh(cordG, mat(0x010101, 2.4, 80, .12, .6)); cord.frustumCulled = false; scene.add(cord);
-    const JACK = V3(.15, TOP + .055, MIX[1] - .2);
-    let cordInit = false, cordSeg = .05;
-    function cordStep(dt, t) {
-      const A = actor, a = A.ear.localToWorld(A.earOff.clone()), b = toW(JACK.clone()), sc = booth.scale.x;
-      if (!cordInit) { const len = a.distanceTo(b) * 1.7; cordSeg = len / (CN - 1); for (let i = 0; i < CN; i++) { const p = a.clone().lerp(b, i / (CN - 1)); p.y -= Math.sin(Math.PI * i / (CN - 1)) * .15; cordP[i].copy(p); cordO[i].copy(p) } cordInit = true }
-      const h = Math.min(1 / 30, Math.max(1 / 240, dt)), g = -9.8 / 1.067 * h * h, wob = .00025;
-      for (let i = 1; i < CN - 1; i++) { const p = cordP[i], o = cordO[i], vx = (p.x - o.x) * .985, vy = (p.y - o.y) * .985, vz = (p.z - o.z) * .985; o.copy(p);
-        p.x += vx + wob * Math.sin(t * 1.3 + i * .7); p.y += vy + g; p.z += vz + wob * Math.cos(t * 1.1 + i * .5) }   // gravity, damping, a little drift
-      cordP[0].copy(a); cordP[CN - 1].copy(b);
-      const chestW = A.b.Spine2.getWorldPosition(new T.Vector3()), hipW = A.b.Spine.getWorldPosition(new T.Vector3()), rB = .16 * sc;
-      const tmpL = new T.Vector3(), floorW = booth.position.y + .004 * sc;
-      for (let it = 0; it < 10; it++) {
-        for (let i = 0; i < CN - 1; i++) { const p = cordP[i], q = cordP[i + 1], dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz) || 1e-6, k = (d - cordSeg) / d * .5;
-          const wp = i === 0 ? 0 : 1, wq = i + 1 === CN - 1 ? 0 : 1, f = k / Math.max(1e-6, (wp + wq) / 2);
-          if (wp) { p.x += dx * f * wp * .5; p.y += dy * f * wp * .5; p.z += dz * f * wp * .5 } if (wq) { q.x -= dx * f * wq * .5; q.y -= dy * f * wq * .5; q.z -= dz * f * wq * .5 } }
-        for (let i = 1; i < CN - 1; i++) { const p = cordP[i];
-          for (const c of [chestW, hipW]) { const d = p.distanceTo(c); if (d < rB) p.sub(c).multiplyScalar(rB / (d || 1e-6)).add(c) }   // keep off the body
-          tmpL.copy(p); booth.worldToLocal(tmpL);   // keep on top of the slab and the gear
-          if (Math.abs(tmpL.x) < .62 && tmpL.z > .13 && tmpL.z < .67) { const top = (Math.abs(tmpL.x) < .58 && tmpL.z > .17 && tmpL.z < .63) ? TOP + .1 : TOP + .01; if (tmpL.y < top && tmpL.y > TOP - .06) { tmpL.y = top; booth.localToWorld(tmpL); p.copy(tmpL) } }
-          if (p.y < floorW) p.y = floorW } }
-      // tube around the points
-      const tn = new T.Vector3(), n1 = new T.Vector3(), b1 = new T.Vector3(), up = new T.Vector3(0, 1, 0), r = .004 * sc;
-      for (let i = 0; i < CN; i++) { const p = cordP[i], pa = cordP[Math.max(0, i - 1)], pb = cordP[Math.min(CN - 1, i + 1)]; tn.copy(pb).sub(pa).normalize();
-        n1.crossVectors(tn, Math.abs(tn.y) > .9 ? V3(1, 0, 0) : up).normalize(); b1.crossVectors(tn, n1);
-        for (let j = 0; j < CRING; j++) { const an = j / CRING * Math.PI * 2, cx = Math.cos(an), sy = Math.sin(an), o = (i * CRING + j) * 3;
-          const nx = n1.x * cx + b1.x * sy, ny = n1.y * cx + b1.y * sy, nz = n1.z * cx + b1.z * sy;
-          cpos[o] = p.x + nx * r; cpos[o + 1] = p.y + ny * r; cpos[o + 2] = p.z + nz * r; cnrm[o] = nx; cnrm[o + 1] = ny; cnrm[o + 2] = nz } }
-      cordG.attributes.position.needsUpdate = true; cordG.attributes.normal.needsUpdate = true;
-    }
-    addReflections(booth); addReflections(cord);
+    addReflections(booth);
     scene.add(booth);
 
     // ---- hand targets (palm contact points, DJ frame); records get filled in from the platters
@@ -557,9 +521,7 @@ gl_FragColor=vec4(c,1.);}`;
         A.fingers[s].forEach((f, i) => { const fi = Math.floor(i / 3), j = i % 3; f.quaternion.setFromAxisAngle(A.curl[nm], (C[fi] + (fi < 2 ? tws : 0)) * (j ? 1 : .6)) });
       }
       drawScreens(beats);   // jog wheels stay still; the screens scroll on the beat
-      actor.group.updateMatrixWorld(true);
-      if (st.cordActor !== actor) { st.cordActor = actor; cordInit = false }
-      const sub = 2; for (let i = 0; i < sub; i++) cordStep(dt / sub || 1 / 120, now);
+
       actor.group.updateMatrixWorld(true);
     }
 
@@ -575,8 +537,8 @@ gl_FragColor=vec4(c,1.);}`;
 
     return {
       booth, bones, meshes, lights: lightU, platters,
-      setVisible(v) { booth.visible = !!v; cord.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
-      place(pos, angle, scale) { if (booth.position.distanceToSquared(pos) > 1e-6 || Math.abs(booth.rotation.y - angle) > 1e-4) cordInit = false; floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
+      setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
+      place(pos, angle, scale) { floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; st.pend = { key, energy, now }; return true },   // applied on the next beat
       setDancing(on) { const still = !on; if (still && !st.still) { st.segEnd = -1; if (st.ev) st.ev.len = 0 } st.still = still },
       setSpeed(v) { st.speed = Math.max(.2, Math.min(2.5, +v || 1)) },
