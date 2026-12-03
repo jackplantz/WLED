@@ -45,16 +45,16 @@ with sync_playwright() as p:
   ok(pg.get_attribute('#foldT [data-touch="glitch"]','aria-pressed')=='true',"picking GLITCH marks it")
   tx=' '.join(pg.locator('#touchK .knob').all_inner_texts()).upper()
   ok(all(w in tx for w in ['INTENSITY','SPREAD','SHIFT','RATE']),"GLITCH knobs: intensity, spread, shift, rate")
-  ok(pg.inner_text('#tpalBtn')=='accent only' and pg.get_attribute('#tpalBtn','aria-pressed')=='false',"toggle starts as accent only")
-  a=len(posts());pg.click('#tpalBtn');pg.wait_for_timeout(500)
-  ok(pg.inner_text('#tpalBtn')=='full palette' and pg.get_attribute('#tpalBtn','aria-pressed')=='true',"toggle reads full palette after a click")
+  ok(pg.get_attribute('#tpalA','aria-pressed')=='true' and pg.get_attribute('#tpalP','aria-pressed')=='false',"starts on ACCENT")
+  a=len(posts());pg.click('#tpalP');pg.wait_for_timeout(500)
+  ok(pg.get_attribute('#tpalP','aria-pressed')=='true' and pg.get_attribute('#tpalA','aria-pressed')=='false',"PALETTE is outlined after a click")
   ok(any(l.replace(' ','')=='{"cube":{"tpal":true}}' for l in posts()[a:]),"toggle sends {cube:{tpal:true}}")
   ok(pg.evaluate("__tpal.get()"),"tpal is saved with the touch settings of the item")
   # the preview follows: the same tap renders differently with the palette on and off
   d=pg.evaluate("__tpal.diff()")
   ok(d[0]>0 and d[1]>0,"preview colors follow the palette toggle (%d channels differ)"%d[0])
-  a=len(posts());pg.click('#tpalBtn');pg.wait_for_timeout(500)
-  ok(pg.inner_text('#tpalBtn')=='accent only' and any(l.replace(' ','')=='{"cube":{"tpal":false}}' for l in posts()[a:]),"toggle back sends {cube:{tpal:false}}")
+  a=len(posts());pg.click('#tpalA');pg.wait_for_timeout(500)
+  ok(pg.get_attribute('#tpalA','aria-pressed')=='true' and any(l.replace(' ','')=='{"cube":{"tpal":false}}' for l in posts()[a:]),"toggle back sends {cube:{tpal:false}}")
   pg.click('#foldT [data-touch="wave"]');pg.wait_for_timeout(1000)   # AI: end
   # exact edge tap, accent color
   acc=pg.evaluate("()=>{const x=document.querySelector('#cv');return null}")
