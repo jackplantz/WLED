@@ -77,6 +77,10 @@ def main():
         if "/*BUNDLED_SCRIPTS*/{}" in page:
             page = page.replace("/*BUNDLED_SCRIPTS*/{}", json.dumps(bundled))
             print(f"bundled scripts: {', '.join(bundled)}")
+        # starting setup for a first visit (Jack's saved state, see "copy whole setup" in PRESETS)
+        ds = os.path.join(HERE, "default_setup.json")
+        if os.path.exists(ds):
+            page = page.replace("/*DEFAULT_SETUP*/null", json.dumps(json.load(open(ds)), separators=(",", ":")).replace("</", "<\\/"))
         # cube_vm.js (page script player for script previews) is inlined into the v2 page too
         page = page.replace('<script src="cubevm.js"></script>', "<script>\n" + rd("js/cube_vm.js") + "\n</script>")
         # LFO engine (same math as the firmware's cube_lfo.h) and the LFO stack UI, inlined too

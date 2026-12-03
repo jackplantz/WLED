@@ -60,9 +60,9 @@ gl_FragColor=vec4(c,1.);}`;
     const floorU = { floorY: { value: 0 } };
     const mat = (base, ks, sp, amb, rim, gear, skinned) => new T.ShaderMaterial({ uniforms: Object.assign({ floorY: floorU.floorY, base: { value: new T.Color(base) }, ks: { value: ks }, sp: { value: sp }, amb: { value: amb }, rim: { value: rim } }, gear ? gearU : lightU), vertexShader: skinned ? VSK : VS, fragmentShader: FS(gear ? NG : NL) });
     // Jack's dancer materials (GlossyBlack roughness .2, Chrome, Leather) in this lighting model
-    const MODEL_MATS = { GlossyBlack: () => mat(0x010101, 2.8, 110, .1, .7, 0, 1), Chrome: () => mat(0x202024, 3.2, 70, .2, 1.4), Leather: () => mat(0x080808, .35, 14, .3, .15) };
-    const skin = mat(0x050506, 2.2, 70, .25, .5),        // glossy black mannequin
-      gearM = mat(0x010101, 2.8, 110, .1, .7),   // the dancers' GlossyBlack, on the CDJs and mixer
+    const MODEL_MATS = { GlossyBlack: () => mat(0x010101, 3.6, 150, .08, .95, 0, 1), Chrome: () => mat(0x202024, 3.2, 70, .2, 1.4), Leather: () => mat(0x080808, .35, 14, .3, .15) };
+    const skin = mat(0x030304, 3.2, 130, .18, .8),        // glossy black mannequin
+      gearM = mat(0x010101, 3.6, 150, .08, .95),   // the dancers' GlossyBlack, on the CDJs and mixer
       knobM = mat(0x6a6a70, .8, 30, .6, .2, 1), vinyl = mat(0x020202, 1.4, 90, .2, .4, 1), label = mat(0x8a8a8a, .4, 10, .8, .1, 1);
 
     const booth = new T.Group(), rig = new T.Group(); booth.add(rig);   // rig: the mannequin's skeleton (Mixamo names)
@@ -121,7 +121,7 @@ gl_FragColor=vec4(c,1.);}`;
     }
 
     // ---- gear: a thin organic slab on four leaning posts (mid-century lines, Zaha Hadid curves), two CDJs and a mixer
-    const white = mat(0x010101, 2.8, 110, .1, .7),   // slab and posts: GlossyBlack too (Jack, 4:07 pm)
+    const white = mat(0x010101, 3.6, 150, .08, .95),   // slab and posts: GlossyBlack too (Jack, 4:07 pm)
       silver = mat(0x9a9aa0, 1.2, 50, .5, .3, 1);
     // slab: a perfect rectangle with soft rounded corners (Apple-like); the posts carry the curves
     const SW = .61, SZ0 = .14, SZ1 = .66, SC = .40, CR = .07;   // just past the CDJs

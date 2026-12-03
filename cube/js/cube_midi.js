@@ -115,10 +115,10 @@ body.midi-off #midiWires .hit{pointer-events:none}
       w.hit = performance.now();
     }
     // pulses: a pad hit moves a knob by amp x velocity in the chosen shape, then lets go (tk = the knob's key string)
-    function pulse(tk, a, vel, shape) { pulses.push({ tk, a, vel, s: shape | 0, t0: performance.now() }) }
+    function pulse(tk, a, vel, shape) { const P = o.pulseFn && o.pulseFn(); pulses.push({ tk, a, vel, s: shape | 0, f: P && P.f, len: P && P.len, t0: performance.now() }) }   // opts.pulseFn: the main pulse shape and length
     function offset(tk) {
       const now = performance.now(); let v = 0;
-      for (let i = pulses.length - 1; i >= 0; i--) { const p = pulses[i], ph = (now - p.t0) / 1000 / PT; if (ph >= 1.5) { pulses.splice(i, 1); continue } if (p.tk === tk && ph < 1) v += p.a * p.vel * 127 * SH[p.s](ph) }
+      for (let i = pulses.length - 1; i >= 0; i--) { const p = pulses[i], ph = (now - p.t0) / 1000 / (p.len || PT); if (ph >= 1.5) { pulses.splice(i, 1); continue } if (p.tk === tk && ph < 1) v += p.a * p.vel * 127 * (p.f ? p.f(ph) : SH[p.s](ph)) }
       return v;
     }
 

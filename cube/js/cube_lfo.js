@@ -321,7 +321,7 @@
   };
   P.knobOffset = function (d) { return (this.active() && d >= 1 && d <= 5) ? this.knobSum[d] * 127 : 0; };
 
-  var CubeLFO = { Engine: Engine, DIV: DIV, LABELS: LABELS, WAVES: WAVES, PSHAPES: PSHAPES, hash: hash, MAX_LFO: MAX_LFO, MAX_PATCH: MAX_PATCH,
+  var CubeLFO = { pshape: pshape, Engine: Engine, DIV: DIV, LABELS: LABELS, WAVES: WAVES, PSHAPES: PSHAPES, hash: hash, MAX_LFO: MAX_LFO, MAX_PATCH: MAX_PATCH,
     SRC_PULSE: SRC_PULSE, SRC_KICK: SRC_KICK, SRC_SNARE: SRC_SNARE, SRC_HATS: SRC_HATS, DST_FREQ: DST_FREQ, DST_AMP: DST_AMP, DST_HUE: DST_HUE, DST_PAMP: DST_PAMP, DST_ACC: DST_ACC,
     SRC_MIX0: SRC_MIX0, DST_MIX0: DST_MIX0, MAX_MIX: MAX_MIX, MAX_MIXIN: MAX_MIXIN, SRC_BAND0: SRC_BAND0, MAX_BAND: MAX_BAND, NUM_BINS: NUM_BINS, DST_CORNER0: DST_CORNER0, NUM_CORNERS: NUM_CORNERS };
   if (typeof module !== 'undefined' && module.exports) module.exports = CubeLFO;
