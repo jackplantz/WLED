@@ -95,6 +95,7 @@ gl_FragColor=vec4(c,1.);}`;
       return A;
     }
     const mannequin = makeActor(rig, r => bones[r], s => ({ f: V3(s === 'Left' ? 1 : -1, 0, 0), palm: V3(0, -1, 0) }), s => bones[s + 'ToeBase'].position, 1, -.02);
+    mannequin.ear = bones.Head; mannequin.earOff = V3(.1, .06, 0);
     let actor = mannequin;
     const actors = { x: mannequin };
 
@@ -172,6 +173,12 @@ gl_FragColor=vec4(c,1.);}`;
       cyl(.017, .01, glowM(0x1fd36b), bx, TOP + .096, .215, 20); cyl(.017, .01, glowM(0xffa200), bx, TOP + .096, .26, 20);
       rbox(.012, .12, .003, .004, glowM(0x111114), x - .14 * k, TOP + .091, .34); cyl(.008, .02, silver, x - .14 * k, TOP + .1, .33, 10);
     }
+    // two cables from the back of the mixer, over the slab to its right end, down beside the post and out along the floor
+    for (const [dx, dz] of [[0, 0], [.022, .012]]) {
+      const pts = [V3(.03 + dx, TOP + .045, MIX[1] + .2), V3(.06 + dx, TOP + .006, MIX[1] + .235), V3(.3 + dx, TOP + .006, .63 + dz), V3(.55, TOP + .006, .64 + dz), V3(.605 + dx * .5, TOP - .01, .62 + dz),
+        V3(.62 + dx * .5, TOP * .55, .615 + dz), V3(.63 + dx * .5, .06, .62 + dz), V3(.66 + dx, .006, .66 + dz), V3(.85 + dx, .006, .74 + dz)];
+      const tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'catmullrom', .3), 90, .0045, 8, false), gearM); booth.add(tube);
+    }
     // soft dark patch on the floor under the booth (darkens the floor glow)
     const sh = new T.Mesh(new T.PlaneGeometry(2.0, 1.2), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 u;void main(){u=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`, fragmentShader: `varying vec2 u;void main(){float d=length(u*vec2(1.,1.1));gl_FragColor=vec4(0.,0.,0.,.55*smoothstep(1.,.3,d));}` }));
     sh.rotation.x = -Math.PI / 2; sh.position.set(0, .004, SC); booth.add(sh);
@@ -198,7 +205,43 @@ gl_FragColor=vec4(c,1.);}`;
         else { const t = new T.Mesh(o.geometry, reflOf(o.material)); t.userData.refl = 1; t.frustumCulled = false; o.add(t) }
       }
     }
-    addReflections(booth);
+    // headphone cord: a rope of N points (Verlet), pinned at the ear cup and the mixer's headphone jack (front left)
+    const CN = 30, CRING = 6, cordP = [], cordO = [], cordG = new T.BufferGeometry();
+    for (let i = 0; i < CN; i++) { cordP.push(new T.Vector3()); cordO.push(new T.Vector3()) }
+    const cpos = new Float32Array(CN * CRING * 3), cnrm = new Float32Array(CN * CRING * 3), cidx = [];
+    for (let i = 0; i < CN - 1; i++) for (let j = 0; j < CRING; j++) { const a = i * CRING + j, b = i * CRING + (j + 1) % CRING, c = a + CRING, d = b + CRING; cidx.push(a, c, b, b, c, d) }
+    cordG.setAttribute('position', new T.BufferAttribute(cpos, 3)); cordG.setAttribute('normal', new T.BufferAttribute(cnrm, 3)); cordG.setIndex(cidx);
+    const cord = new T.Mesh(cordG, mat(0x010101, 2.4, 80, .12, .6)); cord.frustumCulled = false; scene.add(cord);
+    const JACK = V3(.15, TOP + .055, MIX[1] - .2);
+    let cordInit = false, cordSeg = .05;
+    function cordStep(dt, t) {
+      const A = actor, a = A.ear.localToWorld(A.earOff.clone()), b = toW(JACK.clone()), sc = booth.scale.x;
+      if (!cordInit) { const len = a.distanceTo(b) * 1.7; cordSeg = len / (CN - 1); for (let i = 0; i < CN; i++) { const p = a.clone().lerp(b, i / (CN - 1)); p.y -= Math.sin(Math.PI * i / (CN - 1)) * .15; cordP[i].copy(p); cordO[i].copy(p) } cordInit = true }
+      const h = Math.min(1 / 30, Math.max(1 / 240, dt)), g = -9.8 / 1.067 * h * h, wob = .00025;
+      for (let i = 1; i < CN - 1; i++) { const p = cordP[i], o = cordO[i], vx = (p.x - o.x) * .985, vy = (p.y - o.y) * .985, vz = (p.z - o.z) * .985; o.copy(p);
+        p.x += vx + wob * Math.sin(t * 1.3 + i * .7); p.y += vy + g; p.z += vz + wob * Math.cos(t * 1.1 + i * .5) }   // gravity, damping, a little drift
+      cordP[0].copy(a); cordP[CN - 1].copy(b);
+      const chestW = A.b.Spine2.getWorldPosition(new T.Vector3()), hipW = A.b.Spine.getWorldPosition(new T.Vector3()), rB = .16 * sc;
+      const tmpL = new T.Vector3(), floorW = booth.position.y + .004 * sc;
+      for (let it = 0; it < 10; it++) {
+        for (let i = 0; i < CN - 1; i++) { const p = cordP[i], q = cordP[i + 1], dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz) || 1e-6, k = (d - cordSeg) / d * .5;
+          const wp = i === 0 ? 0 : 1, wq = i + 1 === CN - 1 ? 0 : 1, f = k / Math.max(1e-6, (wp + wq) / 2);
+          if (wp) { p.x += dx * f * wp * .5; p.y += dy * f * wp * .5; p.z += dz * f * wp * .5 } if (wq) { q.x -= dx * f * wq * .5; q.y -= dy * f * wq * .5; q.z -= dz * f * wq * .5 } }
+        for (let i = 1; i < CN - 1; i++) { const p = cordP[i];
+          for (const c of [chestW, hipW]) { const d = p.distanceTo(c); if (d < rB) p.sub(c).multiplyScalar(rB / (d || 1e-6)).add(c) }   // keep off the body
+          tmpL.copy(p); booth.worldToLocal(tmpL);   // keep on top of the slab and the gear
+          if (Math.abs(tmpL.x) < .62 && tmpL.z > .13 && tmpL.z < .67) { const top = (Math.abs(tmpL.x) < .58 && tmpL.z > .17 && tmpL.z < .63) ? TOP + .1 : TOP + .01; if (tmpL.y < top && tmpL.y > TOP - .06) { tmpL.y = top; booth.localToWorld(tmpL); p.copy(tmpL) } }
+          if (p.y < floorW) p.y = floorW } }
+      // tube around the points
+      const tn = new T.Vector3(), n1 = new T.Vector3(), b1 = new T.Vector3(), up = new T.Vector3(0, 1, 0), r = .004 * sc;
+      for (let i = 0; i < CN; i++) { const p = cordP[i], pa = cordP[Math.max(0, i - 1)], pb = cordP[Math.min(CN - 1, i + 1)]; tn.copy(pb).sub(pa).normalize();
+        n1.crossVectors(tn, Math.abs(tn.y) > .9 ? V3(1, 0, 0) : up).normalize(); b1.crossVectors(tn, n1);
+        for (let j = 0; j < CRING; j++) { const an = j / CRING * Math.PI * 2, cx = Math.cos(an), sy = Math.sin(an), o = (i * CRING + j) * 3;
+          const nx = n1.x * cx + b1.x * sy, ny = n1.y * cx + b1.y * sy, nz = n1.z * cx + b1.z * sy;
+          cpos[o] = p.x + nx * r; cpos[o + 1] = p.y + ny * r; cpos[o + 2] = p.z + nz * r; cnrm[o] = nx; cnrm[o + 1] = ny; cnrm[o + 2] = nz } }
+      cordG.attributes.position.needsUpdate = true; cordG.attributes.normal.needsUpdate = true;
+    }
+    addReflections(booth); addReflections(cord);
     scene.add(booth);
 
     // ---- hand targets (palm contact points, DJ frame); records get filled in from the platters
@@ -223,7 +266,7 @@ gl_FragColor=vec4(c,1.);}`;
     // hand pairs [left, right]; the first entries suit calm music, the later ones high energy
     const PAIRS = [['knobsL', 'recR'], ['recL', 'knobsR'], ['knobsL', 'knobsR'], ['knobsL', 'fader'], ['recL', 'fader'], ['fader', 'recR'], ['airL', 'recR'], ['recL', 'airR']];   // hands stay on the gear (no hand-to-ear: Jack, 4:07 pm), one hand up only at high energy
     const GEAR = PAIRS.filter(p => !/air/.test(p.join()));
-    const DANCES = ['hips', 'bounce', 'groove', 'pump'];   // the dance moves that play every so often
+    const DANCES = ['hips', 'bounce', 'groove', 'pump', 'shimmy', 'headbang', 'twostep', 'roll'];   // the dance moves that play every so often
     const MOVES = ['hips', 'nod', 'sway', 'bounce', 'groove', 'pump'];
 
     // ---- state
@@ -298,7 +341,8 @@ gl_FragColor=vec4(c,1.);}`;
       const body = new T.SkinnedMesh(buildGeo(data, shift(J.body), true), (MODEL_MATS[J.body.m] || MODEL_MATS.GlossyBlack)());
       body.frustumCulled = false; group.add(body); group.updateMatrixWorld(true); body.bind(new T.Skeleton(bl, inv), new T.Matrix4());
       const by = n => bl.find(b => b.name === n), head = by('head');
-      for (const part of J.phones) { const g = new T.Group(); g.position.fromArray(part.t); head.add(g); for (const pr of part.prims) g.add(new T.Mesh(buildGeo(data, pr, false), (MODEL_MATS[pr.m] || MODEL_MATS.GlossyBlack)())) }
+      let earL = null;
+      for (const part of J.phones) { const g = new T.Group(); g.position.fromArray(part.t); head.add(g); if (part.n === 'Cup_L') earL = g; for (const pr of part.prims) g.add(new T.Mesh(buildGeo(data, pr, false), (MODEL_MATS[pr.m] || MODEL_MATS.GlossyBlack)())) }
       // size and place: shown height, pelvis a little behind the table edge
       let top = 0; for (const b of J.bones) top = Math.max(top, b.t[1]);
       const sc = MODEL_H[key] / (key === 'm' ? 2.11 : 1.85); group.scale.setScalar(sc);
@@ -309,6 +353,7 @@ gl_FragColor=vec4(c,1.);}`;
         const fingers = []; for (const n of ['index', 'middle', 'ring', 'pinky']) for (const j of ['01', '02', '03']) fingers.push(by(n + '_' + j + '_' + x));
         return { f, palm, fingers, h } };
       const A = makeActor(group, r => by(MODEL_MAP[r]), hand, s => by('ball_' + s[0].toLowerCase()).position, sc, 0);
+      A.ear = earL || head; A.earOff = earL ? V3(0, -.035, 0) : V3(.1, .05, 0);
       actors[key] = A; return A;
     }
     function setModel(key, buf) {
@@ -350,7 +395,7 @@ gl_FragColor=vec4(c,1.);}`;
       if (m === 'groove') { bounce = .03; twist = .12; sway = .03; swayS = Math.sin(Math.PI * b2); nod = .18 }
       const X = { hdYaw: 0, leanZ: 0, dropDip: 0, hipX: 0, hipPitch: 0, spPitch: 0, chPitch: 0, chYaw: 0, nkPitch: 0, hdPitch: 0, sideOff: 0 };   // extra joint offsets for the dances below
       if (m === 'hips') { sway = .11; twist = .1; bounce = .008; nod = .1; swayS = Math.sin(Math.PI * b2); X.sideOff = 1 }   // big smooth hip sway (4 beats side to side), shoulders steady
-      // candidate dances (motion viewer only until Jack picks): shimmy, headbang, two-step, body roll
+      // more dances: shimmy, headbang, two-step, body roll
       if (m === 'shimmy') { bounce = .012; nod = .1; X.chYaw = .16 * Math.sin(2 * Math.PI * beats); X.sideOff = 1 }                     // shoulders alternate forward/back each beat
       if (m === 'headbang') { bounce = .03; nod = .42; lean += .12; X.nkPitch = .18 * beatDip; X.sideOff = 1 }                              // big nod from the neck, leaning in
       if (m === 'twostep') { const c = Math.cos(Math.PI * beats); X.hipX = .055 * Math.sign(c) * Math.pow(Math.abs(c), .45); bounce = .03; nod = .14; X.sideOff = 1 }   // weight shifts to a new side every beat
@@ -386,21 +431,29 @@ gl_FragColor=vec4(c,1.);}`;
       //   flick: two fingers flicked in the air (2 beats)  twid: the free hand turns a knob  shift: hands move between knobs and jogs
       if (bar !== st.evBar) { st.evBar = bar; rnd = hash(bar * 104729 + 7); const r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();
         const recS = st.hand.R.name.startsWith('rec') ? 'R' : st.hand.L.name.startsWith('rec') ? 'L' : null, free = recS === 'R' ? 'L' : recS === 'L' ? 'R' : (r3 < .5 ? 'L' : 'R');
-        if (st.still) { /* dancing off: no gestures, no hand moves */ }
-        else if (!st.ev && !st.noEv && bar >= (st.cool || 0) && st.cT) {   // crouched: hands stay on the jogs; only fist pump, hand tilt, look out, check a screen
-          const sd = r3 < .5 ? 'L' : 'R';
-          if (bar % 8 === 4 && r1 < (.18 + .12 * E) * SP) { st.ev = { kind: 'pump', s: sd, b0: Math.floor(beats), len: 4 }; setHand(sd, 'air' + sd) }
-          else if (r4 < .1 * SP) { st.ev = { kind: 'flick', s: sd, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(sd, 'flick' + sd) }
-          else if (r5 < .12 * SP) { st.ev = { kind: 'look', s: '', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) } }
-          else if (r6 < .14 * SP) { st.ev = { kind: 'screen', s: sd, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) } } }
-        else if (!st.ev && !st.noEv && bar >= (st.cool || 0)) {   // a short rest between gestures (longer when slower)
-          if (bar % 8 === 4 && r1 < (.18 + .12 * E) * SP) { st.ev = { kind: 'pump', s: free, b0: Math.floor(beats), len: 4 }; setHand(free, 'air' + free, now) }
-          else if (bar % 8 === 0 && r2 < (.22 + .18 * E) * SP) { st.ev = { kind: 'dance', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'danceL', now); setHand('R', 'danceR', now) }
-          else if (bar % 8 === 0 && r1 > .9 && r2 > .5) { st.ev = { kind: 'more', s: 'LR', b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand('L', 'moreL'); setHand('R', 'moreR') }   // rare
-          else if (r3 < .07 * SP) { st.ev = { kind: 'phones', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'phones' + free) }
-          else if (r4 < .08 * SP) { st.ev = { kind: 'flick', s: free, b0: Math.floor(beats), len: 4 + Math.floor(rand() * 5) }; setHand(free, 'flick' + free, now) }
-          else if (r5 < .16 * SP) { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid', now) }
-          else if (r6 < .35 * SP) { const pr = GEAR[Math.floor(rand() * GEAR.length)]; st.pair = pr; setHand('L', pr[0], now); setHand('R', pr[1], now) } } }
+        if (!st.still && !st.ev && !st.noEv && bar >= (st.cool || 0)) {   // a short rest between gestures (longer when slower)
+          // One weighted pick per bar line. Weights are chances per bar at DJ speed 1 (scaled by the speed); phrase-bound ones only on their bar.
+          const sd = r3 < .5 ? 'L' : 'R', L8 = bar % 8, W = [];
+          if (st.cT) {   // crouched: hands stay on the jogs
+            if (L8 === 4) W.push(['pump', .18 + .12 * E]);
+            W.push(['flick', .1], ['look', .12], ['screen', .14]);
+          } else {
+            if (L8 === 4) W.push(['pump', .18 + .12 * E]);
+            if (L8 === 0) W.push(['dance', .22 + .18 * E], ['more', .05]);
+            W.push(['shift', .26], ['twid', .12], ['flick', .06], ['phones', .05], ['look', .05], ['screen', .05], ['xcut', .05], ['point', .03]);
+          }
+          let rr = r5, pick = null; for (const [k, w] of W) { const ws = w * SP; if (rr < ws) { pick = k; break } rr -= ws }
+          const len48 = 4 + Math.floor(rand() * 5), b0 = Math.floor(beats);
+          if (pick === 'pump') { st.ev = { kind: 'pump', s: free, b0, len: 4 }; setHand(free, 'air' + free) }
+          else if (pick === 'dance' || pick === 'more') { st.ev = { kind: pick, s: 'LR', b0, len: len48 }; setHand('L', pick + 'L'); setHand('R', pick + 'R') }
+          else if (pick === 'flick') { const h = st.cT ? sd : free; st.ev = { kind: 'flick', s: h, b0, len: len48 }; setHand(h, 'flick' + h) }
+          else if (pick === 'phones') { st.ev = { kind: 'phones', s: free, b0, len: len48 }; setHand(free, 'phones' + free) }
+          else if (pick === 'look') st.ev = { kind: 'look', s: '', b0, len: len48 };
+          else if (pick === 'screen') st.ev = { kind: 'screen', s: sd, b0, len: len48 };
+          else if (pick === 'point') { st.ev = { kind: 'point', s: free, b0, len: 4 }; setHand(free, 'point' + free) }
+          else if (pick === 'xcut') { const h = st.hand.L.name.startsWith('rec') ? 'R' : 'L'; st.ev = { kind: 'xcut', s: h, b0, len: 4 }; setHand(h, 'fader') }   // exactly one bar
+          else if (pick === 'twid') { st.twidKnob = KNOBS[Math.floor(rand() * KNOBS.length)]; st.ev = { kind: 'twid', s: free, b0: beats, len: 2.5 }; setHand(free, 'twid') }
+          else if (pick === 'shift') { const pr = GEAR[Math.floor(rand() * GEAR.length)]; st.pair = pr; setHand('L', pr[0]); setHand('R', pr[1]) } } }
       if (st.ev && beats - st.ev.b0 >= st.ev.len) { const ss = st.ev.s; st.ev = null; st.cool = bar + 1 + Math.ceil(2 / st.speed); for (const s of ss) setHand(s, st.pair[s === 'L' ? 0 : 1], now) }
       let spinK = -1; if (st.spin) { spinK = (beats - st.spin.b0) / 1.5; if (spinK >= 1) { st.spin = null; spinK = -1 } }
       // arms, hands and fingers
@@ -443,6 +496,9 @@ gl_FragColor=vec4(c,1.);}`;
       }
       drawScreens(beats);   // jog wheels stay still; the screens scroll on the beat
       actor.group.updateMatrixWorld(true);
+      if (st.cordActor !== actor) { st.cordActor = actor; cordInit = false }
+      const sub = 2; for (let i = 0; i < sub; i++) cordStep(dt / sub || 1 / 120, now);
+      actor.group.updateMatrixWorld(true);
     }
 
     // retarget a skinned model with the same bone names: copy each bone's world rotation (model in T-pose at rest)
@@ -457,8 +513,8 @@ gl_FragColor=vec4(c,1.);}`;
 
     return {
       booth, bones, meshes, lights: lightU, platters,
-      setVisible(v) { booth.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
-      place(pos, angle, scale) { floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
+      setVisible(v) { booth.visible = !!v; cord.visible = !!v }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
+      place(pos, angle, scale) { if (booth.position.distanceToSquared(pos) > 1e-6 || Math.abs(booth.rotation.y - angle) > 1e-4) cordInit = false; floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
       setKey(key, energy, now) { if (key === st.key) return false; st.key = key; st.pend = { key, energy, now }; return true },   // applied on the next beat
       setDancing(on) { const still = !on; if (still && !st.still) { st.segEnd = -1; if (st.ev) st.ev.len = 0 } st.still = still },
       setSpeed(v) { st.speed = Math.max(.2, Math.min(2.5, +v || 1)) },
