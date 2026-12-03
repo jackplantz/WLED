@@ -459,7 +459,7 @@ body:not(.pvmode) #actBtns{display:none}#go button[aria-checked=true]{border-col
 #touchFold .fold{border-top:0;min-height:40px;padding-top:0;cursor:pointer}
 #touchFold .fold .tcur{margin-left:auto;font-family:var(--jura);font-weight:300;font-size:13px;letter-spacing:0;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #touchFold .fold .tcur+svg{order:3}
-#touchBody{max-height:min(46vh,380px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:6px}
+#touchBody{max-height:none;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding-bottom:6px}
 #touchBody::-webkit-scrollbar{display:none}
 #touchBody[hidden]{display:none}
 #touchFold .tile{aspect-ratio:2/1}
@@ -6579,7 +6579,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);ad
 (function(){const B=document.body;if(!B.classList.contains('intro'))return;
  if(typeof setSide==='function')setSide(true,false);   // the effects panel stays closed during the intro so the cube is centred
  const first=show.cue.length&&inst(show.cue[0]);
- introInst=first||Object.assign(newInst(CAT.findIndex(c=>c.n==='Walsh')),{id:'intro-walsh'});
+ introInst=first||Object.assign(newInst(CAT.findIndex(c=>c.n==='Walsh')),{id:'intro-walsh'});const introDef=introInst;
  let aN=az,eN=el;const t0=performance.now();let vAz=.22,vEl=0,vTb=.13,hist=[],phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
  az=aN+1.4;el=.15;window.camZoom=.88;window.camFloorDrop=1;   // a bigger cube on the loading screen
  // the cube can be turned by hand on the loading screen; the slow spin pauses while dragging
@@ -6610,11 +6610,12 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);ad
   if(djB0!=null){const b=nowBeats()-djB0;if(b>=0){const f=Math.min(1,b/4),p=b-Math.floor(b),dip=Math.pow(Math.cos(Math.PI*p),2);introDJ=f>=1?1:f*(.45+.55*dip);if(f>=1){djB0=null;return}}}
   requestAnimationFrame(step)}
  // start options: continue (as saved), default (the built-in starting setup), blank (an empty show), load show (a saved show or a file)
- const pick=m=>{mode0=m;document.querySelectorAll('#introModes [data-im]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.im===m));
+ const pick=(m,click)=>{mode0=m;if(click&&introInst){const c=m==='continue'&&playInst();introInst=c||introDef}   // CONTINUE previews the effect the last session was playing; the other choices show the intro's own
+ document.querySelectorAll('#introModes [data-im]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.im===m));
   const L=$('introShows');if(m!=='load'){L.classList.remove('on');return}
   const all=store.get('v2.shows',{}),ns=Object.keys(all).sort();
   L.innerHTML=ns.map(n=>`<button class="btn cap" data-ish="${esc(n)}">${esc(n)}</button>`).join('')+'<button class="btn cap" data-ish="">from a file…</button>';L.classList.add('on')};
- $('introModes').onclick=e=>{const b=e.target.closest('[data-im]');if(b)pick(b.dataset.im)};
+ $('introModes').onclick=e=>{const b=e.target.closest('[data-im]');if(b)pick(b.dataset.im,true)};
  $('introShows').onclick=e=>{const b=e.target.closest('[data-ish]');if(!b)return;if(!b.dataset.ish){$('shImport').click();go();return}
   const all=store.get('v2.shows',{});if(all[b.dataset.ish])replaceShow(clone(all[b.dataset.ish]));go()};
  function maleDJ(){if(typeof djSet!=='undefined'){djSet.model='m';try{djSave()}catch(e){}}}
