@@ -4421,7 +4421,7 @@ gl_FragColor=vec4(c,1.);}`;
             W.push(['flick', .1], ['look', .12], ['screen', .14]);
           } else {
             if (L8 === 4) W.push(['pump', .18 + .12 * E]);
-            if (L8 === 0) W.push(['dance', .22 + .18 * E], ['more', .05]);
+            if (L8 === 0) { if (actor !== actors.f) W.push(['dance', .22 + .18 * E]); W.push(['more', .05]) }   // no hands-up dance for the female DJ
             W.push(['shift', .26], ['twid', .12], ['flick', .06], ['phones', .05], ['look', .05], ['screen', .05], ['xcut', .05], ['point', .03]);
           }
           let rr = r5, pick = null; for (const [k, w] of W) { const ws = w * SP; if (rr < ws) { pick = k; break } rr -= ws }

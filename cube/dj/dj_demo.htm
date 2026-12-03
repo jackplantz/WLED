@@ -75,7 +75,7 @@ dj.place(new T.Vector3(0,-1.085,0),0,1/1.067);
 // models (inline in this page)
 const DJ_MODELS=/*DJ_MODELS*/null;
 const buf=k=>{const t=atob(DJ_MODELS[k]),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u.buffer};
-function setModel(k){if(k!=='x'&&DJ_MODELS&&DJ_MODELS[k])dj.setModel(k,buf(k));else dj.setModel('x');document.querySelectorAll('#models button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===k))}
+function setModel(k){if(k!=='x'&&DJ_MODELS&&DJ_MODELS[k])dj.setModel(k,buf(k));else dj.setModel('x');document.querySelectorAll('#models button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===k));const hu=[...document.querySelectorAll('#gest button')].find(b=>b.textContent==='hands-up dance');if(hu)hu.hidden=k==='f'}   // no hands-up dance for the female DJ
 setModel('m');$('models').onclick=e=>{const b=e.target.closest('[data-m]');if(b)setModel(b.dataset.m)};
 // controls
 let bpm=124,energy=.3,lightMode=0,label='auto',t0=performance.now();
@@ -92,7 +92,7 @@ function mark(b,txt){document.querySelectorAll('#modes button,#dances button,#ge
 function hold(){dropLoop=false;dj.releaseEv();dj.debugSet({segEnd:1e9,noEv:true,spin:null})}
 mk('modes',MODES,(i,b)=>{hold();dj.debugSet(Object.assign({move:'base'},MODES[i][1]));if(MODES[i][1].cT)dj.forcePair('recL','recR');else dj.forcePair(null);mark(b,MODES[i][0])});   // crouch: hands on the jog wheels
 mk('dances',DANCES,(i,b)=>{hold();dj.debugSet({move:DANCES[i].split(' ')[0],cT:0});mark(b,DANCES[i])});
-mk('gest',GEST,(i,b)=>{hold();const k=GEST[i][1],now=performance.now()/1000;
+setTimeout(()=>setModel('m'),0);mk('gest',GEST,(i,b)=>{hold();const k=GEST[i][1],now=performance.now()/1000;
  if(k==='spin'){dj.forcePair('recL','recR');dj.setKey('demo-spin',energy,now);setTimeout(()=>dj.debugSet({spin:{s:'R',b0:beatsNow()}}),500);spinLoop=true}
  else{spinLoop=false;dropLoop=k==='drop';if(k==='xcut')dj.forcePair('knobsL','fader');dj.forceEv(k,GEST[i][2]||'L',now,k==='drop'?Math.ceil(beatsNow()/4)*4:beatsNow())}mark(b,GEST[i][0])});
 mk('hands',HANDS,(i,b)=>{dj.forcePair(...HANDS[i][1]);document.querySelectorAll('#hands button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
