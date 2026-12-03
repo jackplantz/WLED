@@ -7,7 +7,7 @@ def ok(c,m):
   global fails;print(("ok   " if c else "FAIL ")+m);fails+=0 if c else 1
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_context(viewport={'width':1440,'height':900}).new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   for fid in (9,13,11): pg.click('#folders [data-fx="%d"]'%fid);pg.wait_for_timeout(150);pg.evaluate('__cueAdd()');pg.wait_for_timeout(150)
   n=pg.locator('#cueTiles .ctile').count()
   ok(n>=2,"cue has items (%d)"%n)

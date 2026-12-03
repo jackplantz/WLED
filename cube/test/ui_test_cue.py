@@ -10,7 +10,7 @@ def posts(): return [l.strip() for l in open("posts.log")]
 def states(a): return [json.loads(l) for l in posts()[a:] if l.startswith("{") and '"seg"' in l and '"fx"' in l]
 with sync_playwright() as p:
   b=p.chromium.launch();ctx=b.new_context(viewport={'width':1440,'height':900});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   sw=lambda:int(pg.evaluate("document.body.dataset.swipes||0"))
   ub=lambda:(pg.is_disabled('#undoB'),pg.is_disabled('#redoB'))
   ok(sw()==0,"no swipe on the first load")

@@ -11,7 +11,7 @@ def posts(): return [l.strip() for l in open("posts.log")]
 NOTE={n:35+n for n in range(1,17)}   # bank A pad n -> note
 with sync_playwright() as p:
   b=p.chromium.launch();ctx=b.new_context(viewport={'width':1440,'height':900});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   slots=lambda:pg.evaluate("JSON.parse(JSON.stringify(window.__slots()))")
   pg.evaluate("window.__slots=()=>{const s={};document.querySelectorAll('.mpad').forEach(m=>{const c=m.firstElementChild;s[m.dataset.pad]=c.classList.contains('pslot')?null:(c.dataset.id||c.className)});return s}")
   ok(pg.locator('#cueTiles .mpad').count()==4 and pg.get_attribute('#cueTiles .mpad >> nth=0','data-pad')=='pA13',"the strip shows pads 13-16")

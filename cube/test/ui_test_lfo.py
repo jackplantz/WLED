@@ -16,7 +16,7 @@ def cubeposts(a):
   return out
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_context(viewport={'width':1440,'height':900}).new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   cfg=lambda:pg.evaluate("JSON.stringify(lfoDebug.inst().lfo||null)")
   rows=lambda:pg.locator('#lfoStack .lfo-row').count()
   def drag(a,bsel):

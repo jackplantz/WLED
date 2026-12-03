@@ -21,7 +21,7 @@ def drag(pg,src,dst,steps=8):
 WANT={'SIMPLE':'#FF3B30','COOL':'#BFE6FF','WARM':'#FF6A00','SUNSET':'#FF7A8A','SPECTRUM':'#FFF200','LUSH':'#8CF5A0','NEON':'#FF2BD6','ROOTMAN':'#00C2A8'}
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':2200});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.evaluate("localStorage.clear()");pg.reload();pg.wait_for_timeout(2500)
   pg.click('#colTab');pg.wait_for_timeout(400)
   cols={f:pg.eval_on_selector(f'#pals [data-fold="{f}"] [data-fname]','e=>getComputedStyle(e).color') for f in WANT}
   ok(all(rgb(cols[f])==hexrgb(WANT[f]) for f in WANT),"folder header names have the folder colors")

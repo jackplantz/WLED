@@ -20,7 +20,7 @@ Source of truth for every writer. If something isn't here, don't invent it; mark
 
 ## What the app is
 - A browser control surface for the cube: play/cue effects, colors, modulation (LFOs, pulse, mixers), touch effects, MIDI pad, a live 3D preview of the cube (three.js / WebGL) with a dancing DJ.
-- Runs from the cube itself (http://<cube-ip>/cube2.htm) or as one standalone file (CUBE_3Engine.html) in demo mode with a simulated cube. Name: CUBE³ ENGINE (V3, "CUBE_3Engine"). Firmware: CUBE_3Firmware.
+- Runs from the cube itself (http://<cube-ip>/CUBE_3Engine.htm) or as one standalone file (CUBE_3Engine.html) in demo mode with a simulated cube. Name: CUBE³ ENGINE (V3, "CUBE_3Engine"). Firmware: CUBE_3Firmware.
 - Best in Chrome or Edge. Firefox works (MIDI needs a site-permission add-on). Safari works but has no Web MIDI (no pad).
 - Everything previews in the browser with the same math as the firmware (C++ effects have JavaScript twins checked by parity tests).
 
@@ -153,7 +153,7 @@ Source of truth for every writer. If something isn't here, don't invent it; mark
 - JSON API extension: {"cube":{…}} — bpm, rate, touch, tfx, tk, tpal, lfo, pls, pt, mix, hue, reload, …; standard WLED keys for segments: fx, sx, ix, c1, c2, c3, o1-o3, pal, col; "tt" = transition time (FADE).
 - The app talks to the cube over WLED's WebSocket (/ws) and JSON HTTP API (/json/state, /json/info), uploads files via /edit and /upload, reads live LED colors (live view) to mirror on the 3D model when connected.
 - Firmware build: PlatformIO, GitHub Actions workflow "Cube FX firmware" builds 6 variants; release name Dig-Octa-v4 so OTA accepts it. Variants: slim (fits the board's current ~1.5 MB app slot, for over-the-air), 16M_eth (needs a one-time USB re-layout to 16 MB partitions), full. Install: WLED Config → Security & Updates → backup presets & config → Manual OTA update → pick the .bin → reboot. Release name must match.
-- App upload: files in upload/ (cube2.htm.gz, cubefx.js.gz, three.js.gz, dj_m.bin.gz, dj_f.bin.gz, 3 fonts) go to http://<cube-ip>/edit; WLED serves the .gz when the plain name is asked for. Open /cube2.htm.
+- App upload: files in upload/ (CUBE_3Engine.htm.gz, cubefx.js.gz, three.js.gz, dj_m.bin.gz, dj_f.bin.gz, 3 fonts) go to http://<cube-ip>/edit; WLED serves the .gz when the plain name is asked for. Open /CUBE_3Engine.htm.
 - Web stack: one HTML page, plain JavaScript (no framework), three.js for the 3D view (WebGL), custom GLSL shaders for tubes, glow, floor light pools and the glossy DJ; DJ = rigged glTF models (male/female) packed into binary files, animated with procedural IK (two-bone arms, finger curls, dances); cube_fx.js = JS twins of every firmware effect (parity-tested against the C++ to within a few /255); cube_lfo.js = JS twin of the modulation engine; Web MIDI for the pad; IndexedDB for backups; localStorage for the session; build_www.py bundles and gzips everything; Playwright UI test suites run against a mock WLED server (mockwled.py).
 - Code lives at github.com/jackplantz/WLED, branch cube-v3; release CUBE_3Engine (V3) with CUBE_3Firmware binaries. Earlier versions in cube/archive.
 - Fonts: Jura (headers, numbers), Tomorrow Thin (effect titles), Geist Mono (labels).

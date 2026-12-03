@@ -53,8 +53,9 @@
   <aside class="warn"><b>careful</b>Don't update firmware right before a show, and never power the cube off mid-update. If anything goes wrong, the backups from step 1 restore the settings.</aside>
   <h3>The app</h3>
   <ol class="steps">
-    <li>Open <code>http://&lt;cube-ip&gt;/edit</code> and upload everything in the release's <code>upload</code> folder: <code>cube2.htm.gz</code>, <code>cubefx.js.gz</code>, <code>three.js.gz</code>, <code>dj_m.bin.gz</code>, <code>dj_f.bin.gz</code> and the three fonts.</li>
-    <li>Open <code>http://&lt;cube-ip&gt;/cube2.htm</code>. WLED serves the zipped file when the plain name is asked for.</li>
+    <li>Open <code>http://&lt;cube-ip&gt;/edit</code> and upload everything in the release's <code>upload</code> folder: <code>CUBE_3Engine.htm.gz</code>, <code>cubefx.js.gz</code>, <code>three.js.gz</code>, <code>dj_m.bin.gz</code>, <code>dj_f.bin.gz</code> and the three fonts.</li>
+    <li>Open <code>http://&lt;cube-ip&gt;/CUBE_3Engine.htm</code>. WLED serves the zipped file when the plain name is asked for.</li>
+    <li>Upgrading from V2? In <code>/edit</code>, delete the old <code>cube2.htm.gz</code> so nobody opens the stale page.</li>
   </ol>
   <p>UI updates are just new files: no firmware change, unless a new effect or engine feature needs the cube to calculate something new.</p>
 

@@ -11,7 +11,7 @@ def rates(a): return [c['rate'] for c in cubeposts(a) if 'rate' in c]
 LAB=['8/1','4/1','2/1','1/1','1/2','1/2T','1/4','1/4T','1/8','1/8T','1/16','1/16T','1/32','1/32T','1/64']
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   kn=lambda:pg.locator('#rateK .knob')
   txt=lambda:pg.inner_text('#rateK .kv')
   ok(pg.locator('#rateK .knob').count()==1 and pg.locator('#rates').count()==0,"one TIMING knob, no rate buttons")

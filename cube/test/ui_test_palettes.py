@@ -9,7 +9,7 @@ def ok(c,m):
 LIB=json.load(open('cube/palettes/library.json'))
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   pg.click('#colTab');pg.wait_for_timeout(400)
   folds=pg.eval_on_selector_all('#pals .libd','e=>e.map(x=>x.dataset.fold)')
   ok(len(folds)==8,"8 library folders: %s"%folds)
@@ -28,7 +28,7 @@ with sync_playwright() as p:
   pg.click('#pbSend');pg.wait_for_timeout(1500)
   arr=json.load(urllib.request.urlopen(B+'/palette0.json'))['palette']
   ok(len(arr)//2==len(LIB[i]['colors']),"sent to cube with %d stops"%(len(arr)//2))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500);pg.click('#colTab');pg.wait_for_timeout(400)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500);pg.click('#colTab');pg.wait_for_timeout(400)
   ok(pg.locator('#pals .libd[data-fold="WARM"]').get_attribute('open') is not None,"open folder remembered after reload")
   pg.evaluate("document.querySelectorAll('#pals .libd').forEach(d=>d.open=true)");pg.wait_for_timeout(300)
   pg.locator('#colp').screenshot(path='/tmp/colp_folders.png')

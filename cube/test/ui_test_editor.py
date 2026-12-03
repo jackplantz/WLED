@@ -7,7 +7,7 @@ def ok(c,m):
   global fails;print(("ok   " if c else "FAIL ")+m);fails+=0 if c else 1
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500);pg.click('#colTab');pg.wait_for_timeout(500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500);pg.click('#colTab');pg.wait_for_timeout(500)
   ok(pg.locator('#slots').count()==0,"no base/second/accent squares")
   ok(pg.locator('#pals [data-pal="2"],#pals [data-pal="3"]').count()==0,"base color options gone")
   ok(pg.locator('#pbStops [data-st]').count()==6 and pg.input_value('#pbName')=='roots',"roots shown with its colors")

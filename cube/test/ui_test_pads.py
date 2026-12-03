@@ -9,7 +9,7 @@ def ok(c,m):
   global fails;print(("ok   " if c else "FAIL ")+m);fails+=0 if c else 1
 with sync_playwright() as p:
   b=p.chromium.launch();ctx=b.new_context(viewport={'width':1440,'height':900},accept_downloads=True);pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/cube2.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
   sets=lambda:pg.evaluate("padDebug.sets().map(s=>s.name)")
   nsets=lambda:pg.locator('#psGrid .pset').count()
   slotsOf=lambda bk:pg.evaluate("(()=>{const o={},s=iconDebug.show().slots;for(const k in s)if(k[1]=='%s')o[k]=s[k].k=='cue'?'cue':s[k];return JSON.stringify(o)})()"%bk)
@@ -138,7 +138,7 @@ with sync_playwright() as p:
   ok(pg.evaluate("padDebug.sets().length")==4*nb,"saved pads survive a reload")
   pg.click('#cueExp');pg.wait_for_timeout(800);ok(nsets()==4*nb,"and show in the column")
   # a wide screen keeps the full-size squares and the same meeting edge
-  pw=b.new_context(viewport={'width':1728,'height':1000}).new_page();pw.goto(B+'/cube2.htm?ctl=1');pw.wait_for_timeout(2500)
+  pw=b.new_context(viewport={'width':1728,'height':1000}).new_page();pw.goto(B+'/CUBE_3Engine.htm?ctl=1');pw.wait_for_timeout(2500)
   pw.click('#cueExp');pw.wait_for_timeout(800)
   w=pw.evaluate("(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),go=r('#go'),c=r('#psCol'),sd=r('#side'),q=r('#padPanel .pgrid .mpad');return[go.right,c.left,c.right,sd.right,q.width,sd.left,c.left+10]})()")
   ok(abs(w[0]-w[1])<1.5 and abs(w[2]-w[3])<1.5 and w[4]>=104 and abs(w[5]-w[6])<1.5,"1728 wide: squares at least 105 px (bigger on big screens), CUT/FADE meets the column, its squares start at the sidebar's edge %s"%w)
