@@ -2878,10 +2878,13 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);ad
  if(typeof setSide==='function')setSide(true,false);   // the effects panel stays closed during the intro so the cube is centred
  const first=show.cue.length&&inst(show.cue[0]);
  introInst=first||Object.assign(newInst(CAT.findIndex(c=>c.n==='Walsh')),{id:'intro-walsh'});
- const aN=az,eN=el,t0=performance.now();let phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
+ const aN=az,eN=el,t0=performance.now();let vAz=.22,vEl=0,hist=[],phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
  az=aN+1.4;el=.15;window.camZoom=.8;   // a bigger cube on the loading screen
  // the cube can be turned by hand on the loading screen; the slow spin pauses while dragging
- stage.addEventListener('pointerdown',()=>{if(phase<3)userDrag=true});addEventListener('pointerup',()=>{userDrag=false});addEventListener('pointercancel',()=>{userDrag=false});
+ stage.addEventListener('pointerdown',()=>{if(phase<6){userDrag=true;hist=[]}});
+ addEventListener('pointermove',e=>{if(!userDrag)return;const t=performance.now();hist.push([t,e.clientX*.008,e.clientY*.006]);while(hist.length>2&&t-hist[0][0]>150)hist.shift()},true);   // pointer in drag units (same factors as the stage drag)
+ addEventListener('pointerup',()=>{if(!userDrag)return;userDrag=false;const t=performance.now(),h=hist;   // release speed over the last ~0.15 s; none if the pointer had stopped
+  if(h.length>1&&t-h[h.length-1][0]<100){const a=h[0],b=h[h.length-1],d=Math.max(.016,(b[0]-a[0])/1000);vAz=Math.max(-10,Math.min(10,(b[1]-a[1])/d));vEl=Math.max(-4,Math.min(4,(b[2]-a[2])/d))}else{vAz=.22;vEl=0}});addEventListener('pointercancel',()=>{userDrag=false});
  function place(){const tx=$('introTxt'),st=stage.getBoundingClientRect();if(!R||!geo||!R.project)return;
   const cr=$('cv').getBoundingClientRect(),fc=$('introFront');fc.style.left=cr.left+'px';fc.style.top=cr.top+'px';fc.style.width=cr.width+'px';fc.style.height=cr.height+'px';if(R.setFront&&!fc._on){fc._on=1;R.setFront(fc)}const q=R.project([0,0,0]);tx.style.left=(st.left+q[0])+'px';tx.style.top=(st.top+q[1])+'px'}
  function step(){const t=performance.now(),dt=Math.min(.1,(t-lastT)/1000);lastT=t;
@@ -2889,7 +2892,9 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);ad
   if(phase===1&&t>=fadeEnd){phase=2;B.classList.add('introBy');bEnter=Math.ceil(nowBeats())+2}   // cube fully in: BY JACK PLANTZ, 2 beats, then ENTER
   if(phase===2&&nowBeats()>=bEnter){phase=4;B.classList.add('introReady')}   // BY JACK PLANTZ stays
   if(phase===4&&nowBeats()>=bEnter+1){phase=5;B.classList.add('introModes')}   // the start options, 1 beat after ENTER
-  if(phase<6){if(!userDrag){az+=dt*.22;window.camTumble=(window.camTumble||0)+dt*.13}place()}   // spins on both axes, at different speeds
+  if(phase<6){   // spins on both axes; a flick keeps turning and slows back to the idle spin (intro only)
+   if(!userDrag){const k=Math.exp(-dt*1.2);vAz=.22+(vAz-.22)*k;vEl*=k;az+=vAz*dt;el=Math.max(-.2,Math.min(1.25,el+vEl*dt));if(el<=-.2||el>=1.25)vEl=0;window.camTumble=(window.camTumble||0)+dt*.13}
+   place()}   // spins on both axes, at different speeds
   else if(tw){place();const k=Math.max(0,Math.min(1,(t-tw.t)/1700)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=tw.a0+(tw.a1-tw.a0)*e;el=tw.e0+(eN-tw.e0)*e;window.camZoom=.8+.2*e;window.camTumble=tw.b0*(1-e);
    if(k>=1){tw=null;window.camZoom=1;window.camTumble=0;if(R&&R.setFront)R.setFront(null);az=aN;el=eN;store.set('az',aN);store.set('el',eN);introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}   // back exactly to the app's own angle
   if(djB0!=null){const b=nowBeats()-djB0;if(b>=0){const f=Math.min(1,b/4),p=b-Math.floor(b),dip=Math.pow(Math.cos(Math.PI*p),2);introDJ=f>=1?1:f*(.45+.55*dip);if(f>=1){djB0=null;return}}}
