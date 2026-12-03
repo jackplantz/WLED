@@ -2314,10 +2314,12 @@ let introDJ=document.body.classList.contains('intro')?0:1;   // AI: the DJ fades
 function djLights(dj,src,V){let n=0;const lp=dj.lights.lp.value,lc=dj.lights.lc.value;
  for(let e=0;e<12;e++){const A=geo.cornerW[geo.edgeA[e]],B=geo.cornerW[geo.edgeB[e]];
   for(let j=0;j<4;j++){const t=(j+.5)/4,c0=stripCol(src,e,0,j,4),c1=stripCol(src,e,1,j,4);lp[n].copy(V([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]));lc[n].set((c0[0]+c1[0])/510*1.4,(c0[1]+c1[1])/510*1.4,(c0[2]+c1[2])/510*1.4);n++}}}
-function djFrame(dj,src,V,T3){dj.setVisible(djSet.on&&!!geo&&introDJ>0);dj.setOpacity(introDJ);if(!geo)return;djLights(dj,src,V);if(!djSet.on||introDJ<=0)return;djApply(dj);dj.setSpeed(djSet.speed);dj.setDancing(djSet.dance!==false);
- // stand in the middle, facing the chosen face; 1 cube unit = 7 ft / 2 = 1.067 m
+function djFrame(dj,src,V,T3){dj.setVisible(djSet.on&&!!geo&&introDJ>0);dj.setOpacity(introDJ);if(!geo)return;djLights(dj,src,V);
  const labs=djSet.face.split('').map(Number),ks=cornerLab?labs.map(l=>cornerLab.indexOf(l)).filter(k=>k>=0):[];
- let ang=0;if(ks.length===4){const c=V([0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4));ang=Math.atan2(c.x,c.z)}
+ let ang=0;if(ks.length===4){const c=V([0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4));ang=Math.atan2(c.x,c.z)}window.djFaceAng=ang;   // the intro's ENTER turns to a 3/4 view of the DJ's front
+ if(!djSet.on||introDJ<=0)return;djApply(dj);dj.setSpeed(djSet.speed);dj.setDancing(djSet.dance!==false);
+ // stand in the middle, facing the chosen face; 1 cube unit = 7 ft / 2 = 1.067 m
+
  const fy=Math.min(...geo.cornerW.map(p=>p[2]));dj.place(V([0,0,fy]).setY(V([0,0,fy]).y-.085),ang,1/1.067);
  const x=playInst(),now=performance.now()/1000,en=djEnergy(x);
  dj.setKey(x?x.id||x.fx:'none',en,now);dj.update(now,nowBeats(),en);djDbg=dj}
@@ -2884,7 +2886,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);ad
  if(typeof setSide==='function')setSide(true,false);   // the effects panel stays closed during the intro so the cube is centred
  const first=show.cue.length&&inst(show.cue[0]);
  introInst=first||Object.assign(newInst(CAT.findIndex(c=>c.n==='Walsh')),{id:'intro-walsh'});
- const aN=az,eN=el,t0=performance.now();let vAz=.22,vEl=0,vTb=.13,hist=[],phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
+ let aN=az,eN=el;const t0=performance.now();let vAz=.22,vEl=0,vTb=.13,hist=[],phase=0,tw=null,djB0=null,lastT=t0,fadeEnd=0,bEnter=null,mode0='continue',userDrag=false;
  az=aN+1.4;el=.15;window.camZoom=.88;window.camFloorDrop=1;   // a bigger cube on the loading screen
  // the cube can be turned by hand on the loading screen; the slow spin pauses while dragging
  stage.addEventListener('pointerdown',()=>{if(phase<6){userDrag=true;hist=[]}});
@@ -2931,6 +2933,7 @@ if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);ad
   phase=6;B.classList.remove('introReady','introModes','introBy');B.classList.add('introOut');
   requestAnimationFrame(()=>{B.classList.remove('intro','introCube')});
   if(typeof setSide==='function')setSide(true);if($('colp').classList.contains('on'))$('colTab').click();
+  if(window.djFaceAng!=null){aN=window.djFaceAng+Math.PI/6;eN=.3}   // ENTER: a 3/4 view, the DJ facing us (Jack, Dec 2)
   let a1=aN;while(a1-az>Math.PI)a1-=2*Math.PI;while(a1-az<-Math.PI)a1+=2*Math.PI;const b=window.camTumble||0,b0=b-2*Math.PI*Math.round(b/(2*Math.PI));tw={t:performance.now()+250,a0:az,a1,e0:el,b0};window.camTumble=b0;
   setTimeout(()=>$('intro').setAttribute('aria-hidden','true'),900)}
  $('introGo').onclick=()=>{if(mode0==='load'&&!$('introShows').classList.contains('on'))return;go()};
