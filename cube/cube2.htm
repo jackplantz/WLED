@@ -648,7 +648,7 @@ body.introCube #introBg,body.introOut #introBg{opacity:0}
 #introTxt{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;transition:opacity .7s ease;--iw:min(58vw,440px)}
 body.introOut #introTxt{opacity:0}
 .iw{display:flex;justify-content:space-between;width:var(--iw);font-family:var(--jura);font-weight:300;color:#fff;line-height:1}
-.iw.ic{font-size:calc(var(--iw) / 4.6)}.iw.ie{font-size:calc(var(--iw) / 7.6);margin-top:calc(var(--iw) / 22);color:var(--r)}
+.iw.ic{font-size:calc(var(--iw) / 4.6)}.iw.ie{font-size:calc(var(--iw) / 8.4);margin-top:calc(var(--iw) / 22);color:var(--r)}
 #introBy{margin-top:calc(var(--iw) / 12);font-size:12px;letter-spacing:.32em;color:#8E8E93;opacity:0;transition:opacity .9s ease;height:0;overflow:visible;white-space:nowrap}
 body.introBy #introBy{opacity:1}
 #introModes{display:flex;flex-direction:column;gap:8px;margin-top:14px;opacity:0;pointer-events:none;transition:opacity .7s ease;width:210px}
@@ -2308,15 +2308,15 @@ const DJ_FLASHY=/strobe|lightning|burst|glitch|flash|neuron/i;
 const djEnergy=x=>Math.max(Math.min(1,Math.max(0,(bpm-124)/12)),x&&DJ_FLASHY.test(x.fx||'')?1:0);
 let djDbg=null;
 let introDJ=document.body.classList.contains('intro')?0:1;   // AI: the DJ fades in after the intro's ENTER
-function djFrame(dj,src,V,T3){dj.setVisible(djSet.on&&!!geo&&introDJ>0);dj.setOpacity(introDJ);if(!djSet.on||!geo||introDJ<=0)return;djApply(dj);dj.setSpeed(djSet.speed);dj.setDancing(djSet.dance!==false);
+// lights: 4 samples per edge, color from the two strips (they also light the glossy corner balls, so they run with the DJ hidden)
+function djLights(dj,src,V){let n=0;const lp=dj.lights.lp.value,lc=dj.lights.lc.value;
+ for(let e=0;e<12;e++){const A=geo.cornerW[geo.edgeA[e]],B=geo.cornerW[geo.edgeB[e]];
+  for(let j=0;j<4;j++){const t=(j+.5)/4,c0=stripCol(src,e,0,j,4),c1=stripCol(src,e,1,j,4);lp[n].copy(V([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]));lc[n].set((c0[0]+c1[0])/510*1.4,(c0[1]+c1[1])/510*1.4,(c0[2]+c1[2])/510*1.4);n++}}}
+function djFrame(dj,src,V,T3){dj.setVisible(djSet.on&&!!geo&&introDJ>0);dj.setOpacity(introDJ);if(!geo)return;djLights(dj,src,V);if(!djSet.on||introDJ<=0)return;djApply(dj);dj.setSpeed(djSet.speed);dj.setDancing(djSet.dance!==false);
  // stand in the middle, facing the chosen face; 1 cube unit = 7 ft / 2 = 1.067 m
  const labs=djSet.face.split('').map(Number),ks=cornerLab?labs.map(l=>cornerLab.indexOf(l)).filter(k=>k>=0):[];
  let ang=0;if(ks.length===4){const c=V([0,1,2].map(i=>ks.reduce((s,k)=>s+geo.cornerW[k][i],0)/4));ang=Math.atan2(c.x,c.z)}
  const fy=Math.min(...geo.cornerW.map(p=>p[2]));dj.place(V([0,0,fy]).setY(V([0,0,fy]).y-.085),ang,1/1.067);
- // lights: 4 samples per edge, color from the two strips
- let n=0;const lp=dj.lights.lp.value,lc=dj.lights.lc.value;
- for(let e=0;e<12;e++){const A=geo.cornerW[geo.edgeA[e]],B=geo.cornerW[geo.edgeB[e]];
-  for(let j=0;j<4;j++){const t=(j+.5)/4,c0=stripCol(src,e,0,j,4),c1=stripCol(src,e,1,j,4);lp[n].copy(V([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t,A[2]+(B[2]-A[2])*t]));lc[n].set((c0[0]+c1[0])/510*1.4,(c0[1]+c1[1])/510*1.4,(c0[2]+c1[2])/510*1.4);n++}}
  const x=playInst(),now=performance.now()/1000,en=djEnergy(x);
  dj.setKey(x?x.id||x.fx:'none',en,now);dj.update(now,nowBeats(),en);djDbg=dj}
 window.djDebug={dj:()=>djDbg,state:()=>djDbg&&djDbg.state(),model:()=>djDbg&&djDbg.model(),visible:()=>!!(djDbg&&djDbg.booth.visible),hand:s=>djDbg&&djDbg.handWorld(s).toArray(),bones:()=>djDbg?Object.keys(djDbg.bones):[]};
@@ -2551,7 +2551,7 @@ function make2D(cv){const ctx=cv.getContext('2d');let W=1,H=1,P=null;
   project(p){return P?P(p):[0,0]}}}
 
 // 3D renderer (Three.js stored on the controller as three.js)
-function make3D(cv){
+function make3D(cv){let cornerMat=null;
  const T3=window.THREE;let ren;
  try{ren=new T3.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){return null}
  ren.setClearColor(0x000000,1);
@@ -2581,8 +2581,8 @@ function make3D(cv){
    add(new T3.CylinderGeometry(.075,.075,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.28},h:{value:len}},vertexShader:vsT,fragmentShader:fsRim},addB)),A,B);
    add(new T3.CylinderGeometry(.13,.13,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.9},pw:{value:2.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B);
    add(new T3.CylinderGeometry(.26,.26,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.38},pw:{value:3.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B)}
-  const cg=new T3.SphereGeometry(.085,20,14),cm=new T3.MeshBasicMaterial({color:0x0b0b0d}),rg=new T3.SphereGeometry(.09,20,14),rm=new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.5},h:{value:1}},vertexShader:vsT,fragmentShader:fsRim},addB));
-  for(let k=0;k<8;k++){const m=new T3.Mesh(cg,cm);m.position.copy(V(geo.cornerW[k]));m.userData.mid=m.position.clone();group.add(m);const r=new T3.Mesh(rg,rm);r.position.copy(m.position);r.userData.mid=r.position.clone();group.add(r)}
+  const cg=new T3.SphereGeometry(.085,20,14),cm=cornerMat||new T3.MeshBasicMaterial({color:0x0b0b0d}),rg=new T3.SphereGeometry(.09,20,14),rm=new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.5},h:{value:1}},vertexShader:vsT,fragmentShader:fsRim},addB));
+  for(let k=0;k<8;k++){const m=new T3.Mesh(cg,cm);m.userData.cornerBall=1;m.position.copy(V(geo.cornerW[k]));m.userData.mid=m.position.clone();group.add(m);const r=new T3.Mesh(rg,rm);r.position.copy(m.position);r.userData.mid=r.position.clone();group.add(r)}
   floorU={lp:{value:Array.from({length:NF},()=>new T3.Vector3())},lc:{value:Array.from({length:NF},()=>new T3.Vector3())},lr:{value:new Array(NF).fill(.5)}};
   const fl=new T3.Mesh(new T3.PlaneGeometry(14,14),new T3.ShaderMaterial(Object.assign({uniforms:floorU,vertexShader:vsF,fragmentShader:fsF},addB)));
   fl.rotation.x=-Math.PI/2;fl.position.y=-1.11;fl.renderOrder=-1;group.add(fl);
@@ -2597,10 +2597,13 @@ function make3D(cv){
   if(dj)dj.booth.visible=false;ren2.render(scene,cam);
   for(const [o,v] of saved){if(v==='b'){o.blending=T3.AdditiveBlending}else o.visible=v}}
  const dj=(cv.id!=='ecv'&&window.CubeDJ)?CubeDJ.create(T3,scene):null;   // AI: the DJ figure, main cube view only (cube_dj.js)
+ if(dj&&dj.gloss){cornerMat=dj.gloss();scene.traverse(o=>{if(o.userData.cornerBall)o.material=cornerMat})}   // corner balls: the DJ's glossy black, lit by the strips
  let W=1,H=1;
  // v2: fit the cube's bounding sphere (corners + glow, r≈2) into whichever field of view is tighter, so it stays centred at any window shape
  function place(){const ca=Math.cos(az),sa=Math.sin(az),ce=Math.cos(el),se=Math.sin(el),hv=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(hv)*W/H),D=2.0/Math.sin(Math.min(hv,hh))*1.05*(window.camZoom||1);   // camZoom < 1: closer (the intro shows the cube bigger)
-  cam.position.set(-sa*ce*D+tgt.x,se*D+tgt.y,ca*ce*D+tgt.z);cam.up.set(0,1,0);cam.lookAt(tgt)}
+  let px=-sa*ce*D,py=se*D,pz=ca*ce*D,ux=0,uy=1,uz=0;const tb=window.camTumble||0;   // camTumble: an extra turn about the world X axis (the intro spins on both axes)
+  if(tb){const ct=Math.cos(tb),st=Math.sin(tb);[py,pz]=[py*ct-pz*st,py*st+pz*ct];[uy,uz]=[ct,st]}
+  cam.position.set(px+tgt.x,py+tgt.y,pz+tgt.z);cam.up.set(ux,uy,uz);cam.lookAt(tgt)}
  return{kind:'3d',rebuild:build,
   resize(w,h,dpr){W=w;H=h;ren.setPixelRatio(Math.min(dpr,1.5));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()},
   draw(src){
@@ -2866,6 +2869,11 @@ setInterval(playTick,20);showPlay();
 // the cue is empty), spinning slowly. ENTER: the words fade, the UI comes in, the effects and color panels close, the cube eases to its
 // normal angle, then the DJ fades in over 4 beats, pulsing on the beat.
 var introInst=null;
+// ENGINE: width and offset set from the real ink edges, so its E's line up with the C and the E of CUBE above (not the letter boxes)
+function introAlign(){const c=document.querySelector('.iw.ic'),e=document.querySelector('.iw.ie');if(!c||!e)return;const x=document.createElement('canvas').getContext('2d');
+ const ink=(el,ch)=>{const cs=getComputedStyle(el);x.font=cs.fontWeight+' '+cs.fontSize+' '+cs.fontFamily;const m=x.measureText(ch);return[-m.actualBoundingBoxLeft,m.width-m.actualBoundingBoxRight]};
+ const W=c.getBoundingClientRect().width,a=ink(c,'C'),b=ink(c,'E'),p=ink(e,'E'),q=ink(e,'E'),w2=W-a[0]-b[1]+p[0]+q[1];e.style.width=w2+'px';e.style.transform='translateX('+(a[0]-p[0]-(W-w2)/2)+'px)'}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(introAlign);addEventListener('resize',introAlign);setTimeout(introAlign,50);
 (function(){const B=document.body;if(!B.classList.contains('intro'))return;
  if(typeof setSide==='function')setSide(true,false);   // the effects panel stays closed during the intro so the cube is centred
  const first=show.cue.length&&inst(show.cue[0]);
@@ -2881,9 +2889,9 @@ var introInst=null;
   if(phase===1&&t>=fadeEnd){phase=2;B.classList.add('introBy');bEnter=Math.ceil(nowBeats())+2}   // cube fully in: BY JACK PLANTZ, 2 beats, then ENTER
   if(phase===2&&nowBeats()>=bEnter){phase=4;B.classList.add('introReady')}   // BY JACK PLANTZ stays
   if(phase===4&&nowBeats()>=bEnter+1){phase=5;B.classList.add('introModes')}   // the start options, 1 beat after ENTER
-  if(phase<6){if(!userDrag)az+=dt*.22;place()}
-  else if(tw){place();const k=Math.max(0,Math.min(1,(t-tw.t)/1700)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=tw.a0+(tw.a1-tw.a0)*e;el=tw.e0+(eN-tw.e0)*e;window.camZoom=.8+.2*e;
-   if(k>=1){tw=null;window.camZoom=1;if(R&&R.setFront)R.setFront(null);az=aN;el=eN;store.set('az',aN);store.set('el',eN);introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}   // back exactly to the app's own angle
+  if(phase<6){if(!userDrag){az+=dt*.22;window.camTumble=(window.camTumble||0)+dt*.13}place()}   // spins on both axes, at different speeds
+  else if(tw){place();const k=Math.max(0,Math.min(1,(t-tw.t)/1700)),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;az=tw.a0+(tw.a1-tw.a0)*e;el=tw.e0+(eN-tw.e0)*e;window.camZoom=.8+.2*e;window.camTumble=tw.b0*(1-e);
+   if(k>=1){tw=null;window.camZoom=1;window.camTumble=0;if(R&&R.setFront)R.setFront(null);az=aN;el=eN;store.set('az',aN);store.set('el',eN);introInst=null;B.classList.remove('introOut');djB0=Math.ceil(nowBeats())}}   // back exactly to the app's own angle
   if(djB0!=null){const b=nowBeats()-djB0;if(b>=0){const f=Math.min(1,b/4),p=b-Math.floor(b),dip=Math.pow(Math.cos(Math.PI*p),2);introDJ=f>=1?1:f*(.45+.55*dip);if(f>=1){djB0=null;return}}}
   requestAnimationFrame(step)}
  // start options: continue (as saved), default (the built-in starting setup), blank (an empty show), load show (a saved show or a file)
@@ -2904,7 +2912,7 @@ var introInst=null;
   phase=6;B.classList.remove('introReady','introModes','introBy');B.classList.add('introOut');
   requestAnimationFrame(()=>{B.classList.remove('intro','introCube')});
   if(typeof setSide==='function')setSide(true);if($('colp').classList.contains('on'))$('colTab').click();
-  let a1=aN;while(a1-az>Math.PI)a1-=2*Math.PI;while(a1-az<-Math.PI)a1+=2*Math.PI;tw={t:performance.now()+250,a0:az,a1,e0:el};
+  let a1=aN;while(a1-az>Math.PI)a1-=2*Math.PI;while(a1-az<-Math.PI)a1+=2*Math.PI;const b=window.camTumble||0,b0=b-2*Math.PI*Math.round(b/(2*Math.PI));tw={t:performance.now()+250,a0:az,a1,e0:el,b0};window.camTumble=b0;
   setTimeout(()=>$('intro').setAttribute('aria-hidden','true'),900)}
  $('introGo').onclick=()=>{if(mode0==='load'&&!$('introShows').classList.contains('on'))return;go()};
  requestAnimationFrame(step)})();

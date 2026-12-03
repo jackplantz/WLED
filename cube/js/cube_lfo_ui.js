@@ -165,9 +165,10 @@
 .eq-g .eq-j{top:5px;z-index:4}
 .eq-dot{position:absolute;top:66px;width:14px;height:14px;margin:0;padding:0;border-radius:50%;background:#fff;border:0;cursor:ew-resize;z-index:4}
 .eq-dot:focus-visible{outline:1px solid #fff;outline-offset:3px}
-.cj{transform:translate(-50%,-50%);z-index:5;display:none;border-color:#8E8E93;width:14px;height:14px}
-.cj.on{display:block}.cj.fire{box-shadow:0 0 0 5px rgba(255,255,255,.55)}
-.cj-th{position:absolute;display:none;z-index:5;transform:translate(-50%,0);font-size:10px;letter-spacing:.08em;color:#fff;background:#000;border:1px solid var(--line,#3A3A40);border-radius:5px;padding:0 4px;line-height:14px;cursor:ns-resize;touch-action:none;user-select:none}
+.cj{transform:translate(-50%,-50%);z-index:5;display:none;border-color:transparent;background:transparent;width:16px;height:16px}   /* unwired: invisible but still takes a cable */
+.cj.on{display:block}.cj.wired{border-color:var(--jc,#fff);background:var(--jc,#fff)}.cj.fire{box-shadow:0 0 0 5px rgba(255,255,255,.55)}
+.cj-th{position:absolute;display:none;z-index:5;width:14px;height:44px;transform:translate(0,-50%);cursor:ns-resize;touch-action:none;user-select:none}   /* threshold: a small fader like the mixer's, right of the jack */
+.cj-th .vl{position:absolute;left:6.5px;top:4px;bottom:4px;width:1px;background:var(--jc,#fff);opacity:.5}.cj-th .vd{position:absolute;left:2px;width:10px;height:10px;margin-bottom:-5px;border-radius:50%;background:var(--jc,#fff)}
 .cj-th.on{display:block}
 .lfo-wires{position:absolute;inset:0;pointer-events:none;z-index:31;width:100%;height:100%;overflow:visible;transition:opacity .25s}
 .lfo-wires .hit{pointer-events:none}
@@ -287,10 +288,11 @@
       const pts = !st.classList.contains('lfo-dimw') && o.corners ? o.corners() : null;
       for (let c = 0; c < 8; c++) {
         const j = cj[c], t = cth[c], wired = hasIn(DSTC + c), on = !!(pts && pts[c]);
-        j.classList.toggle('on', on); t.classList.toggle('on', on && wired);
+        j.classList.toggle('on', on); t.classList.toggle('on', on && wired); j.classList.toggle('wired', wired);
+        if (wired) { const col = inCol(DSTC + c) || '#ffffff'; if (j._c !== col) { j._c = col; j.style.setProperty('--jc', col); t.style.setProperty('--jc', col) } }
         if (!on) continue;
         j.style.left = pts[c][0].toFixed(1) + 'px'; j.style.top = pts[c][1].toFixed(1) + 'px'; j.classList.toggle('fire', now - cfire[c] < 220);
-        if (wired) { t.style.left = pts[c][0].toFixed(1) + 'px'; t.style.top = (pts[c][1] + 12).toFixed(1) + 'px'; const v = Math.round(cfg.ct[c] * 100); if (t._v !== v) { t._v = v; t.textContent = v; t.setAttribute('aria-valuenow', v); t.setAttribute('aria-valuemin', 5); t.setAttribute('aria-valuemax', 95); t.title = 'Threshold ' + v + '. Drag up or down.' } }
+        if (wired) { t.style.left = (pts[c][0] + 12).toFixed(1) + 'px'; t.style.top = pts[c][1].toFixed(1) + 'px'; const v = Math.round(cfg.ct[c] * 100); if (t._v !== v) { t._v = v; if (!t.firstChild) t.innerHTML = '<i class="vl"></i><i class="vd"></i>'; t.lastChild.style.bottom = (4 + (36 * (v - 5) / 90)).toFixed(1) + 'px'; t.setAttribute('aria-valuenow', v); t.setAttribute('aria-valuemin', 5); t.setAttribute('aria-valuemax', 95); t.title = 'Threshold ' + v + '. Drag up or down.' } }
       }
     }
     // AI: end

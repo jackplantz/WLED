@@ -549,6 +549,7 @@ gl_FragColor=vec4(c,op);}`;
       booth, bones, meshes, lights: lightU, platters,
       setVisible(v) { booth.visible = !!v },
       // fade the whole DJ and booth: 0..1 (opaque at 1). Materials switch to transparent only while fading.
+      gloss() { return new T.ShaderMaterial({ uniforms: Object.assign({ op: { value: 1 }, floorY: floorU.floorY, base: { value: new T.Color(0x010101) }, ks: { value: 3.6 }, sp: { value: 150 }, amb: { value: .08 }, rim: { value: .95 } }, lightU), vertexShader: VS, fragmentShader: FS(NL) }) },   /* the GlossyBlack look for other meshes (corner balls), not faded with the DJ */
       setOpacity(v) { v = Math.max(0, Math.min(1, +v)); if (v === opU.value) return; const was = opU.value < .999, now = v < .999; opU.value = v;
         for (const m of allMats) { if (m.isMeshBasicMaterial) m.opacity = v; if (m.uniforms && m.blending === T.AdditiveBlending) continue; if (was !== now) { m.transparent = now; m.needsUpdate = true } } }, setModel, model: () => Object.keys(actors).find(k => actors[k] === actor),
       place(pos, angle, scale) { floorU.floorY.value = pos.y; booth.position.copy(pos); booth.rotation.set(0, angle, 0); booth.scale.setScalar(scale); booth.updateMatrixWorld(true) },
