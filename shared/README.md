@@ -6,3 +6,5 @@ Plain JavaScript (no modules, no dependencies) used by the mini cube app (`mini/
 - `js/cube_sense.js` (`CubeSense`): one motion input bus. Sources (sim tilt pad, a phone's motion sensor, the mini cube over the websocket, later another cube over the network) feed acceleration in g; the bus gives effects `down`, `tilt`, `lin`, `shake`, `tap`, `still`. The maths is kept simple so the firmware can match it.
 
 Corner labels everywhere: 1 = controller corner, 1–4 clockwise round the bottom seen from above, 5–8 directly above 1–4.
+- `js/cube_basicfx.js` (`CubeBasicFX`): building-block effects made to be modulated: Solid, Gradient (turn + tilt knobs, glides through diagonals, smooth flip), Slice, Orb, Groups.
+- `js/cube_edgefx.js` (`CubeEdgeFX`): edge-based beat effects that look crisp at 6 LEDs per edge and detailed at 43: Edge Step, Snake, Two Layers, Die Roll, Rain.
