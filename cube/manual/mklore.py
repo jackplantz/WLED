@@ -90,7 +90,7 @@ class S:
 
     def fig(s, n, title):
         s.t(0, 11, f'FIG. {n}', 8, D)
-        s.t(42, 11, title.upper(), 8, W_)
+        s.t(42 if n < 10 else 50, 11, title.upper(), 8, W_)
         return s
 
     def save(s, name):
@@ -319,7 +319,7 @@ s.t(cx + A6 / 2, FL + 18, '6 FT DJ, 6 FT CUBE ✗', 8, R, 'middle'); s.t(cx + A6
 s.save('lore-roots')
 
 # 9 · where they are now ---------------------------------------------------------
-s = S(640, 240).fig(9, 'Where they are now')
+s = S(640, 240).fig(10, 'Where they are now')
 for i, (x, w, h) in enumerate([(20, 26, 120), (50, 34, 150), (88, 22, 96), (114, 30, 170), (148, 24, 110)]):
     s.rect(x, 210 - h, w, h, W_, 1.1)
     for k in range(int(h // 16)):
@@ -344,7 +344,7 @@ print('ok')
 # 10 · the last track (finale) -------------------------------------------------
 import random
 random.seed(7)
-s = S(640, 436).fig(10, 'The last track rings out')
+s = S(640, 436).fig(11, 'The last track rings out')
 s.add('<g transform="translate(0,-40)">')
 GR1, GR2 = '#6A6A70', '#3E3E44'
 
@@ -466,7 +466,46 @@ s.t(bx + 26, by - 46, ';)', 9, C, 'start', 'jura')
 s.t(bx, by - 82, 'THE BUILDER', 8.5, Y, 'middle'); s.t(bx, by - 71, '+ the small cube', 7, D, 'middle')
 s.t(322, 448, 'THE VISIONARY, ON THE DECKS', 8.5, C, 'middle'); s.t(322, 461, 'everyone else: dancing, as intended', 7, D, 'middle')
 s.add('</g>')
-s.rect(0, 0, 236, 17, '#000', 0, '#000')
-s.fig(10, 'The last track rings out')
+s.rect(0, 0, 244, 17, '#000', 0, '#000')
+s.fig(11, 'The last track rings out')
 s.save('lore-finale')
 print('finale ok')
+
+# 9 · field guide to wild things (enlightenment) ------------------------------
+s = S(640, 300).fig(9, 'Field guide to wild things')
+# the open box
+bx, by, A = 244, 160, 76
+s.cube(bx, by, A, 30, W_, 1.4)
+s.path(f'M{bx},{by} l-26,-20', W_, 1.4); s.path(f'M{bx+A},{by} l22,-24', W_, 1.4)
+s.path(f'M{bx+30},{by-22} l-6,-26', W_, 1.1, op=.6); s.path(f'M{bx+A+30},{by-22} l18,-14', W_, 1.1, op=.6)
+s.t(bx + A / 2, by + A + 18, 'THE BOX', 8, D, 'middle'); s.t(bx + A / 2, by + A + 29, 'not a habitat', 6.5, D, 'middle')
+# the ghost, gone
+gx, gy = 446, 74
+s.path(f'M{bx+A/2+8},{by-6} C{bx+70},{70} {gx-90},{40} {gx-14},{gy+4}', Y, 1.1, dash='2 5')
+s.ghost(gx, gy, 1.25)
+for k in range(3):
+    s.path(f'M{gx-26-k*9},{gy-10+k*7} q-8,4 -16,0', Y, 1.1, op=.75 - k * .2)
+s.t(gx + 18, gy - 14, 'running free', 7.5, Y); s.t(gx + 18, gy - 3, 'like wild horses', 7.5, Y)
+# specimens
+s.line(30, 34, 96, 84, W_, .8, dash='2 4'); s.dot(98, 86, 2.6, Y)
+for a in range(0, 360, 45):
+    r = math.radians(a); s.line(98 + 4 * math.cos(r), 86 + 4 * math.sin(r), 98 + 8 * math.cos(r), 86 + 8 * math.sin(r), Y, .9)
+s.t(112, 90, 'errant photon', 7.5, W_); s.t(112, 101, 'from the edge of space', 6.5, D)
+s.line(30, 210, 70, 210, O, 1.4); s.path('M70,210 l4,-6 l4,12 l4,-14 l4,10 l4,-8 l4,6', O, 1.2); s.line(98, 210, 150, 210, O, 1.4)
+s.t(30, 228, 'warm noise in wire', 7.5, W_)
+s.circ(560, 170, 22, W_, 1.3); s.circ(560, 170, 15, W_, .6)
+for x, y in ((552, 164), (566, 160), (561, 178), (549, 175), (570, 173)):
+    s.dot(x, y, 1.1, D)
+s.t(560, 206, 'dust on the lens', 7.5, W_, 'middle')
+s.rect(470, 224, 58, 30, G, 1.2, 'none', 2)
+for k in range(5):
+    s.dot(480 + k * 10, 232, 1.4, G)
+s.path('M488,236 q6,-4 14,0 q6,8 -2,12 q-8,4 -12,-2 q-4,-6 0,-10 z', W_, 1, '#C8C8CC')
+s.t(536, 238, 'solder blob,', 7.5, W_); s.t(536, 249, 'bleeding', 7.5, W_)
+# a lucky witness
+dancer(372, 184, M, 1.1, 'up', 'kick', smile=True, w=1.5)
+s.t(372, 246, 'you, lucky', 7.5, M, 'middle')
+s.line(0, 280, 640, 280, '#2A2A2E', .8)
+s.t(320, 296, 'habitat: everywhere  ·  capture: not possible  ·  recommended response: savor it', 7, D, 'middle')
+s.save('lore-wild')
+print('wild ok')

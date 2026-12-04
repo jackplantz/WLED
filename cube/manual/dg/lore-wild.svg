@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300">
+<text x="0.0" y="11.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="start" opacity="1">FIG. 9</text>
+<text x="42.0" y="11.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="start" opacity="1">FIELD GUIDE TO WILD THINGS</text>
+<path d="M274,137.5 h76 v76 h-76 z" stroke="#E8E8EC" stroke-width="1.1199999999999999" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.45"/>
+<path d="M244,160 h76 v76 h-76 z" stroke="#E8E8EC" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<line x1="244.0" y1="160.0" x2="274.0" y2="137.5" stroke="#E8E8EC" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="320.0" y1="160.0" x2="350.0" y2="137.5" stroke="#E8E8EC" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="320.0" y1="236.0" x2="350.0" y2="213.5" stroke="#E8E8EC" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="244.0" y1="236.0" x2="274.0" y2="213.5" stroke="#E8E8EC" stroke-width="1.1199999999999999" stroke-linecap="round"/>
+<path d="M244,160 l-26,-20" stroke="#E8E8EC" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M320,160 l22,-24" stroke="#E8E8EC" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M274,138 l-6,-26" stroke="#E8E8EC" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<path d="M350,138 l18,-14" stroke="#E8E8EC" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/>
+<text x="282.0" y="254.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">THE BOX</text>
+<text x="282.0" y="265.0" font-family="GeistMono,'Geist Mono',monospace" font-size="6.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">not a habitat</text>
+<path d="M290.0,154 C314,70 356,40 432,78" stroke="#E6C800" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1" stroke-dasharray="2 5"/>
+<g transform="translate(446,74) scale(1.25)" opacity="1"><path d="M-8 14C-10 4 -9 -8 -9 -12a8.5 8.5 0 0 1 17 0c0 8 -1 15 1 21 1.2 4 -2 7 -4.5 8.5-3 1.6-7.5 2.5-12.5-3.5z" fill="#E6C800"/><circle cx="-3.4" cy="-12" r="1.7" fill="#000"/><circle cx="2.6" cy="-12" r="1.7" fill="#000"/></g>
+<path d="M420,64 q-8,4 -16,0" stroke="#E6C800" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.75"/>
+<path d="M411,71 q-8,4 -16,0" stroke="#E6C800" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+<path d="M402,78 q-8,4 -16,0" stroke="#E6C800" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.35"/>
+<text x="464.0" y="60.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E6C800" text-anchor="start" opacity="1">running free</text>
+<text x="464.0" y="71.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E6C800" text-anchor="start" opacity="1">like wild horses</text>
+<line x1="30.0" y1="34.0" x2="96.0" y2="84.0" stroke="#E8E8EC" stroke-width="0.8" stroke-linecap="round" stroke-dasharray="2 4"/>
+<circle cx="98.0" cy="86.0" r="2.6" fill="#E6C800"/>
+<line x1="102.0" y1="86.0" x2="106.0" y2="86.0" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="100.8" y1="88.8" x2="103.7" y2="91.7" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="98.0" y1="90.0" x2="98.0" y2="94.0" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="95.2" y1="88.8" x2="92.3" y2="91.7" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="94.0" y1="86.0" x2="90.0" y2="86.0" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="95.2" y1="83.2" x2="92.3" y2="80.3" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="98.0" y1="82.0" x2="98.0" y2="78.0" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<line x1="100.8" y1="83.2" x2="103.7" y2="80.3" stroke="#E6C800" stroke-width="0.9" stroke-linecap="round"/>
+<text x="112.0" y="90.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="start" opacity="1">errant photon</text>
+<text x="112.0" y="101.0" font-family="GeistMono,'Geist Mono',monospace" font-size="6.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="start" opacity="1">from the edge of space</text>
+<line x1="30.0" y1="210.0" x2="70.0" y2="210.0" stroke="#FF7A1A" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M70,210 l4,-6 l4,12 l4,-14 l4,10 l4,-8 l4,6" stroke="#FF7A1A" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<line x1="98.0" y1="210.0" x2="150.0" y2="210.0" stroke="#FF7A1A" stroke-width="1.4" stroke-linecap="round"/>
+<text x="30.0" y="228.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="start" opacity="1">warm noise in wire</text>
+<circle cx="560.0" cy="170.0" r="22" stroke="#E8E8EC" stroke-width="1.3" fill="none"/>
+<circle cx="560.0" cy="170.0" r="15" stroke="#E8E8EC" stroke-width="0.6" fill="none"/>
+<circle cx="552.0" cy="164.0" r="1.1" fill="#8E8E93"/>
+<circle cx="566.0" cy="160.0" r="1.1" fill="#8E8E93"/>
+<circle cx="561.0" cy="178.0" r="1.1" fill="#8E8E93"/>
+<circle cx="549.0" cy="175.0" r="1.1" fill="#8E8E93"/>
+<circle cx="570.0" cy="173.0" r="1.1" fill="#8E8E93"/>
+<text x="560.0" y="206.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="middle" opacity="1">dust on the lens</text>
+<rect x="470.0" y="224.0" width="58.0" height="30.0" rx="2" stroke="#2FD36B" stroke-width="1.2" fill="none"/>
+<circle cx="480.0" cy="232.0" r="1.4" fill="#2FD36B"/>
+<circle cx="490.0" cy="232.0" r="1.4" fill="#2FD36B"/>
+<circle cx="500.0" cy="232.0" r="1.4" fill="#2FD36B"/>
+<circle cx="510.0" cy="232.0" r="1.4" fill="#2FD36B"/>
+<circle cx="520.0" cy="232.0" r="1.4" fill="#2FD36B"/>
+<path d="M488,236 q6,-4 14,0 q6,8 -2,12 q-8,4 -12,-2 q-4,-6 0,-10 z" stroke="#E8E8EC" stroke-width="1" fill="#C8C8CC" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<text x="536.0" y="238.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="start" opacity="1">solder blob,</text>
+<text x="536.0" y="249.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="start" opacity="1">bleeding</text>
+<circle cx="372.0" cy="184.0" r="7.15" stroke="#EC008C" stroke-width="1.5" fill="none"/>
+<path d="M368.7,185.65 q3.3000000000000003,3.3000000000000003 6.6000000000000005,0" stroke="#EC008C" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<circle cx="369.5" cy="182.0" r="0.9900000000000001" fill="#EC008C"/>
+<circle cx="374.5" cy="182.0" r="0.9900000000000001" fill="#EC008C"/>
+<line x1="372.0" y1="191.2" x2="372.0" y2="213.2" stroke="#EC008C" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="372.0" y1="196.7" x2="361.0" y2="181.2" stroke="#EC008C" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="372.0" y1="196.7" x2="383.0" y2="181.2" stroke="#EC008C" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="372.0" y1="213.2" x2="365.4" y2="231.9" stroke="#EC008C" stroke-width="1.5" stroke-linecap="round"/>
+<line x1="372.0" y1="213.2" x2="388.5" y2="223.1" stroke="#EC008C" stroke-width="1.5" stroke-linecap="round"/>
+<text x="372.0" y="246.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#EC008C" text-anchor="middle" opacity="1">you, lucky</text>
+<line x1="0.0" y1="280.0" x2="640.0" y2="280.0" stroke="#2A2A2E" stroke-width="0.8" stroke-linecap="round"/>
+<text x="320.0" y="296.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">habitat: everywhere  ·  capture: not possible  ·  recommended response: savor it</text>
+</svg>
