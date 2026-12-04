@@ -229,6 +229,224 @@
     }
   }
 
+  // ---------- shared helpers for edge particles and world-space noise ----------
+  // per-geometry edge tables: LEDs on each edge, edges at each corner, unit direction of each edge (A -> B)
+  function edgeTables(g) {
+    if (g._et) return g._et;
+    var leds = [], at = [], dir = [], q, L;
+    for (q = 0; q < 12; q++) leds.push([]);
+    for (L = 0; L < g.count; L++) if (g.edge[L] < 12) leds[g.edge[L]].push(L);
+    for (q = 0; q < 8; q++) at.push([]);
+    for (q = 0; q < 12; q++) {
+      at[g.edgeA[q]].push(q); at[g.edgeB[q]].push(q);
+      var A = g.cornerW[g.edgeA[q]], B = g.cornerW[g.edgeB[q]]; dir.push([(B[0] - A[0]) / 2, (B[1] - A[1]) / 2, (B[2] - A[2]) / 2]);
+    }
+    return (g._et = { leds: leds, at: at, dir: dir });
+  }
+  // moves particle {e, t, v} along the edges under acceleration `a` (world vector), with drag; at a corner it takes the
+  // most downhill edge it can (or the straightest when moving fast), else stops / bounces. Returns true if it hit a dead end.
+  function edgeMove(g, et, P0, a, drag, dt, bounce) {
+    var d = et.dir[P0.e];
+    P0.v += dot(a, d) * dt; P0.v -= P0.v * drag * dt; P0.t += P0.v * dt * 0.5;
+    if (P0.t >= 0 && P0.t <= 1) return false;
+    var k = P0.t < 0 ? g.edgeA[P0.e] : g.edgeB[P0.e], sp = Math.abs(P0.v), best = -1, bd = -1e9, K = g.cornerW[k];
+    var inDir = P0.t < 0 ? [-d[0], -d[1], -d[2]] : d;
+    for (var q = 0; q < 3; q++) {
+      var e = et.at[k][q]; if (e === P0.e) continue;
+      var o = g.edgeA[e] === k ? g.edgeB[e] : g.edgeA[e], W = g.cornerW[o], od = [(W[0] - K[0]) / 2, (W[1] - K[1]) / 2, (W[2] - K[2]) / 2];
+      var score = dot(a, od) * 0.5 + (Math.random() - 0.5) * 0.3 + dot(inDir, od) * sp * 0.2;
+      if (score > bd && (dot(a, od) > 0.02 || sp > 0.6)) { bd = score; best = e; }
+    }
+    if (best >= 0) { var fwd = g.edgeA[best] === k; P0.e = best; P0.t = fwd ? 0 : 1; P0.v = (fwd ? 1 : -1) * sp * 0.85; return false; }
+    P0.t = P0.t < 0 ? 0 : 1; P0.v = -P0.v * (bounce || 0); return true;
+  }
+  // smooth 3D value noise in 0..1 (cheap, hash based)
+  function hash3(x, y, z) { var h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1103515245) >>> 0; return ((h ^ (h >>> 16)) & 1023) / 1023; }
+  function vnoise(x, y, z) {
+    var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, r = 0;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+    for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) for (var cc = 0; cc < 2; cc++)
+      r += hash3(ix + a, iy + b, iz + cc) * (a ? fx : 1 - fx) * (b ? fy : 1 - fy) * (cc ? fz : 1 - fz);
+    return r;
+  }
+  function edgeT(g, L) { return g.t[L] / 255; }
+
+  // ---------- Marbles: a few heavy balls roll the edges with momentum; they collide, flash and swap color ----------
+  // speed = gravity, intensity = number of marbles (1..8), c1 = friction, c2 = marble size; o1 = trails, o2 = flash on hit
+  function fxMarbles(c, g) {
+    var s = sense(), et = edgeTables(g);
+    var st = c.state(function () { return { m: [], last: 0, heat: new Float32Array(g.count), tapN: s.tap.n }; }), dt = dtOf(c, st);
+    var want = 1 + Math.round(c.intensity / 255 * 7);
+    while (st.m.length < want) st.m.push({ e: (st.m.length * 5) % 12, t: Math.random(), v: 0, hue: (st.m.length * 53) & 255, fl: 0 });
+    if (st.m.length > want) st.m.length = want;
+    var G = 1 + c.speed / 255 * 6, drag = 0.2 + c.c1 / 255 * 3, a = [s.down[0] * G, s.down[1] * G, s.down[2] * G], j, k;
+    var kick = s.tap.n !== st.tapN; st.tapN = s.tap.n;
+    for (j = 0; j < st.m.length; j++) {
+      var M = st.m[j];
+      if (kick) M.v += (Math.random() - 0.5) * 4 * s.tap.power;
+      M.v += (Math.random() - 0.5) * s.shake * 10 * dt;
+      edgeMove(g, et, M, a, drag, dt, 0.45); M.fl *= Math.exp(-dt * 6);
+    }
+    var R = 0.03 + c.c2 / 255 * 0.12;   // radius in edge lengths
+    for (j = 0; j < st.m.length; j++) for (k = j + 1; k < st.m.length; k++) {
+      var A = st.m[j], B = st.m[k];
+      if (A.e === B.e && Math.abs(A.t - B.t) < 2 * R && (A.t - B.t) * (A.v - B.v) < 0) {
+        var tv = A.v; A.v = B.v * 0.9; B.v = tv * 0.9;                                   // equal masses: swap speeds
+        if (Math.abs(A.v - B.v) > 0.15) { var th = A.hue; A.hue = B.hue; B.hue = th; if (c.o2) A.fl = B.fl = 1; }
+      }
+    }
+    var heat = st.heat, fade = c.o1 ? Math.exp(-dt * 5) : 0;
+    for (var L = 0; L < c.len; L++) heat[L] *= fade;
+    var col = new Array(c.len);
+    for (L = 0; L < c.len; L++) col[L] = 0;
+    for (j = 0; j < st.m.length; j++) {
+      var M2 = st.m[j], ls = et.leds[M2.e];
+      for (var q = 0; q < ls.length; q++) {
+        var LL = ls[q], d = Math.abs(edgeT(g, LL) - M2.t), f = d < R ? 1 - (d / R) * (d / R) : 0;
+        // let the ball glow a little into the neighboring edges at a corner
+        if (f > 0) { col[LL] = addSat(col[LL], addSat(scale(pal(c, M2.hue), f * 255), acc(c, M2.fl * f * 255))); heat[LL] = Math.max(heat[LL], f * 0.5); }
+      }
+    }
+    for (L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      c.set(L, heat[L] > 0.02 && !col[L] ? scale(pal(c, 30), heat[L] * 255) : col[L]);
+    }
+  }
+
+  // ---------- Jelly: the frame is weights on springs; motion makes it wobble and ring down, a knock rings it like a bell ----------
+  // speed = stiffness (pitch), intensity = how much it lights, c1 = ring time, c2 = base glow; o1 = color by stretch
+  function fxJelly(c, g) {
+    var s = sense(), st = c.state(function () { var u = [], v = []; for (var k = 0; k < 8; k++) { u.push([0, 0, 0]); v.push([0, 0, 0]); } return { u: u, v: v, last: 0, tapN: s.tap.n }; });
+    var dt = dtOf(c, st), K = 40 + c.speed / 255 * 600, damp = 0.4 + (255 - c.c1) / 255 * 6, cpl = K * 0.4, k, i;
+    if (s.tap.n !== st.tapN) {   // a knock pushes the corners near the hit away from it
+      st.tapN = s.tap.n;
+      for (k = 0; k < 8; k++) { var W = g.cornerW[k], near = Math.max(0, dot(W, s.tap.dir)) / SQ3 + 0.2; for (i = 0; i < 3; i++) st.v[k][i] -= s.tap.dir[i] * s.tap.power * 3 * near; }
+    }
+    var sub = 2, h = dt / sub;
+    for (var n = 0; n < sub; n++) for (k = 0; k < 8; k++) for (i = 0; i < 3; i++) {
+      var f = -K * st.u[k][i] - damp * st.v[k][i] - s.lin[i] * 9;    // inertia: the frame lags behind the cube's motion
+      for (var b = 1; b <= 4; b <<= 1) f += cpl * (st.u[k ^ b][i] - st.u[k][i]);
+      st.v[k][i] += f * h; st.u[k][i] += st.v[k][i] * h;
+    }
+    var gain = 2 + c.intensity / 255 * 12, base = c.c2 / 255 * 0.25;
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var e = g.edge[L], t = edgeT(g, L), ua = st.u[g.edgeA[e]], ub = st.u[g.edgeB[e]];
+      var w = [ua[0] + (ub[0] - ua[0]) * t, ua[1] + (ub[1] - ua[1]) * t, ua[2] + (ub[2] - ua[2]) * t];
+      var mid = 4 * t * (1 - t), disp = Math.sqrt(dot(w, w)) * (1 + mid), str = Math.abs(dot([ub[0] - ua[0], ub[1] - ua[1], ub[2] - ua[2]], edgeTables(g).dir[e]));
+      var lvl = Math.min(1, base + disp * gain + str * gain * 0.5);
+      var col = scale(pal(c, c.o1 ? Math.min(255, str * 2000) : 60 + Math.min(180, disp * 900)), lvl * 255);
+      if (lvl > 0.85) col = addSat(col, acc(c, (lvl - 0.85) / 0.15 * 200));
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Upward Fire: flames always rise toward the real ceiling; tilt leans them, shaking stokes them ----------
+  // speed = flicker, intensity = flame height, c1 = turbulence, c2 = embers
+  function fxFire(c, g) {
+    var s = sense(), st = c.state(function () { return { last: 0, t: 0, stoke: 0, lean: [0, 0, 0] }; }), dt = dtOf(c, st);
+    st.t += dt * (0.6 + c.speed / 255 * 3); st.stoke += (s.shake - st.stoke) * Math.min(1, dt * (s.shake > st.stoke ? 10 : 1.5));
+    var up = [-s.down[0], -s.down[1], -s.down[2]];
+    // flames lag a little behind real up, so a quick turn makes them lean and swing back
+    for (var i = 0; i < 3; i++) st.lean[i] += (up[i] - st.lean[i]) * Math.min(1, dt * 5);
+    var lu = norm3(st.lean), hgt = 0.25 + c.intensity / 255 * 1.6 + st.stoke * 0.8, turb = 1 + c.c1 / 255 * 4;
+    var low = 1e9; for (var k = 0; k < 8; k++) low = Math.min(low, dot(g.cornerW[k], lu));
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), h = dot(p, lu) - low;   // height above the lowest point, 0..~3.5
+      var n = vnoise(p[0] * turb, p[1] * turb, p[2] * turb - st.t * 2.2) * 0.7 + vnoise(p[0] * turb * 2.3, p[1] * turb * 2.3, -st.t * 4.1 + p[2]) * 0.3;
+      // flame tongues: height varies with the noise; the bed (lowest part) flickers too instead of a flat white slab
+      var heat = Math.max(0, 1 - h / (hgt * (0.35 + n * 1.3)));
+      heat *= 0.35 + 0.65 * vnoise(p[0] * 3.1 + 7, p[1] * 3.1, p[2] * 3.1 - st.t * 3.3);
+      heat = Math.pow(heat, 1.4) * (1.25 + st.stoke * 0.6);
+      var col = heat > 0.01 ? scale(c.usePal ? pal(c, Math.min(255, heat * 220)) : fireCol(heat), Math.min(255, heat * 300)) : 0;
+      if (c.c2 && Math.random() < c.c2 / 255 * 0.01 * (1 + st.stoke * 5) && h < hgt * 1.6) col = addSat(col, scale(fireCol(0.6), 200));
+      c.set(L, col);
+    }
+  }
+  function norm3(v) { var l = Math.sqrt(dot(v, v)) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+  function fireCol(h) { h = Math.min(1, h); return h < 0.4 ? rgb(h / 0.4 * 200, h / 0.4 * 30, 0) : h < 0.75 ? rgb(200 + (h - 0.4) / 0.35 * 55, 30 + (h - 0.4) / 0.35 * 120, 0) : rgb(255, 150 + (h - 0.75) / 0.25 * 105, (h - 0.75) / 0.25 * 180); }
+
+  // ---------- Snow Globe: specks drift down onto the lowest edges and pile up; shake to stir them ----------
+  // speed = fall speed, intensity = specks, c1 = stir strength, c2 = pile glow; o1 = twinkle
+  function fxSnow(c, g) {
+    var s = sense(), et = edgeTables(g);
+    var st = c.state(function () { return { p: [], last: 0, pile: new Float32Array(g.count), tapN: s.tap.n }; }), dt = dtOf(c, st);
+    var want = 6 + Math.round(c.intensity / 255 * 70);
+    while (st.p.length < want) st.p.push({ e: Math.floor(Math.random() * 12), t: Math.random(), v: 0, tw: Math.random() * 6.3 });
+    if (st.p.length > want) st.p.length = want;
+    var G = 0.15 + c.speed / 255 * 1.2, stir = s.shake * (1 + c.c1 / 255 * 6), a = [s.down[0] * G, s.down[1] * G, s.down[2] * G];
+    if (s.tap.n !== st.tapN) { st.tapN = s.tap.n; stir += 2 * s.tap.power; }
+    var pile = st.pile, decay = Math.exp(-dt * 0.4);
+    for (var L = 0; L < g.count; L++) pile[L] *= decay;
+    var drift = new Float32Array(c.len);
+    for (var j = 0; j < st.p.length; j++) {
+      var S = st.p[j];
+      if (stir > 0.05) S.v += (Math.random() - 0.5) * stir * 6 * dt - dot(a, et.dir[S.e]) * stir * 2 * dt;
+      var stuck = edgeMove(g, et, S, a, 3, dt, 0);
+      var ls = et.leds[S.e];
+      for (var q = 0; q < ls.length; q++) { var LL = ls[q], d = Math.abs(edgeT(g, LL) - S.t), r = 0.06; if (d < r) drift[LL] = Math.max(drift[LL], (1 - d / r) * (c.o1 ? 0.6 + 0.4 * Math.sin(c.now / 160 + S.tw) : 1)); }
+      if (stuck && Math.abs(S.v) < 0.05) { for (q = 0; q < ls.length; q++) { var d2 = Math.abs(edgeT(g, ls[q]) - S.t); if (d2 < 0.25) pile[ls[q]] = Math.min(1, pile[ls[q]] + dt * 0.6 * (1 - d2 / 0.25)); } }
+    }
+    for (L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var pv = pile[L] * (c.c2 / 255);
+      c.set(L, addSat(scale(pal(c, 200), drift[L] * 255), scale(pal(c, 120), pv * 200)));
+    }
+  }
+
+  // ---------- Charge: shaking charges the cube from the bottom up; full charge discharges as lightning ----------
+  // speed = charge rate, intensity = leak, c1 = discharge time, c2 = shimmer; o1 = slow auto charge (demo)
+  function fxCharge(c, g) {
+    var s = sense(), et = edgeTables(g), st = c.state(function () { return { e: 0, last: 0, dis: 0, bolts: [], ph: 0 }; }), dt = dtOf(c, st);
+    var up = [-s.down[0], -s.down[1], -s.down[2]], k;
+    if (st.dis <= 0) {
+      st.e += (s.shake * s.shake * (0.4 + c.speed / 255 * 2.5) + (c.o1 ? 0.12 : 0)) * dt - (c.intensity / 255) * 0.15 * dt;
+      st.e = Math.max(0, st.e);
+      if (st.e >= 1) {    // discharge: 3 random paths from the lowest corner to the highest
+        st.dis = 0.25 + c.c1 / 255 * 1.2; st.bolts = [];
+        var lo = 0, hi = 0; for (k = 1; k < 8; k++) { if (dot(g.cornerW[k], up) < dot(g.cornerW[lo], up)) lo = k; if (dot(g.cornerW[k], up) > dot(g.cornerW[hi], up)) hi = k; }
+        for (var b = 0; b < 3; b++) { var path = [], at = lo, prev = -1; for (var n = 0; n < 6 && at !== hi; n++) { var opts = et.at[at].filter(function (e) { return e !== prev; }); var e2 = opts[Math.floor(Math.random() * opts.length)]; path.push(e2); prev = e2; at = g.edgeA[e2] === at ? g.edgeB[e2] : g.edgeA[e2]; } st.bolts.push(path); }
+      }
+    } else { st.dis -= dt; if (st.dis <= 0) st.e = 0; }
+    st.ph += dt * 3;
+    var lvl = Math.min(1, st.e), lit2 = {}, j;
+    if (st.dis > 0) for (j = 0; j < st.bolts.length; j++) if (Math.random() < 0.7) st.bolts[j].forEach(function (e) { lit2[e] = 1; });
+    var lowH = 1e9, highH = -1e9; for (k = 0; k < 8; k++) { var hh = dot(g.cornerW[k], up); lowH = Math.min(lowH, hh); highH = Math.max(highH, hh); }
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var h = (dot(P(g, L), up) - lowH) / (highH - lowH), col = 0;
+      if (st.dis > 0) { col = lit2[g.edge[L]] ? addSat(scale(0xFFFFFF, 200 + Math.random() * 55), acc(c, 255)) : scale(pal(c, 200), 40 * Math.random()); }
+      else if (h < lvl) {
+        var sh = 0.75 + 0.25 * Math.sin(st.ph * 4 + h * 20 + g.t[L] * 0.1) * (c.c2 / 255);
+        col = scale(pal(c, 30 + h * 200), (0.25 + 0.75 * h / Math.max(lvl, 0.01)) * sh * 255);
+        if (lvl - h < 0.05) col = addSat(col, acc(c, 200));
+      }
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Spin Trails: colors fixed to the room; turning the cube paints the edges that move fastest ----------
+  // speed = trail fade, intensity = sensitivity, c1 = color bands around the room, c2 = base glow; o1 = whole cube in room colors
+  function fxSpin(c, g) {
+    var s = sense(), st = c.state(function () { return { last: 0, v: new Float32Array(g.count) }; }), dt = dtOf(c, st);
+    var up = [-s.down[0], -s.down[1], -s.down[2]], ref = Math.abs(up[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    // a horizontal basis (e1, e2) in cube frame for measuring each LED's direction around the room
+    var e1 = norm3([ref[0] - up[0] * dot(ref, up), ref[1] - up[1] * dot(ref, up), ref[2] - up[2] * dot(ref, up)]);
+    var e2 = [up[1] * e1[2] - up[2] * e1[1], up[2] * e1[0] - up[0] * e1[2], up[0] * e1[1] - up[1] * e1[0]];
+    var w = s.gyro, sens = 0.1 + c.intensity / 255 * 0.8, fade = Math.exp(-dt * (0.5 + c.speed / 255 * 6)), bands = 1 + Math.round(c.c1 / 255 * 5), base = c.c2 / 255 * 0.15;
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), vel = [w[1] * p[2] - w[2] * p[1], w[2] * p[0] - w[0] * p[2], w[0] * p[1] - w[1] * p[0]];   // speed of this LED from the rotation
+      st.v[L] = Math.max(st.v[L] * fade, Math.min(1, Math.sqrt(dot(vel, vel)) * sens));
+      var ang = Math.atan2(dot(p, e2), dot(p, e1)) + s.yaw, idx = ((ang / 6.2832 * bands) % 1 + 1) % 1 * 255;
+      var lvl = c.o1 ? Math.max(base + 0.25, st.v[L]) : Math.max(base, st.v[L]);
+      var col = scale(pal(c, idx), lvl * 255);
+      if (st.v[L] > 0.8) col = addSat(col, acc(c, (st.v[L] - 0.8) * 5 * 160));
+      c.set(L, col);
+    }
+  }
+
   var NEW = [
     ['Cube: Level@Wave speed,Fill,Slosh,Surface,,Bubbles;!,!,Accent;!;1;sx=90,ix=120,c1=160,c2=60,o1=1,pal=0', fxLevel],
     ['Cube: Pour@Gravity,Grains,Friction,Trail,,Bounce,Palette per grain;!,!,Accent;!;1;sx=140,ix=110,c1=60,c2=120,o1=1,pal=0', fxPour],
@@ -236,6 +454,12 @@
     ['Cube: Knock@Ring speed,Ring width,Ring life,Color shift,,Demo knocks;!,!,Accent;!;1;sx=120,ix=90,c1=140,c2=60,o1=1,pal=0', fxKnock],
     ['Cube: Water@Slosh,Fill,Thickness,Surface,,Sand,Foam,Depth colors;!,!,Accent;!;1;sx=120,ix=128,c1=70,c2=150,o2=1,o3=1,pal=0', fxWater],
     ['Cube: Toss@Fade,Air glow,Landing burst,Idle glow,,Demo tosses;!,!,Accent;!;1;sx=110,ix=220,c1=220,c2=60,o1=1,pal=0', fxToss],
+    ['Cube: Marbles@Gravity,Marbles,Friction,Size,,Trails,Flash on hit;!,!,Accent;!;1;sx=130,ix=130,c1=50,c2=170,o1=1,o2=1,pal=0', fxMarbles],
+    ['Cube: Jelly@Stiffness,Brightness,Ring time,Base glow,,Color by stretch;!,!,Accent;!;1;sx=90,ix=150,c1=170,c2=70,pal=0', fxJelly],
+    ['Cube: Upward Fire@Flicker,Flame height,Turbulence,Embers;!,!,Accent;!;1;sx=120,ix=170,c1=110,c2=100,pal=0', fxFire],
+    ['Cube: Snow Globe@Fall speed,Specks,Stir,Pile glow,,Twinkle;!,!,Accent;!;1;sx=70,ix=140,c1=150,c2=160,o1=1,pal=0', fxSnow],
+    ['Cube: Charge@Charge rate,Leak,Discharge,Shimmer,,Auto charge;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=150,o1=1,pal=0', fxCharge],
+    ['Cube: Spin Trails@Trail fade,Sensitivity,Color bands,Base glow,,Room colors;!,!,Accent;!;1;sx=110,ix=140,c1=60,c2=40,pal=0', fxSpin],
     ['Cube: Horizon@Drift,Bands,Horizon line,Sharpness;!,!,Accent;!;1;sx=40,ix=90,c1=180,c2=80,pal=0', fxHorizon]
   ];
   var first = FX.effects.length;

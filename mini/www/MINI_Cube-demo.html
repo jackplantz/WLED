@@ -945,6 +945,7 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
    <div class="sec"><h2 class="cap dim">cube layout</h2>
     <p class="note">LEDs per edge sets every strip at once. Single strips and routes are in TEST › wiring.</p>
     <div class="row2" style="margin-top:12px">
+     <label class="fld cap">preview cube<select id="viewCube"><option value="mini">mini</option><option value="big">big · 1032 leds</option></select></label>
      <label class="fld cap">leds per edge<input id="lpe" type="number" min="1" max="300" inputmode="numeric" title="Sets every strip. Edit single strips in TEST › wiring."></label>
      <label class="fld cap">up is<select id="up"></select></label>
      <label class="fld cap">facing crowd<select id="front"></select></label>
@@ -2566,7 +2567,7 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
   var PROFILES = {
     // Big cube (Nonstandard DJ booth), measured by Emma on Nov 29: 6 lines x 4 edges x 43 LEDs
     big: {
-      id: 'big', name: 'Big cube', size: '7 ft', board: 'QuinLED Dig-Octa v4',
+      id: 'big', v: 1, name: 'Big cube', size: '7 ft', board: 'QuinLED Dig-Octa v4',
       lines: [
         { name: 'W1', color: '#FFFFFF', label: 'white', runs: seq([1, 2, 3, 4, 8], 43) },
         { name: 'W2', color: '#B8642E', label: 'brown', runs: seq([1, 5, 8, 7, 6], 43) },
@@ -2694,12 +2695,14 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
 //   shake  0..1 energy envelope of |lin| (rises fast, falls over ~0.6 s)
 //   tap    {t: ms of the last knock, dir: [x,y,z] unit direction it came from, power 0..1, n: count}
 //   still  true when nothing has moved for ~1 s
+//   gyro   [x,y,z] rotation rate in cube frame, rad/s (sim: from tilt changes + spin button); spin = |rate about real up| smoothed, yaw = integrated turn about real up (rad)
 //   air    true while in free fall (|a| under 0.35 g for 60 ms or more), airT = ms in the air so far, land = {t, power, n, airMs}
 //   src    'sim' | 'phone' | 'cube' | 'net'
 //   age    ms since the last raw sample
 //
 // Wire format for the cube firmware (proposal, matches what the page parses):
 //   websocket binary frame: byte 0 = 'A' (65), then int16 LE ax, ay, az in milli-g (sensor frame)
+//   gyro:  byte 0 = 'G' (71), then int16 LE gx, gy, gz in milli-rad/s (sensor frame)
 //   or JSON state field  "imu": {"a": [ax, ay, az]}  in g.
 (function (root) {
   'use strict';
@@ -2721,10 +2724,10 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
     mount: 'x→x z→up',
     src: 'sim',
     tapLevel: 0.9,                 // g of sudden motion that counts as a knock
-    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, air: false, airT: 0, land: { t: 0, power: 0, n: 0, airMs: 0 }, src: 'sim', age: 0 },
+    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, gyro: [0, 0, 0], spin: 0, yaw: 0, air: false, airT: 0, land: { t: 0, power: 0, n: 0, airMs: 0 }, src: 'sim', age: 0 },
     _lowSince: 0,
-    _grav: [0, 0, 1], _raw: [0, 0, 1], _rawT: 0, _last: 0, _quiet: 0, _tapHold: 0,
-    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null, fallUntil: 0 },   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
+    _grav: [0, 0, 1], _raw: [0, 0, 1], _rawT: 0, _gyro: [0, 0, 0], _gyroT: 0, _prevUp: null, _last: 0, _quiet: 0, _tapHold: 0,
+    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null, fallUntil: 0, spin: 0 },   // spin: rad/s about real up   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
     listeners: [],
 
     // raw sample from any source, in g, sensor frame. src must match the selected source or it is ignored.
@@ -2732,6 +2735,10 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
       if (src && src !== this.src) return;
       this._raw = mul(MOUNTS[this.mount] || MOUNTS['x→x z→up'], [ax, ay, az]);
       this._rawT = Date.now();
+    },
+    feedGyro: function (gx, gy, gz, src) {
+      if (src && src !== this.src) return;
+      this._gyro = mul(MOUNTS[this.mount] || MOUNTS['x→x z→up'], [gx, gy, gz]); this._gyroT = Date.now();
     },
     setSource: function (s) { this.src = s; this.cur.src = s; if (s === 'phone') this.phoneOn(); },
     setMount: function (m) { if (MOUNTS[m]) this.mount = m; },
@@ -2774,15 +2781,16 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
     },
     // websocket binary frame from the cube firmware: 'A' + int16 LE x,y,z in milli-g
     parseWs: function (bytes) {
-      if (bytes.length < 7 || bytes[0] !== 65) return false;
-      var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      this.feed(dv.getInt16(1, true) / 1000, dv.getInt16(3, true) / 1000, dv.getInt16(5, true) / 1000, 'cube');
+      if (bytes.length < 7 || (bytes[0] !== 65 && bytes[0] !== 71)) return false;
+      var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), x = dv.getInt16(1, true) / 1000, y = dv.getInt16(3, true) / 1000, z = dv.getInt16(5, true) / 1000;
+      if (bytes[0] === 65) this.feed(x, y, z, 'cube'); else this.feedGyro(x, y, z, 'cube');
       return true;
     },
 
     // call once per animation frame
     update: function (now) {
-      var dt = this._last ? Math.min(0.1, (now - this._last) / 1000) : 0.016; this._last = now;
+      var dt = this._last ? (now - this._last) / 1000 : 0.016; this._last = now;
+      if (!(dt > 0) || dt > 0.1) dt = dt > 0 ? 0.1 : 0.016;   // clock jumped back or stalled
       if (this.src === 'sim') this._simSample(now);
       var c = this.cur, a = this._raw, g = this._grav, al = len(a);
       // free fall: the sensor reads near 0 g; keep the last gravity direction while in the air
@@ -2804,6 +2812,17 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
         c.tap = { t: now, dir: norm([-c.lin[0], -c.lin[1], -c.lin[2]]), power: Math.min(1, (m - this.tapLevel) / 1.5 + 0.3), n: c.tap.n + 1 };
         for (var k = 0; k < this.listeners.length; k++) try { this.listeners[k](c.tap); } catch (e) {}
       }
+      var upN = [-c.down[0], -c.down[1], -c.down[2]];
+      if (this.src !== 'sim' && Date.now() - this._gyroT < 500) c.gyro = this._gyro.slice();
+      else {
+        var w = [0, 0, 0], pu = this._prevUp;
+        if (pu) { var cr = [pu[1] * upN[2] - pu[2] * upN[1], pu[2] * upN[0] - pu[0] * upN[2], pu[0] * upN[1] - pu[1] * upN[0]]; for (var q = 0; q < 3; q++) w[q] = -cr[q] / Math.max(dt, 1e-3); }
+        var sp = this.src === 'sim' ? this.sim.spin : 0; for (q = 0; q < 3; q++) w[q] += upN[q] * sp;
+        c.gyro = w;
+      }
+      this._prevUp = upN;
+      var wu = c.gyro[0] * upN[0] + c.gyro[1] * upN[1] + c.gyro[2] * upN[2];
+      c.yaw += wu * dt; c.spin = lp(c.spin, Math.abs(wu), dt, 0.25);
       this._quiet = m > 0.04 ? 0 : this._quiet + dt;
       c.still = this._quiet > 1;
       c.src = this.src; c.age = this._rawT ? Date.now() - this._rawT : 1e9;
@@ -3046,6 +3065,224 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
     }
   }
 
+  // ---------- shared helpers for edge particles and world-space noise ----------
+  // per-geometry edge tables: LEDs on each edge, edges at each corner, unit direction of each edge (A -> B)
+  function edgeTables(g) {
+    if (g._et) return g._et;
+    var leds = [], at = [], dir = [], q, L;
+    for (q = 0; q < 12; q++) leds.push([]);
+    for (L = 0; L < g.count; L++) if (g.edge[L] < 12) leds[g.edge[L]].push(L);
+    for (q = 0; q < 8; q++) at.push([]);
+    for (q = 0; q < 12; q++) {
+      at[g.edgeA[q]].push(q); at[g.edgeB[q]].push(q);
+      var A = g.cornerW[g.edgeA[q]], B = g.cornerW[g.edgeB[q]]; dir.push([(B[0] - A[0]) / 2, (B[1] - A[1]) / 2, (B[2] - A[2]) / 2]);
+    }
+    return (g._et = { leds: leds, at: at, dir: dir });
+  }
+  // moves particle {e, t, v} along the edges under acceleration `a` (world vector), with drag; at a corner it takes the
+  // most downhill edge it can (or the straightest when moving fast), else stops / bounces. Returns true if it hit a dead end.
+  function edgeMove(g, et, P0, a, drag, dt, bounce) {
+    var d = et.dir[P0.e];
+    P0.v += dot(a, d) * dt; P0.v -= P0.v * drag * dt; P0.t += P0.v * dt * 0.5;
+    if (P0.t >= 0 && P0.t <= 1) return false;
+    var k = P0.t < 0 ? g.edgeA[P0.e] : g.edgeB[P0.e], sp = Math.abs(P0.v), best = -1, bd = -1e9, K = g.cornerW[k];
+    var inDir = P0.t < 0 ? [-d[0], -d[1], -d[2]] : d;
+    for (var q = 0; q < 3; q++) {
+      var e = et.at[k][q]; if (e === P0.e) continue;
+      var o = g.edgeA[e] === k ? g.edgeB[e] : g.edgeA[e], W = g.cornerW[o], od = [(W[0] - K[0]) / 2, (W[1] - K[1]) / 2, (W[2] - K[2]) / 2];
+      var score = dot(a, od) * 0.5 + (Math.random() - 0.5) * 0.3 + dot(inDir, od) * sp * 0.2;
+      if (score > bd && (dot(a, od) > 0.02 || sp > 0.6)) { bd = score; best = e; }
+    }
+    if (best >= 0) { var fwd = g.edgeA[best] === k; P0.e = best; P0.t = fwd ? 0 : 1; P0.v = (fwd ? 1 : -1) * sp * 0.85; return false; }
+    P0.t = P0.t < 0 ? 0 : 1; P0.v = -P0.v * (bounce || 0); return true;
+  }
+  // smooth 3D value noise in 0..1 (cheap, hash based)
+  function hash3(x, y, z) { var h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1274126177)) >>> 0; h = Math.imul(h ^ (h >>> 13), 1103515245) >>> 0; return ((h ^ (h >>> 16)) & 1023) / 1023; }
+  function vnoise(x, y, z) {
+    var ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), fx = x - ix, fy = y - iy, fz = z - iz, r = 0;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+    for (var a = 0; a < 2; a++) for (var b = 0; b < 2; b++) for (var cc = 0; cc < 2; cc++)
+      r += hash3(ix + a, iy + b, iz + cc) * (a ? fx : 1 - fx) * (b ? fy : 1 - fy) * (cc ? fz : 1 - fz);
+    return r;
+  }
+  function edgeT(g, L) { return g.t[L] / 255; }
+
+  // ---------- Marbles: a few heavy balls roll the edges with momentum; they collide, flash and swap color ----------
+  // speed = gravity, intensity = number of marbles (1..8), c1 = friction, c2 = marble size; o1 = trails, o2 = flash on hit
+  function fxMarbles(c, g) {
+    var s = sense(), et = edgeTables(g);
+    var st = c.state(function () { return { m: [], last: 0, heat: new Float32Array(g.count), tapN: s.tap.n }; }), dt = dtOf(c, st);
+    var want = 1 + Math.round(c.intensity / 255 * 7);
+    while (st.m.length < want) st.m.push({ e: (st.m.length * 5) % 12, t: Math.random(), v: 0, hue: (st.m.length * 53) & 255, fl: 0 });
+    if (st.m.length > want) st.m.length = want;
+    var G = 1 + c.speed / 255 * 6, drag = 0.2 + c.c1 / 255 * 3, a = [s.down[0] * G, s.down[1] * G, s.down[2] * G], j, k;
+    var kick = s.tap.n !== st.tapN; st.tapN = s.tap.n;
+    for (j = 0; j < st.m.length; j++) {
+      var M = st.m[j];
+      if (kick) M.v += (Math.random() - 0.5) * 4 * s.tap.power;
+      M.v += (Math.random() - 0.5) * s.shake * 10 * dt;
+      edgeMove(g, et, M, a, drag, dt, 0.45); M.fl *= Math.exp(-dt * 6);
+    }
+    var R = 0.03 + c.c2 / 255 * 0.12;   // radius in edge lengths
+    for (j = 0; j < st.m.length; j++) for (k = j + 1; k < st.m.length; k++) {
+      var A = st.m[j], B = st.m[k];
+      if (A.e === B.e && Math.abs(A.t - B.t) < 2 * R && (A.t - B.t) * (A.v - B.v) < 0) {
+        var tv = A.v; A.v = B.v * 0.9; B.v = tv * 0.9;                                   // equal masses: swap speeds
+        if (Math.abs(A.v - B.v) > 0.15) { var th = A.hue; A.hue = B.hue; B.hue = th; if (c.o2) A.fl = B.fl = 1; }
+      }
+    }
+    var heat = st.heat, fade = c.o1 ? Math.exp(-dt * 5) : 0;
+    for (var L = 0; L < c.len; L++) heat[L] *= fade;
+    var col = new Array(c.len);
+    for (L = 0; L < c.len; L++) col[L] = 0;
+    for (j = 0; j < st.m.length; j++) {
+      var M2 = st.m[j], ls = et.leds[M2.e];
+      for (var q = 0; q < ls.length; q++) {
+        var LL = ls[q], d = Math.abs(edgeT(g, LL) - M2.t), f = d < R ? 1 - (d / R) * (d / R) : 0;
+        // let the ball glow a little into the neighboring edges at a corner
+        if (f > 0) { col[LL] = addSat(col[LL], addSat(scale(pal(c, M2.hue), f * 255), acc(c, M2.fl * f * 255))); heat[LL] = Math.max(heat[LL], f * 0.5); }
+      }
+    }
+    for (L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      c.set(L, heat[L] > 0.02 && !col[L] ? scale(pal(c, 30), heat[L] * 255) : col[L]);
+    }
+  }
+
+  // ---------- Jelly: the frame is weights on springs; motion makes it wobble and ring down, a knock rings it like a bell ----------
+  // speed = stiffness (pitch), intensity = how much it lights, c1 = ring time, c2 = base glow; o1 = color by stretch
+  function fxJelly(c, g) {
+    var s = sense(), st = c.state(function () { var u = [], v = []; for (var k = 0; k < 8; k++) { u.push([0, 0, 0]); v.push([0, 0, 0]); } return { u: u, v: v, last: 0, tapN: s.tap.n }; });
+    var dt = dtOf(c, st), K = 40 + c.speed / 255 * 600, damp = 0.4 + (255 - c.c1) / 255 * 6, cpl = K * 0.4, k, i;
+    if (s.tap.n !== st.tapN) {   // a knock pushes the corners near the hit away from it
+      st.tapN = s.tap.n;
+      for (k = 0; k < 8; k++) { var W = g.cornerW[k], near = Math.max(0, dot(W, s.tap.dir)) / SQ3 + 0.2; for (i = 0; i < 3; i++) st.v[k][i] -= s.tap.dir[i] * s.tap.power * 3 * near; }
+    }
+    var sub = 2, h = dt / sub;
+    for (var n = 0; n < sub; n++) for (k = 0; k < 8; k++) for (i = 0; i < 3; i++) {
+      var f = -K * st.u[k][i] - damp * st.v[k][i] - s.lin[i] * 9;    // inertia: the frame lags behind the cube's motion
+      for (var b = 1; b <= 4; b <<= 1) f += cpl * (st.u[k ^ b][i] - st.u[k][i]);
+      st.v[k][i] += f * h; st.u[k][i] += st.v[k][i] * h;
+    }
+    var gain = 2 + c.intensity / 255 * 12, base = c.c2 / 255 * 0.25;
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var e = g.edge[L], t = edgeT(g, L), ua = st.u[g.edgeA[e]], ub = st.u[g.edgeB[e]];
+      var w = [ua[0] + (ub[0] - ua[0]) * t, ua[1] + (ub[1] - ua[1]) * t, ua[2] + (ub[2] - ua[2]) * t];
+      var mid = 4 * t * (1 - t), disp = Math.sqrt(dot(w, w)) * (1 + mid), str = Math.abs(dot([ub[0] - ua[0], ub[1] - ua[1], ub[2] - ua[2]], edgeTables(g).dir[e]));
+      var lvl = Math.min(1, base + disp * gain + str * gain * 0.5);
+      var col = scale(pal(c, c.o1 ? Math.min(255, str * 2000) : 60 + Math.min(180, disp * 900)), lvl * 255);
+      if (lvl > 0.85) col = addSat(col, acc(c, (lvl - 0.85) / 0.15 * 200));
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Upward Fire: flames always rise toward the real ceiling; tilt leans them, shaking stokes them ----------
+  // speed = flicker, intensity = flame height, c1 = turbulence, c2 = embers
+  function fxFire(c, g) {
+    var s = sense(), st = c.state(function () { return { last: 0, t: 0, stoke: 0, lean: [0, 0, 0] }; }), dt = dtOf(c, st);
+    st.t += dt * (0.6 + c.speed / 255 * 3); st.stoke += (s.shake - st.stoke) * Math.min(1, dt * (s.shake > st.stoke ? 10 : 1.5));
+    var up = [-s.down[0], -s.down[1], -s.down[2]];
+    // flames lag a little behind real up, so a quick turn makes them lean and swing back
+    for (var i = 0; i < 3; i++) st.lean[i] += (up[i] - st.lean[i]) * Math.min(1, dt * 5);
+    var lu = norm3(st.lean), hgt = 0.25 + c.intensity / 255 * 1.6 + st.stoke * 0.8, turb = 1 + c.c1 / 255 * 4;
+    var low = 1e9; for (var k = 0; k < 8; k++) low = Math.min(low, dot(g.cornerW[k], lu));
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), h = dot(p, lu) - low;   // height above the lowest point, 0..~3.5
+      var n = vnoise(p[0] * turb, p[1] * turb, p[2] * turb - st.t * 2.2) * 0.7 + vnoise(p[0] * turb * 2.3, p[1] * turb * 2.3, -st.t * 4.1 + p[2]) * 0.3;
+      // flame tongues: height varies with the noise; the bed (lowest part) flickers too instead of a flat white slab
+      var heat = Math.max(0, 1 - h / (hgt * (0.35 + n * 1.3)));
+      heat *= 0.35 + 0.65 * vnoise(p[0] * 3.1 + 7, p[1] * 3.1, p[2] * 3.1 - st.t * 3.3);
+      heat = Math.pow(heat, 1.4) * (1.25 + st.stoke * 0.6);
+      var col = heat > 0.01 ? scale(c.usePal ? pal(c, Math.min(255, heat * 220)) : fireCol(heat), Math.min(255, heat * 300)) : 0;
+      if (c.c2 && Math.random() < c.c2 / 255 * 0.01 * (1 + st.stoke * 5) && h < hgt * 1.6) col = addSat(col, scale(fireCol(0.6), 200));
+      c.set(L, col);
+    }
+  }
+  function norm3(v) { var l = Math.sqrt(dot(v, v)) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
+  function fireCol(h) { h = Math.min(1, h); return h < 0.4 ? rgb(h / 0.4 * 200, h / 0.4 * 30, 0) : h < 0.75 ? rgb(200 + (h - 0.4) / 0.35 * 55, 30 + (h - 0.4) / 0.35 * 120, 0) : rgb(255, 150 + (h - 0.75) / 0.25 * 105, (h - 0.75) / 0.25 * 180); }
+
+  // ---------- Snow Globe: specks drift down onto the lowest edges and pile up; shake to stir them ----------
+  // speed = fall speed, intensity = specks, c1 = stir strength, c2 = pile glow; o1 = twinkle
+  function fxSnow(c, g) {
+    var s = sense(), et = edgeTables(g);
+    var st = c.state(function () { return { p: [], last: 0, pile: new Float32Array(g.count), tapN: s.tap.n }; }), dt = dtOf(c, st);
+    var want = 6 + Math.round(c.intensity / 255 * 70);
+    while (st.p.length < want) st.p.push({ e: Math.floor(Math.random() * 12), t: Math.random(), v: 0, tw: Math.random() * 6.3 });
+    if (st.p.length > want) st.p.length = want;
+    var G = 0.15 + c.speed / 255 * 1.2, stir = s.shake * (1 + c.c1 / 255 * 6), a = [s.down[0] * G, s.down[1] * G, s.down[2] * G];
+    if (s.tap.n !== st.tapN) { st.tapN = s.tap.n; stir += 2 * s.tap.power; }
+    var pile = st.pile, decay = Math.exp(-dt * 0.4);
+    for (var L = 0; L < g.count; L++) pile[L] *= decay;
+    var drift = new Float32Array(c.len);
+    for (var j = 0; j < st.p.length; j++) {
+      var S = st.p[j];
+      if (stir > 0.05) S.v += (Math.random() - 0.5) * stir * 6 * dt - dot(a, et.dir[S.e]) * stir * 2 * dt;
+      var stuck = edgeMove(g, et, S, a, 3, dt, 0);
+      var ls = et.leds[S.e];
+      for (var q = 0; q < ls.length; q++) { var LL = ls[q], d = Math.abs(edgeT(g, LL) - S.t), r = 0.06; if (d < r) drift[LL] = Math.max(drift[LL], (1 - d / r) * (c.o1 ? 0.6 + 0.4 * Math.sin(c.now / 160 + S.tw) : 1)); }
+      if (stuck && Math.abs(S.v) < 0.05) { for (q = 0; q < ls.length; q++) { var d2 = Math.abs(edgeT(g, ls[q]) - S.t); if (d2 < 0.25) pile[ls[q]] = Math.min(1, pile[ls[q]] + dt * 0.6 * (1 - d2 / 0.25)); } }
+    }
+    for (L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var pv = pile[L] * (c.c2 / 255);
+      c.set(L, addSat(scale(pal(c, 200), drift[L] * 255), scale(pal(c, 120), pv * 200)));
+    }
+  }
+
+  // ---------- Charge: shaking charges the cube from the bottom up; full charge discharges as lightning ----------
+  // speed = charge rate, intensity = leak, c1 = discharge time, c2 = shimmer; o1 = slow auto charge (demo)
+  function fxCharge(c, g) {
+    var s = sense(), et = edgeTables(g), st = c.state(function () { return { e: 0, last: 0, dis: 0, bolts: [], ph: 0 }; }), dt = dtOf(c, st);
+    var up = [-s.down[0], -s.down[1], -s.down[2]], k;
+    if (st.dis <= 0) {
+      st.e += (s.shake * s.shake * (0.4 + c.speed / 255 * 2.5) + (c.o1 ? 0.12 : 0)) * dt - (c.intensity / 255) * 0.15 * dt;
+      st.e = Math.max(0, st.e);
+      if (st.e >= 1) {    // discharge: 3 random paths from the lowest corner to the highest
+        st.dis = 0.25 + c.c1 / 255 * 1.2; st.bolts = [];
+        var lo = 0, hi = 0; for (k = 1; k < 8; k++) { if (dot(g.cornerW[k], up) < dot(g.cornerW[lo], up)) lo = k; if (dot(g.cornerW[k], up) > dot(g.cornerW[hi], up)) hi = k; }
+        for (var b = 0; b < 3; b++) { var path = [], at = lo, prev = -1; for (var n = 0; n < 6 && at !== hi; n++) { var opts = et.at[at].filter(function (e) { return e !== prev; }); var e2 = opts[Math.floor(Math.random() * opts.length)]; path.push(e2); prev = e2; at = g.edgeA[e2] === at ? g.edgeB[e2] : g.edgeA[e2]; } st.bolts.push(path); }
+      }
+    } else { st.dis -= dt; if (st.dis <= 0) st.e = 0; }
+    st.ph += dt * 3;
+    var lvl = Math.min(1, st.e), lit2 = {}, j;
+    if (st.dis > 0) for (j = 0; j < st.bolts.length; j++) if (Math.random() < 0.7) st.bolts[j].forEach(function (e) { lit2[e] = 1; });
+    var lowH = 1e9, highH = -1e9; for (k = 0; k < 8; k++) { var hh = dot(g.cornerW[k], up); lowH = Math.min(lowH, hh); highH = Math.max(highH, hh); }
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var h = (dot(P(g, L), up) - lowH) / (highH - lowH), col = 0;
+      if (st.dis > 0) { col = lit2[g.edge[L]] ? addSat(scale(0xFFFFFF, 200 + Math.random() * 55), acc(c, 255)) : scale(pal(c, 200), 40 * Math.random()); }
+      else if (h < lvl) {
+        var sh = 0.75 + 0.25 * Math.sin(st.ph * 4 + h * 20 + g.t[L] * 0.1) * (c.c2 / 255);
+        col = scale(pal(c, 30 + h * 200), (0.25 + 0.75 * h / Math.max(lvl, 0.01)) * sh * 255);
+        if (lvl - h < 0.05) col = addSat(col, acc(c, 200));
+      }
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Spin Trails: colors fixed to the room; turning the cube paints the edges that move fastest ----------
+  // speed = trail fade, intensity = sensitivity, c1 = color bands around the room, c2 = base glow; o1 = whole cube in room colors
+  function fxSpin(c, g) {
+    var s = sense(), st = c.state(function () { return { last: 0, v: new Float32Array(g.count) }; }), dt = dtOf(c, st);
+    var up = [-s.down[0], -s.down[1], -s.down[2]], ref = Math.abs(up[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    // a horizontal basis (e1, e2) in cube frame for measuring each LED's direction around the room
+    var e1 = norm3([ref[0] - up[0] * dot(ref, up), ref[1] - up[1] * dot(ref, up), ref[2] - up[2] * dot(ref, up)]);
+    var e2 = [up[1] * e1[2] - up[2] * e1[1], up[2] * e1[0] - up[0] * e1[2], up[0] * e1[1] - up[1] * e1[0]];
+    var w = s.gyro, sens = 0.1 + c.intensity / 255 * 0.8, fade = Math.exp(-dt * (0.5 + c.speed / 255 * 6)), bands = 1 + Math.round(c.c1 / 255 * 5), base = c.c2 / 255 * 0.15;
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), vel = [w[1] * p[2] - w[2] * p[1], w[2] * p[0] - w[0] * p[2], w[0] * p[1] - w[1] * p[0]];   // speed of this LED from the rotation
+      st.v[L] = Math.max(st.v[L] * fade, Math.min(1, Math.sqrt(dot(vel, vel)) * sens));
+      var ang = Math.atan2(dot(p, e2), dot(p, e1)) + s.yaw, idx = ((ang / 6.2832 * bands) % 1 + 1) % 1 * 255;
+      var lvl = c.o1 ? Math.max(base + 0.25, st.v[L]) : Math.max(base, st.v[L]);
+      var col = scale(pal(c, idx), lvl * 255);
+      if (st.v[L] > 0.8) col = addSat(col, acc(c, (st.v[L] - 0.8) * 5 * 160));
+      c.set(L, col);
+    }
+  }
+
   var NEW = [
     ['Cube: Level@Wave speed,Fill,Slosh,Surface,,Bubbles;!,!,Accent;!;1;sx=90,ix=120,c1=160,c2=60,o1=1,pal=0', fxLevel],
     ['Cube: Pour@Gravity,Grains,Friction,Trail,,Bounce,Palette per grain;!,!,Accent;!;1;sx=140,ix=110,c1=60,c2=120,o1=1,pal=0', fxPour],
@@ -3053,11 +3290,397 @@ const t="160",e={LEFT:0,MIDDLE:1,RIGHT:2,ROTATE:0,DOLLY:1,PAN:2},n={ROTATE:0,PAN
     ['Cube: Knock@Ring speed,Ring width,Ring life,Color shift,,Demo knocks;!,!,Accent;!;1;sx=120,ix=90,c1=140,c2=60,o1=1,pal=0', fxKnock],
     ['Cube: Water@Slosh,Fill,Thickness,Surface,,Sand,Foam,Depth colors;!,!,Accent;!;1;sx=120,ix=128,c1=70,c2=150,o2=1,o3=1,pal=0', fxWater],
     ['Cube: Toss@Fade,Air glow,Landing burst,Idle glow,,Demo tosses;!,!,Accent;!;1;sx=110,ix=220,c1=220,c2=60,o1=1,pal=0', fxToss],
+    ['Cube: Marbles@Gravity,Marbles,Friction,Size,,Trails,Flash on hit;!,!,Accent;!;1;sx=130,ix=130,c1=50,c2=170,o1=1,o2=1,pal=0', fxMarbles],
+    ['Cube: Jelly@Stiffness,Brightness,Ring time,Base glow,,Color by stretch;!,!,Accent;!;1;sx=90,ix=150,c1=170,c2=70,pal=0', fxJelly],
+    ['Cube: Upward Fire@Flicker,Flame height,Turbulence,Embers;!,!,Accent;!;1;sx=120,ix=170,c1=110,c2=100,pal=0', fxFire],
+    ['Cube: Snow Globe@Fall speed,Specks,Stir,Pile glow,,Twinkle;!,!,Accent;!;1;sx=70,ix=140,c1=150,c2=160,o1=1,pal=0', fxSnow],
+    ['Cube: Charge@Charge rate,Leak,Discharge,Shimmer,,Auto charge;!,!,Accent;!;1;sx=140,ix=40,c1=110,c2=150,o1=1,pal=0', fxCharge],
+    ['Cube: Spin Trails@Trail fade,Sensitivity,Color bands,Base glow,,Room colors;!,!,Accent;!;1;sx=110,ix=140,c1=60,c2=40,pal=0', fxSpin],
     ['Cube: Horizon@Drift,Bands,Horizon line,Sharpness;!,!,Accent;!;1;sx=40,ix=90,c1=180,c2=80,pal=0', fxHorizon]
   ];
   var first = FX.effects.length;
   NEW.forEach(function (f, i) { FX.effects.push({ id: first + i, name: f[0].split('@')[0], meta: f[0], fn: f[1], motion: true }); });
   root.CubeAccFX = { first: first, count: NEW.length, names: NEW.map(function (f) { return f[0].split('@')[0].replace('Cube: ', ''); }) };
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this));
+// AI: end
+
+// AI: below section was generated by an AI
+// Building-block effects for both cubes: simple looks whose knobs are positions, angles and levels, so LFOs, mixers and
+// motion cables animate them in useful ways (sweep a gradient's angle, move a slice, fly an orb). Same signature as the
+// CubeFX effects, fn(ctx, geo); registered onto CubeFX.effects. Preview / stream only until ported to the firmware.
+// Direction knobs: horizontal rotation turns around the vertical axis (0..360 degrees), vertical rotation tilts from
+// straight down (0) through level (128) to straight up (255), so moving either knob passes smoothly through diagonals.
+(function (root) {
+  'use strict';
+  var FX = root.CubeFX;
+  if (!FX) return;
+  var SQ3 = Math.sqrt(3);
+  function rgb(r, g, b) { return ((r & 255) << 16 | (g & 255) << 8 | (b & 255)) >>> 0; }
+  function scale(c, s) { s = s < 0 ? 0 : (s > 255 ? 255 : s | 0); return rgb((((c >>> 16) & 255) * s) >> 8, (((c >>> 8) & 255) * s) >> 8, ((c & 255) * s) >> 8); }
+  function addSat(a, b) {
+    var r = ((a >>> 16) & 255) + ((b >>> 16) & 255), g = ((a >>> 8) & 255) + ((b >>> 8) & 255), bl = (a & 255) + (b & 255);
+    return rgb(r > 255 ? 255 : r, g > 255 ? 255 : g, bl > 255 ? 255 : bl);
+  }
+  function mix(a, b, f) { return addSat(scale(a, (1 - f) * 255), scale(b, f * 255)); }
+  function pal(c, idx) { idx = Math.round(idx) & 255; return c.usePal ? c.pal(idx) : FX.roots(idx); }
+  function acc(c, lvl) { return c.accOn ? scale(c.accent(), (lvl * c.accLvl) >> 8) : 0; }
+  function lit(g, L) { return L < g.count && g.edge[L] < 12; }
+  function P(g, L) { return [g.x[L] / 127, g.y[L] / 127, g.z[L] / 127]; }
+  function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function dtOf(c, st) { var d = st.last ? (c.now - st.last) / 1000 : 0.016; st.last = c.now; return d > 0 && d < 0.1 ? d : 0.016; }
+  // knob pair -> unit direction (cube frame, z up)
+  function dirOf(h, v) {
+    var az = h / 256 * 2 * Math.PI, el = (v / 255 - 0.5) * Math.PI;
+    return [Math.cos(el) * Math.cos(az), Math.cos(el) * Math.sin(az), Math.sin(el)];
+  }
+  // eases the stored direction toward the knob direction (so a jump in a knob still turns smoothly, through the diagonals)
+  function glide(st, want, dt, rate) {
+    var k = 1 - Math.exp(-dt * rate), d = st.d;
+    if (!d) { st.d = want.slice(); return st.d; }
+    // rotate toward want along the great circle (nlerp; nearly opposite: go round via a perpendicular)
+    if (dot(d, want) < -0.98) want = [want[0] + d[1] * 0.3, want[1] - d[0] * 0.3, want[2] + 0.3];
+    for (var i = 0; i < 3; i++) d[i] += (want[i] - d[i]) * k;
+    var l = Math.sqrt(dot(d, d)) || 1; d[0] /= l; d[1] /= l; d[2] /= l;
+    return d;
+  }
+
+  // ---------- Solid: the whole cube one color ----------
+  // speed = position in the palette, intensity = level, c1 = accent mix; o1 = accent color only
+  function fxSolid(c, g) {
+    var col = c.o1 ? acc(c, 255) || 0xFFFFFF : mix(pal(c, c.speed), c.accOn ? c.accent() : 0, c.c1 / 255);
+    col = scale(col, c.intensity);
+    for (var L = 0; L < c.len; L++) c.set(L, lit(g, L) ? col : 0);
+  }
+
+  // ---------- Gradient: the palette laid across the cube along any direction ----------
+  // speed = horizontal rotation, intensity = vertical rotation, c1 = stretch (0 = one pass .. 255 = four repeats), c2 = offset
+  // o1 = flip (turns smoothly), o2 = mirror (center out), o3 = scroll (c2 becomes scroll speed)
+  function fxGradient(c, g) {
+    var st = c.state(function () { return { last: 0, d: null, f: 1, off: 0 }; }), dt = dtOf(c, st);
+    var d = glide(st, dirOf(c.speed, c.intensity), dt, 8);
+    st.f += ((c.o1 ? -1 : 1) - st.f) * (1 - Math.exp(-dt * 5));          // flip passes through flat, then reverses
+    var reps = 1 + c.c1 / 255 * 3;
+    if (c.o3) st.off += dt * (c.c2 / 255) * 0.8; else st.off = c.c2 / 255;
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var u = dot(P(g, L), d) / SQ3 * st.f;                             // -1..1 along the direction
+      var v = c.o2 ? Math.abs(u) : (u + 1) / 2;
+      var x = v * reps + st.off;
+      c.set(L, pal(c, (x - Math.floor(x)) * 255));
+    }
+  }
+
+  // ---------- Slice: one plane of light through the cube; move it with a knob or an LFO ----------
+  // speed = horizontal rotation, intensity = vertical rotation, c1 = position (one corner to the opposite), c2 = thickness
+  // o1 = hard edge, o2 = invert (everything but the slice), o3 = palette across the slice
+  function fxSlice(c, g) {
+    var st = c.state(function () { return { last: 0, d: null }; }), dt = dtOf(c, st);
+    var d = glide(st, dirOf(c.speed, c.intensity), dt, 8), pos = (c.c1 / 255 * 2 - 1) * SQ3, w = 0.04 + c.c2 / 255 * 1.2;
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var dd = Math.abs(dot(P(g, L), d) - pos), f = c.o1 ? (dd < w ? 1 : 0) : Math.max(0, 1 - dd / w);
+      if (c.o2) f = 1 - f;
+      var col = c.o3 ? pal(c, 128 + (dot(P(g, L), d) - pos) / w * 120) : pal(c, 160);
+      c.set(L, scale(col, f * 255));
+    }
+  }
+
+  // ---------- Orb: a glowing ball you can fly through the cube ----------
+  // speed = X, intensity = Y, c1 = Z (each across the whole cube), c2 = radius; o1 = shell only, o2 = palette by distance
+  function fxOrb(c, g) {
+    var o = [c.speed / 255 * 2.4 - 1.2, c.intensity / 255 * 2.4 - 1.2, c.c1 / 255 * 2.4 - 1.2], r = 0.2 + c.c2 / 255 * 2.8;   // radius up to past the corners (edges are 1.4+ from the center)
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), dx = p[0] - o[0], dy = p[1] - o[1], dz = p[2] - o[2], dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      var f = c.o1 ? Math.max(0, 1 - Math.abs(dist - r) / (r * 0.25 + 0.08)) : Math.max(0, 1 - dist / r);
+      f = f * f * (3 - 2 * f);
+      var col = scale(pal(c, c.o2 ? dist / r * 200 : 140), f * 255);
+      if (f > 0.9) col = addSat(col, acc(c, (f - 0.9) * 10 * 160));
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Groups: light one group of edges (all, verticals, top, bottom or one face) ----------
+  // speed = group (all, verticals, top, bottom, front, back, left, right, top + bottom), intensity = level,
+  // c1 = palette position, c2 = glow on the other edges; o1 = accent color, o2 = fade between groups
+  var GROUPS = [127, 1, 2, 4, 8, 16, 32, 64, 6];
+  function fxGroups(c, g) {
+    var st = c.state(function () { return { last: 0, lv: new Float32Array(12) }; }), dt = dtOf(c, st);
+    var gi = Math.min(GROUPS.length - 1, Math.floor(c.speed / 256 * GROUPS.length)), mask = GROUPS[gi], k = c.o2 ? 1 - Math.exp(-dt * 6) : 1;
+    for (var e = 0; e < 12; e++) st.lv[e] += (((g.edgeGroup[e] & mask) || mask === 127 ? 1 : c.c2 / 255 * 0.5) - st.lv[e]) * k;
+    var col = c.o1 ? (acc(c, 255) || 0xFFFFFF) : pal(c, c.c1);
+    for (var L = 0; L < c.len; L++) c.set(L, lit(g, L) ? scale(col, st.lv[g.edge[L]] * c.intensity) : 0);
+  }
+
+  var NEW = [
+    ['Cube: Solid@Palette position,Level,Accent mix,,,Accent only;!,!,Accent;!;1;sx=60,ix=255,c1=0,c2=0,pal=0', fxSolid],
+    ['Cube: Gradient@Turn,Tilt,Stretch,Offset,,Flip,Mirror,Scroll;!,!,Accent;!;1;sx=0,ix=128,c1=0,c2=0,pal=0', fxGradient],
+    ['Cube: Slice@Turn,Tilt,Position,Thickness,,Hard edge,Invert,Palette across;!,!,Accent;!;1;sx=0,ix=255,c1=128,c2=50,pal=0', fxSlice],
+    ['Cube: Orb@X,Y,Z,Radius,,Shell,Palette by distance;!,!,Accent;!;1;sx=128,ix=128,c1=128,c2=150,o2=1,pal=0', fxOrb],
+    ['Cube: Groups@Group,Level,Palette position,Other edges,,Accent color,Fade;!,!,Accent;!;1;sx=40,ix=255,c1=60,c2=0,o2=1,pal=0', fxGroups]
+  ];
+  var first = FX.effects.length;
+  NEW.forEach(function (f, i) { FX.effects.push({ id: first + i, name: f[0].split('@')[0], meta: f[0], fn: f[1] }); });
+  root.CubeBasicFX = { first: first, count: NEW.length, names: NEW.map(function (f) { return f[0].split('@')[0].replace('Cube: ', ''); }) };
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this));
+// AI: end
+
+// AI: below section was generated by an AI
+// Edge effects: beat-synced effects that work in continuous units (position along an edge 0..1, edges, corners, faces),
+// so the LED count only decides how fine they look: chunky on 6 LEDs per edge, smooth on 43. Same signature as the CubeFX
+// effects, fn(ctx, geo), registered onto CubeFX.effects. "Random" choices use an integer hash of the step so a firmware port matches.
+(function (root) {
+  'use strict';
+  var FX = root.CubeFX;
+  if (!FX) return;
+  var VERT = FX.GRP.VERT, BOTTOM = FX.GRP.BOTTOM;
+
+  function rgb(r, g, b) { return ((r & 255) << 16 | (g & 255) << 8 | (b & 255)) >>> 0; }
+  function scale(c, s) { s = s < 0 ? 0 : (s > 255 ? 255 : s | 0); return rgb((((c >>> 16) & 255) * s) >> 8, (((c >>> 8) & 255) * s) >> 8, ((c & 255) * s) >> 8); }
+  function addSat(a, b) {
+    var r = ((a >>> 16) & 255) + ((b >>> 16) & 255), g = ((a >>> 8) & 255) + ((b >>> 8) & 255), bl = (a & 255) + (b & 255);
+    return rgb(r > 255 ? 255 : r, g > 255 ? 255 : g, bl > 255 ? 255 : bl);
+  }
+  function pal(c, idx) { idx = idx & 255; return c.usePal ? c.pal(idx) : FX.roots(idx); }
+  function acc(c, lvl) { return c.accOn ? scale(c.accent(), (lvl * c.accLvl) >> 8) : 0; }
+  function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+  function frac(x) { return x - Math.floor(x); }
+  function hs(n) { n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); n = Math.imul(n ^ (n >>> 16), 0x45d9f3b); return (n ^ (n >>> 16)) >>> 0; }
+  function other(g, e, k) { return g.edgeA[e] === k ? g.edgeB[e] : g.edgeA[e]; }
+  function uAlong(g, e, from, L) { var t = g.t[L] / 255; return g.edgeA[e] === from ? t : 1 - t; }   // 0 at corner "from", 1 at the far corner
+  function dBeats(c, st) { var d = c.beats - (st.lb == null ? c.beats : st.lb); st.lb = c.beats; return d < 0 || d > 2 ? 0 : d; }
+  function newState(g) { return function () { return { o: new Uint32Array(g.count), lb: null }; }; }
+  function emit(c, g, o) { for (var L = 0; L < c.len; L++) c.set(L, g.edge[L] < 12 ? o[L] : 0); }
+
+  // Cube topology from the geometry, cached on it: LEDs per edge, LEDs per strip (nS), layer (first/second strip found on the edge),
+  // data direction vs t, edges at each corner, the 6 faces (perimeter loops, pip counts) and three fixed edge paths.
+  function topo(g) {
+    if (g._ef) return g._ef;
+    var T = { leds: [], nS: [], layer: new Uint8Array(g.count), dir: new Int8Array(g.count), at: [], ke: [], faces: [], vert: [], eul: [], zig: [] }, e, k, L, i;
+    for (e = 0; e < 12; e++) T.leds.push([]);
+    for (k = 0; k < 8; k++) T.at.push([]);
+    for (L = 0; L < g.count; L++) if (g.edge[L] < 12) T.leds[g.edge[L]].push(L);
+    for (e = 0; e < 12; e++) {
+      T.at[g.edgeA[e]].push(e); T.at[g.edgeB[e]].push(e);
+      T.ke[g.edgeA[e] * 8 + g.edgeB[e]] = T.ke[g.edgeB[e] * 8 + g.edgeA[e]] = e;
+      var ls = T.leds[e], keys = [], first = {}, last = {}, key;
+      for (i = 0; i < ls.length; i++) {
+        L = ls[i]; key = (g.wire[L] << 8) + (g.run ? g.run[L] : 0);
+        if (!(key in first)) { first[key] = L; keys.push(key); }
+        last[key] = L; T.layer[L] = Math.min(1, keys.indexOf(key));
+      }
+      for (i = 0; i < ls.length; i++) { L = ls[i]; key = (g.wire[L] << 8) + (g.run ? g.run[L] : 0); T.dir[L] = g.t[last[key]] >= g.t[first[key]] ? 1 : -1; }
+      T.nS[e] = Math.max(1, Math.round(ls.length / Math.max(1, keys.length)));
+      if (g.edgeGroup[e] & VERT) {
+        var hi = g.cornerW[g.edgeA[e]][2] > g.cornerW[g.edgeB[e]][2];
+        T.vert.push({ e: e, top: hi ? g.edgeA[e] : g.edgeB[e], bot: hi ? g.edgeB[e] : g.edgeA[e] });
+      }
+    }
+    // faces: corner-index bit 4/2/1 = X/Y/Z; ids ordered so opposite faces add to 7 pips
+    [[4, 0, 1], [4, 1, 6], [2, 0, 2], [2, 1, 5], [1, 0, 3], [1, 1, 4]].forEach(function (d) {
+      var es = [], loop = [], a, cur, b, s;
+      for (e = 0; e < 12; e++) if (((g.edgeA[e] & d[0]) ? 1 : 0) === d[1] && ((g.edgeB[e] & d[0]) ? 1 : 0) === d[1]) es.push(e);
+      a = g.edgeA[es[0]]; cur = es[0];
+      for (s = 0; s < 4; s++) {
+        loop.push({ e: cur, a: a }); b = other(g, cur, a);
+        var prev = cur; cur = es.filter(function (q) { return q !== prev && (g.edgeA[q] === b || g.edgeB[q] === b); })[0]; a = b;
+      }
+      T.faces.push({ loop: loop, pips: d[2] });
+    });
+    // closed walk over all 12 edges: the 4 verticals are used twice (every corner then has even degree), Hierholzer from corner 0
+    var adj = [], ptr = [], used = {}, id = 0, stack = [{ v: 0, e: -1 }], circ = [];
+    for (k = 0; k < 8; k++) { adj.push([]); ptr.push(0); }
+    for (e = 0; e < 12; e++) for (i = 0; i < ((g.edgeGroup[e] & VERT) ? 2 : 1); i++, id++) {
+      adj[g.edgeA[e]].push({ id: id, e: e, to: g.edgeB[e] }); adj[g.edgeB[e]].push({ id: id, e: e, to: g.edgeA[e] });
+    }
+    while (stack.length) {
+      var top = stack[stack.length - 1], l = adj[top.v];
+      while (ptr[top.v] < l.length && used[l[ptr[top.v]].id]) ptr[top.v]++;
+      if (ptr[top.v] < l.length) { var x = l[ptr[top.v]]; used[x.id] = 1; stack.push({ v: x.to, e: x.e, from: top.v }); }
+      else circ.push(stack.pop());
+    }
+    for (i = 0; i + 1 < circ.length; i++) T.eul.push({ e: circ[i].e, a: circ[i].v });
+    // zigzag: around the bottom ring, up one vertical, across the top, down the next, across the bottom, ...
+    var low = T.faces.filter(function (f) { return f.loop.every(function (d) { return g.cornerW[g.edgeA[d.e]][2] < 0 && g.cornerW[g.edgeB[d.e]][2] < 0; }); })[0] || T.faces[0];
+    function vOf(k2) { return T.at[k2].filter(function (q) { return g.edgeGroup[q] & VERT; })[0]; }
+    for (i = 0; i < 4; i++) {
+      var b0 = low.loop[i].a, b1 = low.loop[(i + 1) & 3].a, t0 = other(g, vOf(b0), b0), t1 = other(g, vOf(b1), b1);
+      if (i & 1) { T.zig.push({ e: vOf(b0), a: t0 }); T.zig.push({ e: T.ke[b0 * 8 + b1], a: b0 }); }
+      else { T.zig.push({ e: vOf(b0), a: b0 }); T.zig.push({ e: T.ke[t0 * 8 + t1], a: t0 }); }
+    }
+    g._ef = T;
+    return T;
+  }
+
+  // Directed edge {e, a = start corner} for step m of a path; path 3 is a seeded random walk that never turns straight back.
+  function stepEdge(g, T, st, path, m) {
+    if (path === 0) return T.faces[hs(m >> 2) % 6].loop[m & 3];
+    if (path === 1) return T.eul[m % T.eul.length];
+    if (path === 2) return T.zig[m & 7];
+    return st.rl[m & 7];
+  }
+  function walkTo(g, T, st, n) {
+    if (st.rn == null || n < st.rn || n - st.rn > 64) { st.rn = n - 1; st.rc = hs(n) & 7; st.rl = []; st.re = -1; }
+    while (st.rn < n) {
+      st.rn++;
+      var o = T.at[st.rc].filter(function (q) { return q !== st.re; }), e = o[hs(st.rn * 7 + st.rc) % o.length];
+      st.rl[st.rn & 7] = { e: e, a: st.rc }; st.re = e; st.rc = other(g, e, st.rc);
+    }
+  }
+
+  // ---------- Edge Step: each step lights one more whole edge along a path, older edges fade ----------
+  // speed = steps per beat (1/2, 1, 2, 4), intensity = edges lit at once (1..6), c1 = path (face loop / all 12 edges / zigzag verticals / random walk),
+  // c2 = trail fade (more = older edges drop off faster); o1 = draw in (the new edge fills from its start corner over the step)
+  function fxEdgeStep(c, g) {
+    var T = topo(g), st = c.state(newState(g)), o = st.o, path = c.c1 >> 6, x = c.beats * [0.5, 1, 2, 4][c.speed >> 6], n = Math.floor(x), f = x - n;
+    var N = 1 + Math.min(5, (c.intensity * 6) >> 8), gam = 0.4 + c.c2 / 64, lvl = [], col = [], from = [], k, e, i, L;
+    if (st.path !== path) { st.path = path; st.rn = null; }
+    if (path === 3) walkTo(g, T, st, n);
+    for (e = 0; e < 12; e++) lvl[e] = 0;
+    for (k = 0; k <= N && n - k >= 0; k++) {
+      var d = stepEdge(g, T, st, path, n - k), base = 1 - (k + f) / (N + 1);
+      if (!d || base <= 0 || lvl[d.e] > 0) continue;
+      lvl[d.e] = Math.pow(base, gam); col[d.e] = pal(c, ((n - k) * 53) & 255); from[d.e] = d.a;
+      if (k === 0) lvl[d.e] = -lvl[d.e];                      // negative level marks the newest edge
+    }
+    o.fill(0);
+    for (e = 0; e < 12; e++) {
+      if (!lvl[e]) continue;
+      var nw = lvl[e] < 0, v0 = Math.abs(lvl[e]), ls = T.leds[e], nS = T.nS[e];
+      for (i = 0; i < ls.length; i++) {
+        L = ls[i]; var v = v0;
+        if (nw && c.o1) v *= clamp01(f * (nS + 1) - uAlong(g, e, from[e], L) * nS);
+        o[L] = addSat(scale(col[e], v * 255), nw ? acc(c, v * 200) : 0);
+      }
+    }
+    emit(c, g, o);
+  }
+
+  // ---------- Snake: a worm travels along the edges, choosing a new edge at every corner ----------
+  // speed = edges per beat (0.25..4), intensity = length in edges (0.3..4); o1 = grows a little on every beat, resets when long. Head in accent.
+  function fxSnake(c, g) {
+    var T = topo(g), st = c.state(function () { var s = newState(g)(); s.q = []; s.m0 = 0; s.s = 0; s.vis = [0, 0, 0, 0, 0, 0, 0, 0]; s.ex = 0; s.bi = -1; return s; }), o = st.o, q = st.q;
+    st.s += dBeats(c, st) * (0.25 + c.speed / 64);
+    var bf = Math.floor(c.beats), len = 0.3 + c.intensity / 255 * 3.7, ext = 0, m, i, L;
+    if (st.bi !== bf) { if (st.bi >= 0 && c.o1) st.ex += 0.25; st.bi = bf; }
+    if (c.o1) { ext = st.ex + 0.25 * frac(c.beats); if (len + ext > 4) { st.ex = 0; ext = 0; } } else st.ex = 0;
+    len += ext;
+    while (st.m0 + q.length <= Math.floor(st.s) + 1) {            // next edge at each corner: seeded by how often that corner was visited
+      var pv = q[q.length - 1], k = pv ? other(g, pv.e, pv.a) : (hs(1) & 7), opts = T.at[k].filter(function (e2) { return !pv || e2 !== pv.e; });
+      q.push({ e: opts[hs(k * 977 + (++st.vis[k]) * 7919) % opts.length], a: k });
+    }
+    while (st.m0 < Math.floor(st.s) - 6) { q.shift(); st.m0++; }
+    o.fill(0);
+    for (m = Math.max(st.m0, Math.floor(st.s - len - 1)); m <= Math.floor(st.s); m++) {
+      var d = q[m - st.m0], ls = T.leds[d.e], nS = T.nS[d.e], lenL = len * nS;
+      for (i = 0; i < ls.length; i++) {
+        L = ls[i];
+        var dd = (st.s - (m + uAlong(g, d.e, d.a, L))) * nS, cov = Math.min(clamp01(dd + 0.5), clamp01(lenL - dd + 0.5));
+        if (cov <= 0) continue;
+        var r = clamp01(dd / lenL), cl = scale(pal(c, (60 + r * 140 + c.beats * 4) & 255), (1 - 0.85 * r) * cov * 255);
+        o[L] = addSat(o[L], addSat(cl, acc(c, clamp01(1 - Math.max(dd, 0) / 1.5) * cov * 255)));
+      }
+    }
+    emit(c, g, o);
+  }
+
+  // ---------- Two Layers: the two strips in each tube are two layers, each with its own colour and comets running in its data direction ----------
+  // speed = comet speed (edges per beat), intensity = comets per layer (1..6), c1 = colour spread between the layers, c2 = comet length;
+  // o1 = on every beat the two layers swap colours. Where the strips run opposite ways, the comets cross.
+  function fxLayers(c, g) {
+    var T = topo(g), st = c.state(newState(g)), o = st.o, N = 1 + ((c.intensity * 5) >> 8), sw = c.o1 ? Math.floor(c.beats) & 1 : 0, e, i, k, L;
+    st.ph = (st.ph || 0) + dBeats(c, st) * (0.25 + c.speed / 64);
+    var cs = [pal(c, 90), pal(c, (90 + ((c.c1 * 155) >> 8)) & 255)];
+    o.fill(0);
+    for (e = 0; e < 12; e++) {
+      var ls = T.leds[e], nS = T.nS[e], len = Math.max(0.08 + c.c2 / 255 * 0.5, 1.5 / nS);
+      for (i = 0; i < ls.length; i++) {
+        L = ls[i];
+        var q = T.dir[L] > 0 ? g.t[L] / 255 : 1 - g.t[L] / 255, br = 0, hd = 0;
+        for (k = 0; k < N; k++) {
+          var d = frac(st.ph + k / N + e * 0.37 + T.layer[L] * 0.5 / N - q);   // distance behind the comet head, in edges
+          if (d < len) { var v = 1 - d / len; v *= v; if (v > br) br = v; if (d < 1.5 / nS && v > hd) hd = v; }
+        }
+        if (br > 0) o[L] = addSat(scale(cs[T.layer[L] ^ sw], br * 255), acc(c, hd * 200));
+      }
+    }
+    emit(c, g, o);
+  }
+
+  // ---------- Die Roll: every beat a face lands showing its pips; just before the beat faces flicker past ----------
+  // intensity = how much the other faces glow, c1 = roll time (the flicker part at the end of each step); o1 = pips in accent colour.
+  // Pips (1..6, opposite faces add to 7) are bright dashes spaced evenly round the face; a dash is 0.2 of an edge long.
+  function landFace(n) { var f = hs(n + 1000) % 6; return f === hs(n + 999) % 6 ? (f + 1 + hs(n + 5000) % 5) % 6 : f; }
+  function fxDie(c, g) {
+    var T = topo(g), st = c.state(newState(g)), o = st.o, n = Math.floor(c.beats), f = c.beats - n, roll = c.c1 / 255 * 0.8, rolling = roll > 0 && f > 1 - roll;
+    var lvl = [], col = [], glow = c.intensity / 255 * 0.3, e, j, i, L, fc;
+    var fl = rolling ? T.faces[hs(Math.floor(c.beats * 16) * 3 + 11) % 6] : T.faces[landFace(n)], base = pal(c, rolling ? hs(Math.floor(c.beats * 16)) & 255 : (n * 43) & 255);
+    for (e = 0; e < 12; e++) { lvl[e] = glow; col[e] = pal(c, 100); }
+    for (j = 0; j < 4; j++) { lvl[fl.loop[j].e] = rolling ? 0.9 : 0.45 + 0.4 * (1 - f) * (1 - f); col[fl.loop[j].e] = base; }
+    o.fill(0);
+    for (e = 0; e < 12; e++) for (i = 0; i < T.leds[e].length; i++) o[T.leds[e][i]] = scale(col[e], lvl[e] * 255);
+    if (!rolling) {
+      var pc = c.o1 ? (acc(c, 255) || 0xFFFFFF) : 0xFFFFFF;
+      for (j = 0; j < 4; j++) {
+        var d = fl.loop[j], ls = T.leds[d.e], nS = T.nS[d.e];
+        for (i = 0; i < ls.length; i++) {
+          L = ls[i];
+          var s = j + uAlong(g, d.e, d.a, L), cov = 0;
+          for (fc = 0; fc < fl.pips; fc++) {
+            var dd = Math.abs(s - (0.5 + fc * 4 / fl.pips)); dd = Math.min(dd, 4 - dd);
+            cov = Math.max(cov, clamp01((0.1 - dd) * nS + 0.5));
+          }
+          if (cov > 0) o[L] = addSat(o[L], scale(pc, cov * 255));
+        }
+      }
+    }
+    emit(c, g, o);
+  }
+
+  // ---------- Rain: drops fall down the vertical edges, a drop that lands splashes along the bottom edges at that corner ----------
+  // speed = fall speed, intensity = drops per beat (0.25..6), c1 = drop length; o1 = quantize (drop positions snap to whole LEDs, crisp on small cubes).
+  // Drops are placed from a hash of the 1/8-beat slot they spawn in, so the pattern is the same every run.
+  function fxRain(c, g) {
+    var T = topo(g), st = c.state(newState(g)), o = st.o, v = 0.4 + c.speed / 255 * 3.2, len = 0.1 + c.c1 / 255 * 0.7, SPL = 0.5;
+    var prob = Math.min(1, (0.25 + c.intensity / 255 * 5.75) / 8), j1 = Math.floor(c.beats * 8), j0 = j1 - Math.ceil(((1 + len) / v + SPL) * 8), j, i, L, e;
+    o.fill(0);
+    for (j = Math.max(0, j0); j <= j1; j++) {
+      var h = hs(j * 3 + 1);
+      if ((h & 1023) >= prob * 1024) continue;
+      var V = T.vert[((h >> 10) & 255) % T.vert.length], pos = (c.beats - j / 8) * v, cl = pal(c, 70 + ((h >> 18) & 127)), ls = T.leds[V.e], nS = T.nS[V.e], lenL = Math.max(1, len * nS);
+      for (i = 0; i < ls.length; i++) {
+        L = ls[i];
+        var u = uAlong(g, V.e, V.top, L), dd = c.o1 ? Math.floor(pos * nS) - Math.floor(u * nS) : (pos - u) * nS, cov = c.o1 ? (dd >= 0 ? 1 : 0) : clamp01(dd + 0.5);
+        if (cov <= 0 || dd >= lenL) continue;
+        var b = (1 - dd / lenL); b *= b * cov;
+        o[L] = addSat(o[L], addSat(scale(cl, b * 255), dd < 1 ? acc(c, b * 220) : 0));
+      }
+      var ts = (pos - 1) / v;
+      if (ts >= 0 && ts < SPL) {
+        var sb = 1 - ts / SPL, rr = ts / SPL * 0.6;
+        T.at[V.bot].forEach(function (e2) {
+          if (!(g.edgeGroup[e2] & BOTTOM)) return;
+          var ls2 = T.leds[e2], nS2 = T.nS[e2];
+          for (var q = 0; q < ls2.length; q++) {
+            var L2 = ls2[q], w = uAlong(g, e2, V.bot, L2), sv = sb * clamp01(1 - w / (rr + 1 / nS2));
+            if (sv > 0) o[L2] = addSat(o[L2], addSat(scale(cl, sv * 255), acc(c, sv * 255)));
+          }
+        });
+      }
+    }
+    emit(c, g, o);
+  }
+
+  var NEW = [
+    ['Cube: Edge Step@Steps per beat,Edges lit,Path,Trail fade,,Draw in;!,!,Accent;!;1;sx=64,ix=90,c1=0,c2=90,o1=1,pal=0', fxEdgeStep],
+    ['Cube: Snake@Edges per beat,Length,,,,Grow on beat;!,!,Accent;!;1;sx=90,ix=90,c1=0,c2=0,o1=0,pal=0', fxSnake],
+    ['Cube: Two Layers@Comet speed,Comets,Color spread,Comet length,,Swap on beat;!,!,Accent;!;1;sx=90,ix=60,c1=110,c2=80,o1=1,pal=0', fxLayers],
+    ['Cube: Die Roll@,Other faces glow,Roll time,,,Pips in accent;!,!,Accent;!;1;sx=128,ix=80,c1=110,c2=0,o1=0,pal=0', fxDie],
+    ['Cube: Rain@Fall speed,Drops per beat,Drop length,,,Quantize;!,!,Accent;!;1;sx=110,ix=90,c1=70,c2=0,o1=1,pal=0', fxRain]
+  ];
+  var first = FX.effects.length;
+  NEW.forEach(function (f, i) { FX.effects.push({ id: first + i, name: f[0].split('@')[0], meta: f[0], fn: f[1] }); });
+  root.CubeEdgeFX = { first: first, count: NEW.length, names: NEW.map(function (f) { return f[0].split('@')[0].replace('Cube: ', ''); }) };
 })(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this));
 // AI: end
 
@@ -5271,7 +5894,11 @@ const CAT=[
  {n:'Midpoint Tide',i:'tide',c:'#00AEEF'},{n:'Flame Posts',i:'flame',c:'#FF3B30'},{n:'Corner Burst',i:'burst',c:'#FFF200'},{n:'Rubik',i:'rubik',c:'#EC008C'}];
 // AI: below section was generated by an AI
 // mini: motion effects (cube_accfx.js) follow the firmware effects; preview-only until ported to the firmware
-[['Level','level','#00AEEF'],['Pour','pour','#FFF200'],['Shake','shake','#EC008C'],['Knock','knock','#FF3B30'],['Water','water','#00AEEF'],['Toss','toss','#FFF200'],['Horizon','horizon','#2FD36B']].forEach(([n,i,c])=>CAT.push({n,i,c,motion:true}));
+const XFX={Level:['level','#00AEEF'],Pour:['pour','#FFF200'],Shake:['shake','#EC008C'],Knock:['knock','#FF3B30'],Water:['water','#00AEEF'],Toss:['toss','#FFF200'],
+ Marbles:['marbles','#9B5CFF'],Jelly:['jelly','#2FD36B'],'Upward Fire':['flame','#FF3B30'],'Snow Globe':['snow','#C7C7CC'],Charge:['charge','#FFF200'],'Spin Trails':['spin','#EC008C'],Horizon:['horizon','#2FD36B'],
+ Solid:['solid','#C7C7CC'],Gradient:['grad','#00AEEF'],Slice:['slice','#9B5CFF'],Orb:['orb','#FFF200'],Groups:['groups','#2FD36B'],
+ 'Edge Step':['edge','#00AEEF'],Snake:['snake','#2FD36B'],'Two Layers':['layers','#EC008C'],'Die Roll':['die','#FFF200'],Rain:['rain','#00AEEF']};
+for(let id=CAT.length;id<FX.effects.length;id++){const n=FX.effects[id].name.replace(/^Cube: /,''),x=XFX[n]||['script','#C7C7CC'];CAT.push({n,i:x[0],c:x[1],motion:!!FX.effects[id].motion})}
 Object.assign(ICON,{
  level:`<path d="M2 2H14V14H2Z" ${S} stroke-opacity=".45"/><path d="M2 9C5 7.5 7 10.5 10 9S13 8 14 8.5" ${S}/>`,
  pour:`<path d="M3 3L13 13" ${S} stroke-opacity=".45"/><circle cx="6" cy="6" r="1.2" ${S}/><circle cx="9.5" cy="9.5" r="1.2" ${S}/><path d="M10 14H15" ${S}/>`,
@@ -5279,6 +5906,20 @@ Object.assign(ICON,{
  knock:`<circle cx="8" cy="8" r="2" ${S}/><circle cx="8" cy="8" r="5" ${S} stroke-opacity=".5"/><path d="M1 8H3" ${S}/>`,
  water:`<path d="M2 2H14V14H2Z" ${S} stroke-opacity=".45"/><path d="M2 8.5C4 7 6 10 8 8.5S12 7 14 8.5M2 11.5C4 10 6 13 8 11.5S12 10 14 11.5" ${S}/>`,
  toss:`<path d="M3 14H13" ${S} stroke-opacity=".5"/><path d="M5 6L8 3L11 6M8 3V11" ${S}/>`,
+ marbles:`<circle cx="5" cy="10" r="2.5" ${S}/><circle cx="11" cy="6" r="2.5" ${S} stroke-opacity=".6"/>`,
+ jelly:`<path d="M3 4C6 2 10 6 13 4V12C10 14 6 10 3 12Z" ${S}/>`,
+ snow:`<path d="M8 2V14M3 5L13 11M13 5L3 11" ${S} stroke-opacity=".7"/>`,
+ charge:`<path d="M9 1L4 9H8L7 15L12 7H8Z" ${S}/>`,
+ spin:`<path d="M13 8A5 5 0 1 1 8 3" ${S}/><path d="M8 1L10 3L8 5" ${S}/>`,
+ solid:`<rect x="3" y="3" width="10" height="10" rx="1" fill="currentColor" fill-opacity=".35" ${S}/>`,
+ grad:`<path d="M2 14L14 2" ${S}/><path d="M2 9L9 2M7 14L14 7" ${S} stroke-opacity=".45"/>`,
+ slice:`<path d="M2 2H14V14H2Z" ${S} stroke-opacity=".4"/><path d="M2 10L14 6" ${S}/>`,
+ orb:`<circle cx="8" cy="8" r="4" ${S}/><circle cx="8" cy="8" r="6.5" ${S} stroke-opacity=".3"/>`,
+ groups:`<path d="M3 3V13M13 3V13" ${S}/><path d="M3 3H13M3 13H13" ${S} stroke-opacity=".35"/>`,
+ snake:`<path d="M2 12C5 12 5 4 8 4S11 12 14 12" ${S}/>`,
+ layers:`<path d="M2 6H14M2 10H14" ${S}/><path d="M5 4L9 8L5 12" ${S} stroke-opacity=".5"/>`,
+ die:`<rect x="2.5" y="2.5" width="11" height="11" rx="2" ${S}/><circle cx="6" cy="6" r=".9" fill="currentColor"/><circle cx="10" cy="10" r=".9" fill="currentColor"/>`,
+ rain:`<path d="M4 2V7M8 5V11M12 3V8M6 11V14" ${S}/>`,
  horizon:`<path d="M1 9H15" ${S}/><path d="M3 5H13M5 13H11" ${S} stroke-opacity=".45"/><path d="M8 1V4" ${S} stroke-opacity=".7"/>`});
 // AI: end
 CAT.forEach((c,id)=>{c.id=id;c.meta=FX.effects[id].meta;c.p=FX.presetsFromMeta(c.meta);c.test=id<4});
@@ -5289,7 +5930,7 @@ const BUILTIN=CAT.length,SCRIPT_ID=BUILTIN;
 CAT.push({id:SCRIPT_ID,n:'Script',i:'script',c:'#C7C7CC',meta:null,test:false,
  p:{sliders:['knob 1','knob 2','knob 3','knob 4','knob 5'],options:['option 1','option 2','option 3'],defaults:{sx:128,ix:128,c1:128,c2:128,c3:0,o1:false,o2:false,o3:false}}});
 // AI: end
-const FOLDERS=[{n:'motion',ids:[...Array(CubeAccFX.count)].map((_,i)=>CubeAccFX.first+i),c:'var(--c)',open:true},{n:'roots',ids:[5,10,15],c:'var(--y)',open:true},{n:'space',ids:[4,7,8,12,13,17,20],c:'var(--p)',open:true},{n:'beat',ids:[6,9,11,16,18,19],c:'var(--c)',open:true},{n:'audio',ids:[14],c:'var(--g)',open:true},{n:'emma',ids:[21,22,23,24],c:'var(--m)',open:true},{n:'tests',ids:[0,1,2,3],c:'var(--g)',open:false}];
+const FOLDERS=[...[['motion',window.CubeAccFX,'var(--c)'],['blocks',window.CubeBasicFX,'var(--y)'],['edges',window.CubeEdgeFX,'var(--m)']].filter(f=>f[1]).map(([n,x,c])=>({n,ids:[...Array(x.count)].map((_,i)=>x.first+i),c,open:true})),{n:'roots',ids:[5,10,15],c:'var(--y)',open:true},{n:'space',ids:[4,7,8,12,13,17,20],c:'var(--p)',open:true},{n:'beat',ids:[6,9,11,16,18,19],c:'var(--c)',open:true},{n:'audio',ids:[14],c:'var(--g)',open:true},{n:'emma',ids:[21,22,23,24],c:'var(--m)',open:true},{n:'tests',ids:[0,1,2,3],c:'var(--g)',open:false}];
 function scIconBody(name){const sc=scripts.find(z=>z.name===name),ic=sc&&sc.meta&&sc.meta.icon;
  return Array.isArray(ic)&&ic.length?ic.filter(d=>/^[MmLlHhVvCcSsQqTtAaZz0-9 .,\-]+$/.test(d)).map(d=>`<path d="${d}" ${S}/>`).join(''):ICON.script}
 const icon=(k,sz=16)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 16 16" aria-hidden="true">${typeof k==='string'&&k.startsWith('sc:')?scIconBody(k.slice(3)):ICON[k]}</svg>`;
@@ -5299,7 +5940,9 @@ const AXES=['+X','-X','+Y','-Y','+Z','-Z'];
 // ---------- layout + geometry ----------
 // AI: mini: L keeps only the orientation; the wiring profile (PRO) has the lines, routes and LED counts
 let L=Object.assign({up:4,front:2},store.get('layout',{}));
-let PRO=(()=>{const p=store.get('profile',null);return p&&p.v===CubeGeo.PROFILES.mini.v&&Array.isArray(p.lines)&&p.lines.length?p:CubeGeo.clone(CubeGeo.PROFILES.mini)})();   // AI: an older saved profile (before v) is replaced by the current default
+let VIEW=store.get('view','mini')==='big'?'big':'mini';const proKey=()=>VIEW==='big'?'profileBig':'profile';
+const proLoad=()=>{const p=store.get(proKey(),null),d=CubeGeo.PROFILES[VIEW];return p&&p.v===d.v&&Array.isArray(p.lines)&&p.lines.length?p:CubeGeo.clone(d)};
+let PRO=proLoad();   // AI: preview cube = mini wiring or the big cube; an older saved profile (other v) is replaced by the default
 let cfg,geo,N,buf,runner,strips,firstLed,stripsMax,lvRun=null,pvRun=null,miniBuf=null,lvBuf=null,pvBuf=null;
 function cfgFrom(l){const n=PRO.lines.length;return{ledsPerWire:Math.max(1,...PRO.lines.map(CubeGeo.lineLen)),ledsPerEdge:Math.max(1,...PRO.lines.flatMap(x=>x.runs.map(r=>r.n|0))),cornerGap:0,order:[...Array(n)].map((_,k)=>k),reversed:Array(n).fill(false),up:+l.up,front:+l.front}}
 function rebuild(){
@@ -5489,7 +6132,7 @@ function openWs(host){
  try{ws=new WebSocket('ws://'+host+'/ws');ws.binaryType='arraybuffer'}catch(e){ws=null;return}
  ws.onmessage=e=>{if(typeof e.data!=='string'){const b=new Uint8Array(e.data);if(b[0]===76){const off=b[1]===2?4:2;liveBuf=b.subarray(off);liveAt=performance.now()}
   else if(b[0]===69&&b.length>=17){eqBins=b.slice(1,17);eqAt=performance.now()}
-  else if(b[0]===65)CubeSense.parseWs(b)}};   // AI: 'A' + int16 x,y,z milli-g (mini cube IMU)   // AI: 'E' + 16 GEQ bins (mic EQ)
+  else if(b[0]===65||b[0]===71)CubeSense.parseWs(b)}};   // AI: 'A' accel milli-g, 'G' gyro milli-rad/s (mini cube IMU)   // AI: 'E' + 16 GEQ bins (mic EQ)
  ws.onopen=()=>{if(live)ws.send('{"lv":true}');if(hasCube)ws.send('{"cube":{"eqs":true}}')};
  ws.onclose=()=>{liveBuf=null;setTimeout(()=>{if(connected)openWs(host)},2000)};
 }
@@ -7526,7 +8169,7 @@ let streamOn=false,lastStream=0,lastRead=0;
 // the one LED count every strip shares, or '' when they differ
 function edgeCount(){const n=PRO.lines.flatMap(x=>x.runs.map(r=>r.n|0));return n.length&&n.every(v=>v===n[0])?n[0]:''}
 function setEdgeCount(n){if(!(n>0))return toast('type an LED count first');PRO.lines.forEach(x=>x.runs.forEach(r=>r.n=n));PRO.placeholder=false;proSave(true);toast(n+' leds on every edge')}
-function proSave(rows){PRO.v=CubeGeo.PROFILES.mini.v;store.set('profile',PRO);rebuild();drawCorners();buildLineButtons();if(rows)buildWiring();else wiringInfo();
+function proSave(rows){PRO.v=CubeGeo.PROFILES[VIEW].v;store.set(proKey(),PRO);rebuild();drawCorners();buildLineButtons();if(rows)buildWiring();else wiringInfo();
  if(testMode&&T[testMode]&&testMode!=='run'){stopTest();T[testMode]()}}
 // light one strip (run r on line k): the strip in its line color, its first LED (data enters here) white
 function showRun(k,r){const s=geo.lineStart[k],n=geo.lineLen[k];let a=-1,b=-1;
@@ -7578,8 +8221,9 @@ function miniInit(){
  $('lpe').onchange=()=>{const n=parseInt($('lpe').value,10);if(n>0&&n!==edgeCount())setEdgeCount(n)};
  $('mwCopy').onclick=async()=>{const t=CubeGeo.toText(PRO);try{await navigator.clipboard.writeText(t);toast('wiring copied')}catch(e){$('mwMsg').innerHTML=`<li>${esc(t).replace(/\n/g,'<br>')}</li>`}};
  $('mwPaste').onclick=()=>{const t=prompt('Paste wiring (one line per data line):',CubeGeo.toText(PRO));if(!t)return;const L2=parseWiring(t);if(!L2.length)return toast('could not read that wiring');
-  PRO={id:'mini',v:CubeGeo.PROFILES.mini.v,name:'Mini cube',lines:L2.map((x,k)=>Object.assign({color:(PRO.lines[k]||{}).color||['#FFFFFF','#FF3B30','#00AEEF','#FFD000'][k%4],label:x.name.toLowerCase()},x))};proSave(true);toast('wiring loaded')};
- $('mwReset').onclick=()=>arm($('mwReset'),'reset to sketch',()=>{PRO=CubeGeo.clone(CubeGeo.PROFILES.mini);proSave(true)});
+  PRO={id:VIEW,v:CubeGeo.PROFILES[VIEW].v,name:CubeGeo.PROFILES[VIEW].name,lines:L2.map((x,k)=>Object.assign({color:(PRO.lines[k]||{}).color||['#FFFFFF','#FF3B30','#00AEEF','#FFD000'][k%4],label:x.name.toLowerCase()},x))};proSave(true);toast('wiring loaded')};
+ $('mwReset').onclick=()=>arm($('mwReset'),'reset to sketch',()=>{PRO=CubeGeo.clone(CubeGeo.PROFILES[VIEW]);proSave(true)});
+ $('viewCube').value=VIEW;$('viewCube').onchange=()=>{VIEW=$('viewCube').value==='big'?'big':'mini';store.set('view',VIEW);PRO=proLoad();proSave(true);toast(VIEW==='big'?'previewing the big cube':'previewing the mini cube')};
  $('mwOff').onclick=async()=>{await endTest();document.querySelectorAll('[data-mwrun]').forEach(x=>x.setAttribute('aria-pressed',false))};
 
  // motion panel

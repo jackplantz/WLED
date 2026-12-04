@@ -5,7 +5,7 @@ let streamOn=false,lastStream=0,lastRead=0;
 // the one LED count every strip shares, or '' when they differ
 function edgeCount(){const n=PRO.lines.flatMap(x=>x.runs.map(r=>r.n|0));return n.length&&n.every(v=>v===n[0])?n[0]:''}
 function setEdgeCount(n){if(!(n>0))return toast('type an LED count first');PRO.lines.forEach(x=>x.runs.forEach(r=>r.n=n));PRO.placeholder=false;proSave(true);toast(n+' leds on every edge')}
-function proSave(rows){PRO.v=CubeGeo.PROFILES.mini.v;store.set('profile',PRO);rebuild();drawCorners();buildLineButtons();if(rows)buildWiring();else wiringInfo();
+function proSave(rows){PRO.v=CubeGeo.PROFILES[VIEW].v;store.set(proKey(),PRO);rebuild();drawCorners();buildLineButtons();if(rows)buildWiring();else wiringInfo();
  if(testMode&&T[testMode]&&testMode!=='run'){stopTest();T[testMode]()}}
 // light one strip (run r on line k): the strip in its line color, its first LED (data enters here) white
 function showRun(k,r){const s=geo.lineStart[k],n=geo.lineLen[k];let a=-1,b=-1;
@@ -57,8 +57,9 @@ function miniInit(){
  $('lpe').onchange=()=>{const n=parseInt($('lpe').value,10);if(n>0&&n!==edgeCount())setEdgeCount(n)};
  $('mwCopy').onclick=async()=>{const t=CubeGeo.toText(PRO);try{await navigator.clipboard.writeText(t);toast('wiring copied')}catch(e){$('mwMsg').innerHTML=`<li>${esc(t).replace(/\n/g,'<br>')}</li>`}};
  $('mwPaste').onclick=()=>{const t=prompt('Paste wiring (one line per data line):',CubeGeo.toText(PRO));if(!t)return;const L2=parseWiring(t);if(!L2.length)return toast('could not read that wiring');
-  PRO={id:'mini',v:CubeGeo.PROFILES.mini.v,name:'Mini cube',lines:L2.map((x,k)=>Object.assign({color:(PRO.lines[k]||{}).color||['#FFFFFF','#FF3B30','#00AEEF','#FFD000'][k%4],label:x.name.toLowerCase()},x))};proSave(true);toast('wiring loaded')};
- $('mwReset').onclick=()=>arm($('mwReset'),'reset to sketch',()=>{PRO=CubeGeo.clone(CubeGeo.PROFILES.mini);proSave(true)});
+  PRO={id:VIEW,v:CubeGeo.PROFILES[VIEW].v,name:CubeGeo.PROFILES[VIEW].name,lines:L2.map((x,k)=>Object.assign({color:(PRO.lines[k]||{}).color||['#FFFFFF','#FF3B30','#00AEEF','#FFD000'][k%4],label:x.name.toLowerCase()},x))};proSave(true);toast('wiring loaded')};
+ $('mwReset').onclick=()=>arm($('mwReset'),'reset to sketch',()=>{PRO=CubeGeo.clone(CubeGeo.PROFILES[VIEW]);proSave(true)});
+ $('viewCube').value=VIEW;$('viewCube').onchange=()=>{VIEW=$('viewCube').value==='big'?'big':'mini';store.set('view',VIEW);PRO=proLoad();proSave(true);toast(VIEW==='big'?'previewing the big cube':'previewing the mini cube')};
  $('mwOff').onclick=async()=>{await endTest();document.querySelectorAll('[data-mwrun]').forEach(x=>x.setAttribute('aria-pressed',false))};
 
  // motion panel

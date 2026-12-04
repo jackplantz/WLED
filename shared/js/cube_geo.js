@@ -22,7 +22,7 @@
   var PROFILES = {
     // Big cube (Nonstandard DJ booth), measured by Emma on Nov 29: 6 lines x 4 edges x 43 LEDs
     big: {
-      id: 'big', name: 'Big cube', size: '7 ft', board: 'QuinLED Dig-Octa v4',
+      id: 'big', v: 1, name: 'Big cube', size: '7 ft', board: 'QuinLED Dig-Octa v4',
       lines: [
         { name: 'W1', color: '#FFFFFF', label: 'white', runs: seq([1, 2, 3, 4, 8], 43) },
         { name: 'W2', color: '#B8642E', label: 'brown', runs: seq([1, 5, 8, 7, 6], 43) },

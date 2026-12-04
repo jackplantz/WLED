@@ -15,12 +15,14 @@
 //   shake  0..1 energy envelope of |lin| (rises fast, falls over ~0.6 s)
 //   tap    {t: ms of the last knock, dir: [x,y,z] unit direction it came from, power 0..1, n: count}
 //   still  true when nothing has moved for ~1 s
+//   gyro   [x,y,z] rotation rate in cube frame, rad/s (sim: from tilt changes + spin button); spin = |rate about real up| smoothed, yaw = integrated turn about real up (rad)
 //   air    true while in free fall (|a| under 0.35 g for 60 ms or more), airT = ms in the air so far, land = {t, power, n, airMs}
 //   src    'sim' | 'phone' | 'cube' | 'net'
 //   age    ms since the last raw sample
 //
 // Wire format for the cube firmware (proposal, matches what the page parses):
 //   websocket binary frame: byte 0 = 'A' (65), then int16 LE ax, ay, az in milli-g (sensor frame)
+//   gyro:  byte 0 = 'G' (71), then int16 LE gx, gy, gz in milli-rad/s (sensor frame)
 //   or JSON state field  "imu": {"a": [ax, ay, az]}  in g.
 (function (root) {
   'use strict';
@@ -42,10 +44,10 @@
     mount: 'x→x z→up',
     src: 'sim',
     tapLevel: 0.9,                 // g of sudden motion that counts as a knock
-    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, air: false, airT: 0, land: { t: 0, power: 0, n: 0, airMs: 0 }, src: 'sim', age: 0 },
+    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, gyro: [0, 0, 0], spin: 0, yaw: 0, air: false, airT: 0, land: { t: 0, power: 0, n: 0, airMs: 0 }, src: 'sim', age: 0 },
     _lowSince: 0,
-    _grav: [0, 0, 1], _raw: [0, 0, 1], _rawT: 0, _last: 0, _quiet: 0, _tapHold: 0,
-    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null, fallUntil: 0 },   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
+    _grav: [0, 0, 1], _raw: [0, 0, 1], _rawT: 0, _gyro: [0, 0, 0], _gyroT: 0, _prevUp: null, _last: 0, _quiet: 0, _tapHold: 0,
+    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null, fallUntil: 0, spin: 0 },   // spin: rad/s about real up   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
     listeners: [],
 
     // raw sample from any source, in g, sensor frame. src must match the selected source or it is ignored.
@@ -53,6 +55,10 @@
       if (src && src !== this.src) return;
       this._raw = mul(MOUNTS[this.mount] || MOUNTS['x→x z→up'], [ax, ay, az]);
       this._rawT = Date.now();
+    },
+    feedGyro: function (gx, gy, gz, src) {
+      if (src && src !== this.src) return;
+      this._gyro = mul(MOUNTS[this.mount] || MOUNTS['x→x z→up'], [gx, gy, gz]); this._gyroT = Date.now();
     },
     setSource: function (s) { this.src = s; this.cur.src = s; if (s === 'phone') this.phoneOn(); },
     setMount: function (m) { if (MOUNTS[m]) this.mount = m; },
@@ -95,15 +101,16 @@
     },
     // websocket binary frame from the cube firmware: 'A' + int16 LE x,y,z in milli-g
     parseWs: function (bytes) {
-      if (bytes.length < 7 || bytes[0] !== 65) return false;
-      var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      this.feed(dv.getInt16(1, true) / 1000, dv.getInt16(3, true) / 1000, dv.getInt16(5, true) / 1000, 'cube');
+      if (bytes.length < 7 || (bytes[0] !== 65 && bytes[0] !== 71)) return false;
+      var dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), x = dv.getInt16(1, true) / 1000, y = dv.getInt16(3, true) / 1000, z = dv.getInt16(5, true) / 1000;
+      if (bytes[0] === 65) this.feed(x, y, z, 'cube'); else this.feedGyro(x, y, z, 'cube');
       return true;
     },
 
     // call once per animation frame
     update: function (now) {
-      var dt = this._last ? Math.min(0.1, (now - this._last) / 1000) : 0.016; this._last = now;
+      var dt = this._last ? (now - this._last) / 1000 : 0.016; this._last = now;
+      if (!(dt > 0) || dt > 0.1) dt = dt > 0 ? 0.1 : 0.016;   // clock jumped back or stalled
       if (this.src === 'sim') this._simSample(now);
       var c = this.cur, a = this._raw, g = this._grav, al = len(a);
       // free fall: the sensor reads near 0 g; keep the last gravity direction while in the air
@@ -125,6 +132,17 @@
         c.tap = { t: now, dir: norm([-c.lin[0], -c.lin[1], -c.lin[2]]), power: Math.min(1, (m - this.tapLevel) / 1.5 + 0.3), n: c.tap.n + 1 };
         for (var k = 0; k < this.listeners.length; k++) try { this.listeners[k](c.tap); } catch (e) {}
       }
+      var upN = [-c.down[0], -c.down[1], -c.down[2]];
+      if (this.src !== 'sim' && Date.now() - this._gyroT < 500) c.gyro = this._gyro.slice();
+      else {
+        var w = [0, 0, 0], pu = this._prevUp;
+        if (pu) { var cr = [pu[1] * upN[2] - pu[2] * upN[1], pu[2] * upN[0] - pu[0] * upN[2], pu[0] * upN[1] - pu[1] * upN[0]]; for (var q = 0; q < 3; q++) w[q] = -cr[q] / Math.max(dt, 1e-3); }
+        var sp = this.src === 'sim' ? this.sim.spin : 0; for (q = 0; q < 3; q++) w[q] += upN[q] * sp;
+        c.gyro = w;
+      }
+      this._prevUp = upN;
+      var wu = c.gyro[0] * upN[0] + c.gyro[1] * upN[1] + c.gyro[2] * upN[2];
+      c.yaw += wu * dt; c.spin = lp(c.spin, Math.abs(wu), dt, 0.25);
       this._quiet = m > 0.04 ? 0 : this._quiet + dt;
       c.still = this._quiet > 1;
       c.src = this.src; c.age = this._rawT ? Date.now() - this._rawT : 1e9;
