@@ -106,6 +106,7 @@ jobs:
         cp "$(ls art/cube_esp32_eth_slim/*.bin | head -n1)" dist/CUBE_3Firmware_slim_OTA.bin
         cp "$(ls art/cube_esp32_16M_eth_full/*.bin | head -n1)" dist/CUBE_3Firmware_16M_eth_full.bin
         cp cube/release/CUBE_3Engine/CUBE_3Engine.html dist/
+        cp cube/release/CUBE_3Engine/CUBE_3Engine_Manual.pdf dist/
         (cd cube/release/CUBE_3Engine && zip -r ../../../dist/CUBE_3Engine_upload.zip upload README.md)
         ls -la dist
     - uses: softprops/action-gh-release@v2
