@@ -9,29 +9,29 @@
 <line x1="110.0" y1="84.3" x2="121.7" y2="98.6" stroke="#00AEEF" stroke-width="1.4" stroke-linecap="round"/>
 <path d="M100,68 a10,10 0 0 1 20,0" stroke="#00AEEF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
 <text x="132.0" y="68.0" font-family="Jura,sans-serif" font-size="13" font-weight="300" letter-spacing=".06em" fill="#00AEEF" text-anchor="start" opacity="1">♪</text>
-<circle cx="320.0" cy="70.0" r="7.800000000000001" stroke="#2FD36B" stroke-width="1.4" fill="none"/>
-<line x1="320.0" y1="77.8" x2="320.0" y2="96.0" stroke="#2FD36B" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="320.0" y1="96.0" x2="310.9" y2="115.5" stroke="#2FD36B" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="320.0" y1="96.0" x2="329.1" y2="115.5" stroke="#2FD36B" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="320.0" y1="84.3" x2="308.3" y2="98.6" stroke="#2FD36B" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="320.0" y1="84.3" x2="331.7" y2="98.6" stroke="#2FD36B" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="332.0" y1="88.0" x2="344.0" y2="74.0" stroke="#2FD36B" stroke-width="2" stroke-linecap="round"/>
-<path d="M262,118 l16,-30 l10,14 l12,-22 l18,38" stroke="#2FD36B" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
-<circle cx="530.0" cy="70.0" r="7.800000000000001" stroke="#EC008C" stroke-width="1.4" fill="none"/>
-<line x1="530.0" y1="77.8" x2="530.0" y2="96.0" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="530.0" y1="96.0" x2="520.9" y2="115.5" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="530.0" y1="96.0" x2="539.1" y2="115.5" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="530.0" y1="84.3" x2="518.3" y2="98.6" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
-<line x1="530.0" y1="84.3" x2="541.7" y2="98.6" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
-<rect x="522.0" y="62.0" width="16.0" height="9.0" rx="2" stroke="#EC008C" stroke-width="1.2" fill="#EC008C44"/>
-<path d="M554,120 h34 v-16 h-22 l-8,8 h-4 z" stroke="#EC008C" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
-<circle cx="562.0" cy="122.0" r="3" stroke="#EC008C" stroke-width="1.2" fill="none"/>
-<circle cx="582.0" cy="122.0" r="3" stroke="#EC008C" stroke-width="1.2" fill="none"/>
+<circle cx="320.0" cy="70.0" r="7.800000000000001" stroke="#EC008C" stroke-width="1.4" fill="none"/>
+<line x1="320.0" y1="77.8" x2="320.0" y2="96.0" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="320.0" y1="96.0" x2="310.9" y2="115.5" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="320.0" y1="96.0" x2="329.1" y2="115.5" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="320.0" y1="84.3" x2="308.3" y2="98.6" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="320.0" y1="84.3" x2="331.7" y2="98.6" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="332.0" y1="88.0" x2="344.0" y2="74.0" stroke="#EC008C" stroke-width="2" stroke-linecap="round"/>
+<path d="M262,118 l16,-30 l10,14 l12,-22 l18,38" stroke="#EC008C" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+<circle cx="530.0" cy="70.0" r="7.800000000000001" stroke="#E6C800" stroke-width="1.4" fill="none"/>
+<line x1="530.0" y1="77.8" x2="530.0" y2="96.0" stroke="#E6C800" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="530.0" y1="96.0" x2="520.9" y2="115.5" stroke="#E6C800" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="530.0" y1="96.0" x2="539.1" y2="115.5" stroke="#E6C800" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="530.0" y1="84.3" x2="518.3" y2="98.6" stroke="#E6C800" stroke-width="1.4" stroke-linecap="round"/>
+<line x1="530.0" y1="84.3" x2="541.7" y2="98.6" stroke="#E6C800" stroke-width="1.4" stroke-linecap="round"/>
+<rect x="522.0" y="62.0" width="16.0" height="9.0" rx="2" stroke="#E6C800" stroke-width="1.2" fill="#E6C80044"/>
+<path d="M554,120 h34 v-16 h-22 l-8,8 h-4 z" stroke="#E6C800" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<circle cx="562.0" cy="122.0" r="3" stroke="#E6C800" stroke-width="1.2" fill="none"/>
+<circle cx="582.0" cy="122.0" r="3" stroke="#E6C800" stroke-width="1.2" fill="none"/>
 <text x="110.0" y="142.0" font-family="GeistMono,'Geist Mono',monospace" font-size="9" font-weight="300" letter-spacing=".12em" fill="#00AEEF" text-anchor="middle" opacity="1">THE VISIONARY</text>
-<text x="110.0" y="154.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">sound · taste · decrees</text>
-<text x="320.0" y="142.0" font-family="GeistMono,'Geist Mono',monospace" font-size="9" font-weight="300" letter-spacing=".12em" fill="#2FD36B" text-anchor="middle" opacity="1">THE TINKERER</text>
+<text x="110.0" y="154.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">sound · taste</text>
+<text x="320.0" y="142.0" font-family="GeistMono,'Geist Mono',monospace" font-size="9" font-weight="300" letter-spacing=".12em" fill="#EC008C" text-anchor="middle" opacity="1">THE TINKERER</text>
 <text x="320.0" y="154.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">wiring · code · mountains</text>
-<text x="530.0" y="142.0" font-family="GeistMono,'Geist Mono',monospace" font-size="9" font-weight="300" letter-spacing=".12em" fill="#EC008C" text-anchor="middle" opacity="1">THE BUILDER</text>
+<text x="530.0" y="142.0" font-family="GeistMono,'Geist Mono',monospace" font-size="9" font-weight="300" letter-spacing=".12em" fill="#E6C800" text-anchor="middle" opacity="1">THE BUILDER</text>
 <text x="530.0" y="154.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">tools · space · persistence</text>
 <line x1="150.0" y1="92.0" x2="280.0" y2="92.0" stroke="#E8E8EC" stroke-width="1" stroke-linecap="round"/>
 <text x="215.0" y="86.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">old friends: wind, rock, college</text>

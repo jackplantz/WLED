@@ -154,10 +154,10 @@ s.save('lore-fire')
 s = S(640, 280).fig(3, 'Org chart (unofficial)')
 V, T, B = (110, 70), (320, 70), (530, 70)
 s.stick(*V, C, 1.3); s.path(f'M{V[0]-10},{V[1]-2} a10,10 0 0 1 20,0', C, 2); s.t(V[0] + 22, V[1] - 2, '♪', 13, C, 'start', 'jura')
-s.stick(*T, G, 1.3); s.line(T[0] + 12, T[1] + 18, T[0] + 24, T[1] + 4, G, 2)
-s.path(f'M{T[0]-58},{T[1]+48} l16,-30 l10,14 l12,-22 l18,38', G, 1.1, op=.7)
-s.stick(*B, M, 1.3); s.rect(B[0] - 8, B[1] - 8, 16, 9, M, 1.2, M + '44', 2); s.path(f'M{B[0]+24},{B[1]+50} h34 v-16 h-22 l-8,8 h-4 z', M, 1.2); s.circ(B[0] + 32, B[1] + 52, 3, M, 1.2); s.circ(B[0] + 52, B[1] + 52, 3, M, 1.2)
-for (x, y), name, role, c in ((V, 'THE VISIONARY', 'sound · taste · decrees', C), (T, 'THE TINKERER', 'wiring · code · mountains', G), (B, 'THE BUILDER', 'tools · space · persistence', M)):
+s.stick(*T, M, 1.3); s.line(T[0] + 12, T[1] + 18, T[0] + 24, T[1] + 4, M, 2)
+s.path(f'M{T[0]-58},{T[1]+48} l16,-30 l10,14 l12,-22 l18,38', M, 1.1, op=.7)
+s.stick(*B, Y, 1.3); s.rect(B[0] - 8, B[1] - 8, 16, 9, Y, 1.2, Y + '44', 2); s.path(f'M{B[0]+24},{B[1]+50} h34 v-16 h-22 l-8,8 h-4 z', Y, 1.2); s.circ(B[0] + 32, B[1] + 52, 3, Y, 1.2); s.circ(B[0] + 52, B[1] + 52, 3, Y, 1.2)
+for (x, y), name, role, c in ((V, 'THE VISIONARY', 'sound · taste', C), (T, 'THE TINKERER', 'wiring · code · mountains', M), (B, 'THE BUILDER', 'tools · space · persistence', Y)):
     s.t(x, y + 72, name, 9, c, 'middle'); s.t(x, y + 84, role, 7.5, D, 'middle')
 s.line(150, 92, 280, 92, W_, 1); s.t(215, 86, 'old friends: wind, rock, college', 7, D, 'middle')
 pts = []
@@ -296,9 +296,9 @@ s.t(95, 228, 'THE CITY OF CUBES', 8.5, W_, 'middle')
 s.path('M400,210 l60,-110 l30,46 l42,-82 l70,146', W_, 1.3); s.path('M478,82 l10,18 l-20,0 z', W_, 1, '#000')
 s.t(520, 228, 'THE MOUNTAINS', 8.5, W_, 'middle')
 s.path('M180,150 C250,90 330,90 392,150', D, 1.1, dash='3 5'); s.arrow(380, 140, 392, 150, D, 1.1)
-s.stick(286, 92, G, 0.8); s.t(286, 72, 'the tinkerer, commuting', 7, D, 'middle')
+s.stick(286, 92, M, 0.8); s.t(286, 72, 'the tinkerer, commuting', 7, D, 'middle')
 cx = 430
-s.stick(cx, 158, C, 0.75); s.stick(cx + 34, 158, G, 0.75); s.stick(cx + 68, 158, M, 0.75)
+s.stick(cx, 158, C, 0.75); s.stick(cx + 34, 158, M, 0.75); s.stick(cx + 68, 158, Y, 0.75)
 s.cube(cx + 92, 168, 30, 14, W_, 1.2); s.cube(cx + 132, 186, 14, 7, C, 1.2)
 for k in range(5):
     an = -math.pi / 2 + (k - 2) * 0.5
@@ -307,3 +307,136 @@ s.t(cx + 150, 150, ';)', 9, Y, 'start', 'jura')
 s.t(cx + 150, 136, 'wink', 7, D)
 s.save('lore-map')
 print('ok')
+
+# 10 · the last track (finale) -------------------------------------------------
+import random
+random.seed(7)
+s = S(640, 478).fig(10, 'The last track rings out')
+# mirror ball and beams, drawn first so everything sits over them
+mbx, mby = 330, 50
+for ang, c in ((-62, M), (-44, C), (-24, Y), (-8, G), (12, P), (30, C), (50, M), (66, Y)):
+    r = math.radians(90 + ang); L = 470
+    s.add(f'<line x1="{mbx}" y1="{mby}" x2="{mbx+L*math.cos(r):.1f}" y2="{mby+L*math.sin(r):.1f}" stroke="{c}" stroke-width="10" opacity="0.07"/>')
+    s.add(f'<line x1="{mbx}" y1="{mby}" x2="{mbx+L*math.cos(r):.1f}" y2="{mby+L*math.sin(r):.1f}" stroke="{c}" stroke-width=".7" opacity="0.45"/>')
+s.line(mbx, 26, mbx, mby - 13, D, 1)
+s.circ(mbx, mby, 13, W_, 1.3, '#000')
+for k in (-8, 0, 8):
+    s.path(f'M{mbx-12.5},{mby+k} q12.5,{-2 if k else 0} 25,0', W_, .5, op=.7)
+for k in (-6, 0, 6):
+    s.add(f'<ellipse cx="{mbx}" cy="{mby}" rx="{abs(k)+.01 if k else .1}" ry="13" fill="none" stroke="{W_}" stroke-width=".5" opacity=".7"/>' if k == 0 else f'<ellipse cx="{mbx}" cy="{mby}" rx="7" ry="13" fill="none" stroke="{W_}" stroke-width=".5" opacity=".7"/>')
+for dx_, dy_ in ((-20, -6), (19, -9), (-17, 12), (22, 10)):
+    s.t(mbx + dx_, mby + dy_ + 3, '+', 8, W_, 'middle', 'jura', .8)
+s.add('<g transform="translate(0,-4)">')
+GR1, GR2 = '#6A6A70', '#3E3E44'
+
+
+def dancer(x, y, c, sc=1.0, arms='up', legs='stand', smile=False, w=1.5, lean=0):
+    r = 6.5 * sc; neck = y + r; hip = (x + lean * sc, y + r + 20 * sc)
+    s.circ(x, y, r, c, w)
+    if smile:
+        s.path(f'M{x-3*sc},{y+1.5*sc} q{3*sc},{3*sc} {6*sc},0', c, 1.1)
+        s.dot(x - 2.3 * sc, y - 1.8 * sc, 0.9 * sc, c); s.dot(x + 2.3 * sc, y - 1.8 * sc, 0.9 * sc, c)
+    s.line(x, neck, hip[0], hip[1], c, w)
+    sh = (x + lean * sc * .3, neck + 5 * sc)
+    A = {'up': [(-10, -14), (10, -14)], 'v': [(-14, -6), (14, -6)], 'wave': [(-12, -14), (13, 6)],
+         'fist': [(-3, -19), (12, 8)], 'hips': [(-9, 8), (9, 8)], 'down': [(-9, 12), (9, 12)], 'point': [(-12, 8), (16, -12)]}[arms]
+    for ax, ay in A:
+        s.line(sh[0], sh[1], sh[0] + ax * sc, sh[1] + ay * sc, c, w)
+    L = {'stand': [(-7, 17), (7, 17)], 'kick': [(-6, 17), (15, 9)], 'step': [(-9, 16), (4, 17)], 'wide': [(-11, 15), (11, 15)]}[legs]
+    for lx, ly in L:
+        s.line(hip[0], hip[1], hip[0] + lx * sc, hip[1] + ly * sc, c, w)
+    return sh
+
+
+# floor and rug
+s.line(0, 420, 640, 420, GR2, 1)
+s.path('M196,420 L446,420 L524,366 L274,366 Z', '#6B4430', 1.1, op=.9)
+for k in range(1, 6):
+    s.line(196 + k * 41.7, 420, 274 + k * 41.7, 366, '#6B4430', .6)
+
+# grey crowd, back rows first (small, dim), then front (bigger)
+back = [(24, 246, 'up', 'stand'), (196, 236, 'wave', 'step'), (40, 300, 'v', 'step'), (604, 246, 'v', 'stand'), (632, 300, 'up', 'wide'),
+        ]
+for x, y, a, l in back:
+    dancer(x, y, GR2, 0.85, a, l, w=1.2, lean=random.choice([-2, 0, 2]))
+front = [(28, 372, 'up', 'kick'), (80, 388, 'v', 'wide'), (184, 398, 'fist', 'stand'), (468, 398, 'up', 'step'), (528, 384, 'wave', 'kick'),
+         (600, 372, 'up', 'step')]
+for x, y, a, l in front:
+    dancer(x, y, GR1, 1.15, a, l, w=1.4, lean=random.choice([-3, 0, 3]))
+
+# the great cube
+fx, fy, A, d = 228, 218, 188, 84
+dx, dy = d, -d * 0.72
+F = [(fx, fy), (fx + A, fy), (fx + A, fy + A), (fx, fy + A)]
+Bk = [(x + dx, y + dy) for x, y in F]
+edges = [(Bk[0], Bk[1], P), (Bk[1], Bk[2], C), (Bk[2], Bk[3], G), (Bk[3], Bk[0], O),
+         (F[0], Bk[0], M), (F[1], Bk[1], Y), (F[2], Bk[2], P), (F[3], Bk[3], C),
+         (F[0], F[1], C), (F[1], F[2], M), (F[2], F[3], Y), (F[3], F[0], G)]
+def edge(i):
+    p, q, c = edges[i]
+    back_edge = i < 4 or i == 7
+    s.add(f'<line x1="{p[0]:.1f}" y1="{p[1]:.1f}" x2="{q[0]:.1f}" y2="{q[1]:.1f}" stroke="{c}" stroke-width="9" stroke-linecap="round" opacity="0.22"/>')
+    s.line(p[0], p[1], q[0], q[1], c, 1.7 if back_edge else 2.4)
+for i in (0, 1, 2, 3, 4, 5, 6, 7):
+    edge(i)
+
+# DJ table inside the cube (behind the front face)
+tx0, tx1, ty = 268, 384, 364
+vx, vy = 330, 300
+dancer(vx, vy, C, 1.3, 'fist', 'stand', smile=True, w=1.8)
+s.path(f'M{vx-9},{vy-3} a9,9 0 0 1 18,0', C, 2.2); s.rect(vx - 11.5, vy - 3, 4, 7, C, 1, C, 1); s.rect(vx + 7.5, vy - 3, 4, 7, C, 1, C, 1)
+s.path(f'M{tx0},{ty} h{tx1-tx0} l16,-11 h{-(tx1-tx0)} z', W_, 1.3, '#000')
+s.line(tx0 + 8, ty, tx0 + 3, 404, W_, 1.3); s.line(tx1 - 8, ty, tx1 - 3, 404, W_, 1.3)
+for cx_ in (tx0 + 28, tx1 - 20):
+    s.add(f'<ellipse cx="{cx_}" cy="{ty-5.5}" rx="15" ry="3.8" fill="none" stroke="{W_}" stroke-width="1.1"/>'); s.dot(cx_, ty - 5.5, 1.3, W_)
+s.rect(tx0 + 52, ty - 9.5, 24, 6.5, W_, 1, '#000', 1)
+for k in range(3):
+    s.dot(tx0 + 57 + k * 7, ty - 6.2, 1.2, [R, Y, G][k])
+# sound waves and notes
+for k in range(3):
+    r = 22 + k * 13
+    s.path(f'M{vx-18-k*10},{vy+6-r*0.35} q{-8-k*3},{r*0.35} 0,{r*0.7}', C, 1.2, op=.6 - k * .16)
+    s.path(f'M{vx+18+k*10},{vy+6-r*0.35} q{8+k*3},{r*0.35} 0,{r*0.7}', C, 1.2, op=.6 - k * .16)
+for x, y, ch in ((276, 270, '♪'), (392, 262, '♫'), (310, 244, '♪'), (420, 300, '♪')):
+    s.t(x, y, ch, 13, C, 'middle', 'jura', .85)
+
+# front edges over everything inside, then the corner balls
+for i in (8, 9, 10, 11):
+    edge(i)
+for p in F + Bk:
+    s.circ(p[0], p[1], 4.6, W_, 1.2, '#000')
+# the ghost, perched on the back top corner, watching
+s.ghost(Bk[1][0] + 1, Bk[1][1] - 18, 0.7)
+s.t(Bk[1][0] + 14, Bk[1][1] - 24, 'still here', 7, Y)
+
+# the tinkerer with the iPad
+kx, ky = 112, 282
+sh = dancer(kx, ky, M, 1.4, 'down', 'step', smile=True, w=1.8)
+s.t(kx, ky - 26, 'THE TINKERER', 8.5, M, 'middle'); s.t(kx, ky - 15, 'app open, obviously', 7, D, 'middle')
+s.add(f'<g transform="translate({kx+8},{ky+18}) rotate(-6)">')
+s.rect(0, 0, 50, 36, M, 1.6, '#000', 4)
+s.rect(3, 3, 44, 30, '#1A1A1E', .6, '#0B0B0D', 2)
+s.cube(14, 12, 13, 6, C, .9)
+for k in range(4):
+    s.circ(8 + k * 11, 28, 2.4, [C, M, Y, G][k], .8)
+s.line(4, 7, 13, 7, D, .7)
+s.add('</g>')
+s.line(sh[0], sh[1], kx + 10, ky + 40, M, 1.8); s.line(sh[0], sh[1], kx + 50, ky + 34, M, 1.8)
+s.path(f'M{kx+60},{ky+26} C180,300 200,320 {fx-2},318', M, 1, dash='2 4', op=.85)
+s.t(196, 330, 'live', 6.5, M, 'middle')
+
+# the builder dancing with the small cube
+bx, by = 566, 288
+sh = dancer(bx, by, Y, 1.4, 'up', 'kick', smile=True, w=1.8, lean=3)
+s.add(f'<g transform="translate({bx-12},{by-40}) rotate(16)">'); s.cube(0, 0, 24, 11, C, 1.6)
+s.add('</g>')
+for k in range(5):
+    an = -math.pi / 2 + (k - 2) * 0.45
+    s.line(bx + 6 + 28 * math.cos(an), by - 32 + 28 * math.sin(an), bx + 6 + 34 * math.cos(an), by - 32 + 34 * math.sin(an), C, 1.3)
+s.path(f'M{bx-30},{by+16} q-7,9 0,18 M{bx-38},{by+12} q-9,13 0,26', Y, 1.1, op=.6)
+s.t(bx + 26, by - 46, ';)', 9, C, 'start', 'jura')
+s.t(bx, by - 82, 'THE BUILDER', 8.5, Y, 'middle'); s.t(bx, by - 71, '+ the small cube', 7, D, 'middle')
+s.t(322, 448, 'THE VISIONARY, ON THE DECKS', 8.5, C, 'middle'); s.t(322, 461, 'everyone else: dancing, as intended', 7, D, 'middle')
+s.add('</g>')
+s.save('lore-finale')
+print('finale ok')

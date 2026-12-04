@@ -107,8 +107,8 @@ aside.status b{display:block;font:300 7.6pt/1 GeistMono,monospace;letter-spacing
 .lore p.poem{font:400 17pt/1.55 'IM Fell',serif;font-style:normal;letter-spacing:.01em;text-transform:none;margin:16pt 0 18pt 24pt;color:#F4EBD6;break-inside:avoid;page-break-inside:avoid}
 .lore .album{display:grid;grid-template-columns:repeat(6,1fr);gap:8pt;width:100%;margin-top:4pt}
 .lore .album img{width:100%;object-fit:cover;border-radius:6pt;display:block}
-.lore .album .a1,.lore .album .a2,.lore .album .a3{grid-column:span 2;height:2.95in}
-.lore .album .a4,.lore .album .a5{grid-column:span 3;height:3.3in}
+.lore .album .a1,.lore .album .a2,.lore .album .a3{grid-column:span 2;height:2.7in}
+.lore .album .a4,.lore .album .a5,.lore .album .a6{grid-column:span 2;height:3.75in}
 .lore .album .a5{object-position:50% 40%}
 .lore .sh .sn.ghost{color:#E8E8EC}.toc .n svg{width:16pt;height:16pt;vertical-align:-4pt;color:var(--ink)}
 figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 auto}
@@ -116,5 +116,6 @@ figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 
 .lore .endpage .endlines{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0}
 .lore table.kv{break-inside:avoid;page-break-inside:avoid}
 .lore > .endlines,.lore .endlines:not(.endpage .endlines){margin:34pt 0 0;break-inside:avoid}.lore .endpage{justify-content:center}
-.lore > .endlines{margin-top:110pt !important}
 .lore figure.lore-fig{margin:14pt 0 16pt;break-inside:avoid;page-break-inside:avoid}.lore figure.lore-fig svg{max-height:3.6in}
+
+.lore figure.lore-fig.finale{margin:18pt 0 0}.lore figure.lore-fig.finale svg{max-height:4.75in;width:100%;height:auto}
