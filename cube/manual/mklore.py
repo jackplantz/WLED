@@ -264,25 +264,58 @@ s.t(632, 230, 'THE SMALL CUBE · sense of up', 8.5, C, 'end')
 s.save('lore-offcuts')
 
 # 8 · cube roots -----------------------------------------------------------------
-s = S(640, 230).fig(8, 'Cube roots, compared')
+s = S(640, 412).fig(8, 'Cube roots, compared')
 x0, x1 = 40, 520
 def X(v): return x0 + (v - 1) / 1.2 * (x1 - x0)
 s.line(x0, 80, 630, 80, W_, 1.2)
 for v in (1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2):
     s.line(X(v), 74, X(v), 86, W_, 1); s.t(X(v), 102, f'{v:.1f}', 7.5, D, 'middle')
 s.circ(X(2.0), 80, 6, D, 1.2); s.t(X(2.0), 60, '∛8 = 2', 8.5, D, 'middle'); s.t(X(2.0), 48, 'boring', 7.5, D, 'middle')
+s.circ(X(1.817121), 80, 6, O, 1.6)
+s.t(X(1.817121) + 3, 60, '∛6 = 1.817120592832139…', 8.5, O, 'end')
+s.t(X(1.817121) + 3, 48, 'also acceptable. but cube too small', 7.5, D, 'end')
 s.circ(X(1.912931), 80, 6, Y, 1.6, Y)
 s.t(X(1.912931) - 4, 128, '∛7 = 1.912931182772389', 9, Y, 'end')
 for i, ch in enumerate('1011991168395'):
     s.t(X(1.912931) + 2 + i * 8.5, 128, ch, 9, Y, 'start', 'mono', max(0.08, 1 - i * 0.08))
 s.t(X(1.912931) - 4, 142, 'and on forever. preferred.', 7.5, D, 'end')
-# truck
-s.path('M40,200 h150 v-28 h-48 l-12,-16 h-30 v44', W_, 1.3); s.path('M40,200 v-24 h60', W_, 1.3)
-s.circ(70, 204, 9, W_, 1.3); s.circ(165, 204, 9, W_, 1.3)
-s.line(44, 172, 100, 172, G, 3); s.t(72, 164, '7 FT ✓', 8, G, 'middle')
-s.path('M300,200 h150 v-28 h-48 l-12,-16 h-30 v44', W_, 1.3); s.path('M300,200 v-24 h60', W_, 1.3); s.line(232, 172, 232, 180, R, 1.2); s.t(266, 190, 'tailgate down', 6.5, D, 'middle')
-s.circ(330, 204, 9, W_, 1.3); s.circ(425, 204, 9, W_, 1.3)
-s.line(232, 172, 360, 172, R, 3); s.t(250, 164, '8 FT: nope', 8, R, 'middle')
+# trucks: 6, 7, 8 ft (8 px per ft, bed is 7 ft)
+def truck(x):
+    s.path(f'M{x},212 h150 v-28 h-48 l-12,-16 h-30 v44', W_, 1.3); s.path(f'M{x},212 v-24 h60', W_, 1.3)
+    s.circ(x + 30, 216, 9, W_, 1.3); s.circ(x + 125, 216, 9, W_, 1.3)
+truck(20); s.line(26, 184, 74, 184, O, 3); s.t(50, 176, '6 FT ✓', 8, O, 'middle')
+truck(228); s.line(232, 184, 288, 184, G, 3); s.t(260, 176, '7 FT ✓', 8, G, 'middle')
+truck(470); s.line(402, 184, 470, 184, R, 3); s.line(470, 184, 530, 184, R, 3); s.line(402, 184, 402, 192, R, 1.2)
+s.t(436, 202, 'tailgate down', 6.5, D, 'middle'); s.t(466, 176, '8 FT: nope', 8, R, 'middle')
+# the 6 ft DJ, in a 7 ft cube and in a 6 ft cube (16 px per ft)
+FL = 376
+s.line(20, FL, 620, FL, D, .8)
+def dj(x, arms, lift=0):
+    sc = 96 / 41  # stick figure is 41*sc tall: 6 ft
+    s.stick(x, FL - 35 * sc - lift, C, sc, arms)
+    hy = FL - 35 * sc - lift
+    if arms == 'none':
+        sy = hy + 11 * sc
+        s.path(f'M{x},{sy} L{x-17},{sy-6} L{x-21},{hy-30}', C); s.path(f'M{x},{sy} L{x+17},{sy-6} L{x+21},{hy-30}', C)
+    s.path(f'M{x-14},{hy-2} a14,14 0 0 1 28,0', C, 2.4)
+    s.rect(x - 17, hy - 3, 5, 9, C, 1, C, 1); s.rect(x + 12, hy - 3, 5, 9, C, 1, C, 1)
+# 7 ft cube: fits
+cx = 118; A7 = 112
+s.cube(cx, FL - A7, A7, 46, G, 2.4)
+dj(cx + 52, 'down')
+s.line(cx + A7 + 58, FL - A7, cx + A7 + 58, FL, D, .8); s.t(cx + A7 + 64, FL - A7 / 2, '7 FT', 8, G)
+s.arrow(cx + 92, FL - 96, cx + 92, FL - A7 + 3, D, .8, head=4); s.t(cx + 98, FL - 100, 'headroom', 6.5, D)
+s.t(cx + A7 / 2, FL + 18, '6 FT DJ, 7 FT CUBE ✓', 8, G, 'middle')
+# 6 ft cube: does not fit
+cx = 400; A6 = 96
+s.cube(cx, FL - A6, A6, 40, O, 2.4)
+dj(cx + 46, 'none')
+hx, hy = cx + 46, FL - A6 - 6
+for k, (dx_, dy_) in enumerate(((-26, -10), (22, -14), (-14, -26), (12, -28))):
+    s.line(hx + dx_ * .55, hy + dy_ * .55, hx + dx_, hy + dy_, R, 1.4)
+s.t(hx + 58, hy - 4, 'bonk', 8, R, 'start', 'jura')
+s.line(cx + A6 + 50, FL - A6, cx + A6 + 50, FL, D, .8); s.t(cx + A6 + 56, FL - A6 / 2, '6 FT', 8, O)
+s.t(cx + A6 / 2, FL + 18, '6 FT DJ, 6 FT CUBE ✗', 8, R, 'middle'); s.t(cx + A6 / 2, FL + 30, 'tubes and corners eat the headroom', 6.5, D, 'middle')
 s.save('lore-roots')
 
 # 9 · where they are now ---------------------------------------------------------
@@ -311,22 +344,8 @@ print('ok')
 # 10 · the last track (finale) -------------------------------------------------
 import random
 random.seed(7)
-s = S(640, 478).fig(10, 'The last track rings out')
-# mirror ball and beams, drawn first so everything sits over them
-mbx, mby = 330, 50
-for ang, c in ((-62, M), (-44, C), (-24, Y), (-8, G), (12, P), (30, C), (50, M), (66, Y)):
-    r = math.radians(90 + ang); L = 470
-    s.add(f'<line x1="{mbx}" y1="{mby}" x2="{mbx+L*math.cos(r):.1f}" y2="{mby+L*math.sin(r):.1f}" stroke="{c}" stroke-width="10" opacity="0.07"/>')
-    s.add(f'<line x1="{mbx}" y1="{mby}" x2="{mbx+L*math.cos(r):.1f}" y2="{mby+L*math.sin(r):.1f}" stroke="{c}" stroke-width=".7" opacity="0.45"/>')
-s.line(mbx, 26, mbx, mby - 13, D, 1)
-s.circ(mbx, mby, 13, W_, 1.3, '#000')
-for k in (-8, 0, 8):
-    s.path(f'M{mbx-12.5},{mby+k} q12.5,{-2 if k else 0} 25,0', W_, .5, op=.7)
-for k in (-6, 0, 6):
-    s.add(f'<ellipse cx="{mbx}" cy="{mby}" rx="{abs(k)+.01 if k else .1}" ry="13" fill="none" stroke="{W_}" stroke-width=".5" opacity=".7"/>' if k == 0 else f'<ellipse cx="{mbx}" cy="{mby}" rx="7" ry="13" fill="none" stroke="{W_}" stroke-width=".5" opacity=".7"/>')
-for dx_, dy_ in ((-20, -6), (19, -9), (-17, 12), (22, 10)):
-    s.t(mbx + dx_, mby + dy_ + 3, '+', 8, W_, 'middle', 'jura', .8)
-s.add('<g transform="translate(0,-4)">')
+s = S(640, 436).fig(10, 'The last track rings out')
+s.add('<g transform="translate(0,-40)">')
 GR1, GR2 = '#6A6A70', '#3E3E44'
 
 
@@ -372,6 +391,15 @@ Bk = [(x + dx, y + dy) for x, y in F]
 edges = [(Bk[0], Bk[1], P), (Bk[1], Bk[2], C), (Bk[2], Bk[3], G), (Bk[3], Bk[0], O),
          (F[0], Bk[0], M), (F[1], Bk[1], Y), (F[2], Bk[2], P), (F[3], Bk[3], C),
          (F[0], F[1], C), (F[1], F[2], M), (F[2], F[3], Y), (F[3], F[0], G)]
+# light thrown up and out from the cube's top corners and the small cube
+def beam(x, y, ang, c, L=300, w=12):
+    r = math.radians(ang)
+    s.add(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x+L*math.cos(r):.1f}" y2="{y+L*math.sin(r):.1f}" stroke="{c}" stroke-width="{w}" stroke-linecap="round" opacity="0.08"/>')
+    s.add(f'<line x1="{x:.1f}" y1="{y:.1f}" x2="{x+L*math.cos(r):.1f}" y2="{y+L*math.sin(r):.1f}" stroke="{c}" stroke-width=".7" opacity="0.5"/>')
+for (px, py), angs, cs in ((F[0], (-150, -118), (M, C)), (Bk[0], (-104, -84), (P, O)), (Bk[1], (-58, -30), (Y, C)), (F[1], (-70,), (M,))):
+    for an, c in zip(angs, cs):
+        beam(px, py, an, c)
+beam(566, 258, -110, C, 40, 6); beam(566, 258, -60, C, 40, 6)
 def edge(i):
     p, q, c = edges[i]
     back_edge = i < 4 or i == 7
@@ -438,5 +466,7 @@ s.t(bx + 26, by - 46, ';)', 9, C, 'start', 'jura')
 s.t(bx, by - 82, 'THE BUILDER', 8.5, Y, 'middle'); s.t(bx, by - 71, '+ the small cube', 7, D, 'middle')
 s.t(322, 448, 'THE VISIONARY, ON THE DECKS', 8.5, C, 'middle'); s.t(322, 461, 'everyone else: dancing, as intended', 7, D, 'middle')
 s.add('</g>')
+s.rect(0, 0, 236, 17, '#000', 0, '#000')
+s.fig(10, 'The last track rings out')
 s.save('lore-finale')
 print('finale ok')

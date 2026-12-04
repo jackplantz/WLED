@@ -118,6 +118,6 @@ figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 
 .lore > .endlines,.lore .endlines:not(.endpage .endlines){margin:34pt 0 0;break-inside:avoid}.lore .endpage{justify-content:center}
 .lore figure.lore-fig{margin:14pt 0 16pt;break-inside:avoid;page-break-inside:avoid}.lore figure.lore-fig svg{max-height:3.6in}
 
-.lore figure.lore-fig.finale{margin:18pt 0 0}.lore figure.lore-fig.finale svg{max-height:4.75in;width:100%;height:auto}
+.lore figure.lore-fig.finale{margin:18pt 0 0}.lore figure.lore-fig.finale svg{max-height:4.5in;width:100%;height:auto}
 .lore figure.lore-fig{max-width:457.6pt;margin-left:0;margin-right:0}.lore figure.lore-fig svg{margin:0}
-.lore figure.lore-fig.finale{break-before:page;height:9.4in;display:flex;flex-direction:column;justify-content:center;margin:0}
+.lore p.endscene{break-before:page}
