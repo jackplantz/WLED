@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Draw the nine story diagrams for Chasing the Ghost (dg/lore-*.svg). Line style for the black pages."""
+import math
+W_ = '#E8E8EC'; D = '#8E8E93'; C = '#00AEEF'; M = '#EC008C'; Y = '#E6C800'; P = '#9B5CFF'; G = '#2FD36B'; R = '#FF3B30'; O = '#FF7A1A'
+
+
+class S:
+    def __init__(s, w, h):
+        s.w, s.h, s.o = w, h, []
+
+    def add(s, x): s.o.append(x); return s
+
+    def line(s, x1, y1, x2, y2, c=W_, w=1.4, dash=None, cap='round'):
+        d = f' stroke-dasharray="{dash}"' if dash else ''
+        return s.add(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{c}" stroke-width="{w}" stroke-linecap="{cap}"{d}/>')
+
+    def path(s, d, c=W_, w=1.4, fill='none', dash=None, op=1):
+        da = f' stroke-dasharray="{dash}"' if dash else ''
+        return s.add(f'<path d="{d}" stroke="{c}" stroke-width="{w}" fill="{fill}" stroke-linecap="round" stroke-linejoin="round" opacity="{op}"{da}/>')
+
+    def rect(s, x, y, w, h, c=W_, sw=1.4, fill='none', r=0, dash=None):
+        da = f' stroke-dasharray="{dash}"' if dash else ''
+        return s.add(f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" stroke="{c}" stroke-width="{sw}" fill="{fill}"{da}/>')
+
+    def circ(s, x, y, r, c=W_, sw=1.4, fill='none'):
+        return s.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" stroke="{c}" stroke-width="{sw}" fill="{fill}"/>')
+
+    def dot(s, x, y, r=2.2, c=W_):
+        return s.add(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{c}"/>')
+
+    def t(s, x, y, txt, sz=8.5, c=D, a='start', f='mono', op=1):
+        fam = "GeistMono,'Geist Mono',monospace" if f == 'mono' else ("Jura,sans-serif" if f == 'jura' else "'IM Fell',serif")
+        ls = '.12em' if f == 'mono' else '.06em'
+        st = ' font-style="italic"' if f == 'fell' else ''
+        txt = txt.replace('&', '&amp;').replace('<', '&lt;')
+        return s.add(f'<text x="{x:.1f}" y="{y:.1f}" font-family="{fam}" font-size="{sz}" font-weight="300" letter-spacing="{ls}" fill="{c}" text-anchor="{a}" opacity="{op}"{st}>{txt}</text>')
+
+    def arrow(s, x1, y1, x2, y2, c=W_, w=1.3, dash=None, head=6):
+        s.line(x1, y1, x2, y2, c, w, dash)
+        a = math.atan2(y2 - y1, x2 - x1)
+        for da in (2.6, -2.6):
+            s.line(x2, y2, x2 + head * math.cos(a + da), y2 + head * math.sin(a + da), c, w)
+        return s
+
+    def cube(s, x, y, a, d=None, c=W_, w=1.4, back=True, fill='none'):
+        """oblique cube, front face top-left at (x,y), side a, depth d (up-right)."""
+        d = a * 0.45 if d is None else d
+        dx, dy = d, -d * 0.75
+        if back:
+            s.path(f'M{x+dx},{y+dy} h{a} v{a} h{-a} z', c, w * 0.8, op=0.45)
+        s.path(f'M{x},{y} h{a} v{a} h{-a} z', c, w, fill)
+        for px, py in ((x, y), (x + a, y), (x + a, y + a), (x, y + a)):
+            if back or (px, py) != (x, y + a):
+                s.line(px, py, px + dx, py + dy, c, w * (0.8 if (px, py) == (x, y + a) else 1))
+        if not back:
+            s.path(f'M{x+dx},{y+dy} h{a} v{a}', c, w)
+        return s
+
+    def stick(s, x, y, c=W_, sc=1.0, arms='down'):
+        h = 14 * sc
+        s.circ(x, y, 6 * sc, c, 1.4)
+        s.line(x, y + 6 * sc, x, y + 6 * sc + h, c)
+        s.line(x, y + 6 * sc + h, x - 7 * sc, y + 6 * sc + h + 15 * sc, c)
+        s.line(x, y + 6 * sc + h, x + 7 * sc, y + 6 * sc + h + 15 * sc, c)
+        ay = y + 6 * sc + 5 * sc
+        if arms == 'down':
+            s.line(x, ay, x - 9 * sc, ay + 11 * sc, c); s.line(x, ay, x + 9 * sc, ay + 11 * sc, c)
+        elif arms == 'up':
+            s.line(x, ay, x - 9 * sc, ay - 10 * sc, c); s.line(x, ay, x + 9 * sc, ay - 10 * sc, c)
+        elif arms == 'pat':
+            s.line(x, ay, x + 10 * sc, ay + 4 * sc, c); s.path(f'M{x},{ay} q-12,2 -6,{-9*sc}', c)
+        elif arms == 'work':
+            s.line(x, ay, x + 12 * sc, ay + 3 * sc, c); s.line(x, ay, x - 9 * sc, ay + 11 * sc, c)
+        return s
+
+    def ghost(s, x, y, sc=1.0, op=1):
+        g = f'<g transform="translate({x},{y}) scale({sc})" opacity="{op}"><path d="M-8 14C-10 4 -9 -8 -9 -12a8.5 8.5 0 0 1 17 0c0 8 -1 15 1 21 1.2 4 -2 7 -4.5 8.5-3 1.6-7.5 2.5-12.5-3.5z" fill="{Y}"/><circle cx="-3.4" cy="-12" r="1.7" fill="#000"/><circle cx="2.6" cy="-12" r="1.7" fill="#000"/></g>'
+        return s.add(g)
+
+    def bubble(s, x, y, w, h, txt, c=W_, tail=(0, 14), sz=8, think=False):
+        s.rect(x, y, w, h, c, 1.1, 'none', 8)
+        tx, ty = tail
+        if think:
+            s.circ(x + w / 2 + tx * 0.5, y + h + ty * 0.45, 2.6, c, 1.1); s.circ(x + w / 2 + tx, y + h + ty, 1.6, c, 1.1)
+        else:
+            s.path(f'M{x+w/2-5},{y+h} L{x+w/2+tx},{y+h+ty} L{x+w/2+5},{y+h}', c, 1.1, '#000')
+        for i, ln in enumerate(txt.split('\n')):
+            s.t(x + w / 2, y + 13 + i * 11, ln, sz, W_, 'middle')
+        return s
+
+    def fig(s, n, title):
+        s.t(0, 11, f'FIG. {n}', 8, D)
+        s.t(42, 11, title.upper(), 8, W_)
+        return s
+
+    def save(s, name):
+        body = '\n'.join(s.o)
+        open(f'/home/claude/manual/dg/{name}.svg', 'w').write(
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {s.w} {s.h}" width="{s.w}" height="{s.h}">\n{body}\n</svg>')
+
+
+# 1 · field guide to dimensions --------------------------------------------------
+s = S(640, 250).fig(1, 'Field guide to dimensions')
+y0 = 95
+s.dot(40, y0, 3.5); s.t(40, y0 + 62, '0D', 8.5, D, 'middle'); s.t(40, y0 + 74, 'a point', 7.5, D, 'middle')
+s.line(85, y0, 145, y0); s.dot(85, y0); s.dot(145, y0); s.t(115, y0 + 62, '1D', 8.5, D, 'middle'); s.t(115, y0 + 74, 'a line', 7.5, D, 'middle')
+s.rect(180, y0 - 30, 60, 60); s.t(210, y0 + 62, '2D', 8.5, D, 'middle'); s.t(210, y0 + 74, 'a square', 7.5, D, 'middle')
+s.cube(280, y0 - 26, 52, 26); s.t(320, y0 + 62, '3D', 8.5, D, 'middle'); s.t(320, y0 + 74, 'a cube (6 squares)', 7.5, D, 'middle')
+# tesseract: outer + inner cube, corners joined; one cell highlighted
+ox, oy, A = 400, y0 - 40, 78; ix, iy, a = ox + 22, oy + 18, 38
+s.cube(ox, oy, A, 34, W_, 1.2); s.cube(ix, iy, a, 17, C, 1.2)
+for (px, py), (qx, qy) in [((ox, oy), (ix, iy)), ((ox + A, oy), (ix + a, iy)), ((ox + A, oy + A), (ix + a, iy + a)), ((ox, oy + A), (ix, iy + a))]:
+    s.line(px, py, qx, qy, D, 1, '2 3')
+s.path(f'M{ox},{oy} h{A} L{ix+a},{iy} h{-a} z', Y, 1.6, Y + '33')
+s.t(470, y0 + 62, '4D', 8.5, D, 'middle'); s.t(470, y0 + 74, 'a tesseract (8 cubes)', 7.5, D, 'middle')
+s.arrow(545, y0 - 66, ox + A * 0.55, oy + 3, Y)
+s.t(632, y0 - 74, 'SNAPPED OFF HERE.', 8, Y, 'end'); s.t(632, y0 - 63, 'that is why it glows', 7.5, D, 'end')
+# the worried flat square
+s.rect(560, 150, 30, 30, W_, 1.3); s.dot(570, 162, 1.6); s.dot(581, 162, 1.6); s.path('M569,172 q6,-4 12,0', W_, 1.1)
+s.bubble(530, 196, 100, 30, 'six squares,\nall touching??', W_, (-10, -14))
+s.t(575, 243, 'a 2D being, worried', 7, D, 'middle')
+s.save('lore-dims')
+
+# 2 · story time around the fire -------------------------------------------------
+s = S(640, 250).fig(2, 'Story time around the fire')
+fx, fy = 320, 205
+for i, (c, amp) in enumerate([(R, 26), (O, 20), (Y, 13)]):
+    pts = ' '.join(f'{fx-24+k*3:.1f},{fy - amp*abs(math.sin(k*0.55+i)) * (1-abs(k-16)/17):.1f}' for k in range(17))
+    s.add(f'<polyline points="{pts}" fill="none" stroke="{c}" stroke-width="1.5" stroke-linejoin="round"/>')
+s.line(fx - 30, fy + 4, fx + 30, fy + 10, W_, 2); s.line(fx - 30, fy + 10, fx + 30, fy + 4, W_, 2)
+s.t(fx, fy + 28, 'a fire, in some sense', 7.5, D, 'middle')
+# big sphere telling
+s.circ(140, 150, 42, W_); s.path('M98,150 a42,13 0 0 0 84,0', W_, 1, op=.7); s.path('M140,108 a13,42 0 0 0 0,84', W_, 1, op=.5)
+s.t(140, 210, 'SPHERE, n = 11', 8, D, 'middle')
+s.bubble(40, 42, 190, 40, '...and the chosen cube\ndanced with the ghost.', W_, (40, 22))
+for i, (x, y) in enumerate([(215, 182), (238, 190), (226, 168)]):
+    s.circ(x, y, 7, C, 1.2)
+s.t(228, 207, 'children (n = 3)', 7, D, 'middle')
+# Fourier and Laplace, grizzled
+for x, lab, c in ((430, 'ℱ  FOURIER', P), (500, 'ℒ  LAPLACE', M)):
+    s.circ(x, 135, 15, c); s.path(f'M{x-11},{144} l4,9 l4,-6 l3,9 l3,-9 l4,6 l4,-9', c, 1.2)
+    s.dot(x - 5, 131, 1.6, c); s.dot(x + 5, 131, 1.6, c)
+    s.line(x, 163, x, 185, c); s.t(x, 205, lab, 7.5, D, 'middle')
+s.t(465, 100, 'listening for metaphor', 7.5, D, 'middle')
+# a function on break
+s.t(585, 170, 'f(x)', 11, G, 'middle', 'fell'); s.path('M574,182 h22', G, 1.2)
+s.rect(600, 160, 11, 13, W_, 1.1); s.path('M611,163 q5,3 0,7', W_, 1.1); s.path('M603,156 q2,-4 0,-7 M607,156 q2,-4 0,-7', D, 1)
+s.t(588, 205, 'on a rest cycle', 7, D, 'middle')
+for x, y in ((60, 30), (300, 40), (380, 60), (610, 40), (560, 90), (270, 110)):
+    s.dot(x, y, 1, D)
+s.save('lore-fire')
+
+# 3 · the trio -------------------------------------------------------------------
+s = S(640, 280).fig(3, 'Org chart (unofficial)')
+V, T, B = (110, 70), (320, 70), (530, 70)
+s.stick(*V, C, 1.3); s.path(f'M{V[0]-10},{V[1]-2} a10,10 0 0 1 20,0', C, 2); s.t(V[0] + 22, V[1] - 2, '♪', 13, C, 'start', 'jura')
+s.stick(*T, G, 1.3); s.line(T[0] + 12, T[1] + 18, T[0] + 24, T[1] + 4, G, 2)
+s.path(f'M{T[0]-58},{T[1]+48} l16,-30 l10,14 l12,-22 l18,38', G, 1.1, op=.7)
+s.stick(*B, M, 1.3); s.rect(B[0] - 8, B[1] - 8, 16, 9, M, 1.2, M + '44', 2); s.path(f'M{B[0]+24},{B[1]+50} h34 v-16 h-22 l-8,8 h-4 z', M, 1.2); s.circ(B[0] + 32, B[1] + 52, 3, M, 1.2); s.circ(B[0] + 52, B[1] + 52, 3, M, 1.2)
+for (x, y), name, role, c in ((V, 'THE VISIONARY', 'sound · taste · decrees', C), (T, 'THE TINKERER', 'wiring · code · mountains', G), (B, 'THE BUILDER', 'tools · space · persistence', M)):
+    s.t(x, y + 72, name, 9, c, 'middle'); s.t(x, y + 84, role, 7.5, D, 'middle')
+s.line(150, 92, 280, 92, W_, 1); s.t(215, 86, 'old friends: wind, rock, college', 7, D, 'middle')
+pts = []
+for k in range(80):
+    tt = k / 79
+    pts.append(f'{150 + tt*340:.1f},{176 + 10*math.sin(tt*31) + 7*math.sin(tt*13+1):.1f}')
+s.add(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{R}" stroke-width="1.1" opacity=".85"/>')
+s.t(320, 204, 'complicated, entangled past · do not discuss', 7.5, R, 'middle')
+# ruler
+s.line(150, 240, 520, 240, W_, 1.2)
+for i in range(8):
+    x = 150 + i * 52.8; s.line(x, 234, x, 246, W_, 1); s.t(x, 262, f'{i}', 7.5, D, 'middle')
+s.t(150 + 6 * 52.8, 228, '6 FT', 8.5, R, 'middle'); s.line(150 + 6 * 52.8 - 16, 224, 150 + 6 * 52.8 + 16, 230, R, 1.6)
+s.circ(150 + 7 * 52.8, 240, 13, Y, 1.4); s.t(150 + 7 * 52.8 + 22, 236, '7 FT', 9, Y); s.t(150 + 7 * 52.8 + 22, 248, 'decreed', 7.5, D)
+s.save('lore-trio')
+
+# 4 · assembly instructions ------------------------------------------------------
+s = S(640, 220).fig(4, 'Assembly · CUBE-01 · no tools required*')
+pw = 120
+for i in range(5):
+    x = i * (pw + 10); s.rect(x, 26, pw, 160, D, 1, 'none', 6)
+    s.circ(x + 16, 42, 9, W_, 1.2); s.t(x + 16, 46, str(i + 1), 9, W_, 'middle', 'jura')
+x = 0
+for k in range(6):
+    s.line(x + 22 + k * 15, 70, x + 22 + k * 15, 150, [W_, M, Y, P, G, O][k], 2.2)
+s.t(x + 60, 172, '12 × tube', 8, D, 'middle')
+x = 130; a = 22
+for cx, cy in ((x + 49, 60), (x + 27, 82), (x + 49, 82), (x + 71, 82), (x + 49, 104), (x + 49, 126)):
+    s.rect(cx, cy, a, a, C, 1.2)
+s.t(x + 60, 172, 'lay flat. 2D for now', 8, D, 'middle')
+x = 260; s.circ(x + 60, 110, 18, W_, 1.4); s.circ(x + 60, 110, 9, R, 1.4, R + '55')
+for k in range(8):
+    an = k * math.pi / 4; s.line(x + 60 + 26 * math.cos(an), 110 + 26 * math.sin(an), x + 60 + 34 * math.cos(an), 110 + 34 * math.sin(an), Y, 1.4)
+s.t(x + 60, 172, 'hit the fateful button', 8, D, 'middle')
+x = 390; s.stick(x + 60, 72, G, 1.3, 'pat'); s.t(x + 80, 70, '✓', 12, G, 'start', 'jura'); s.t(x + 60, 172, 'pat self on back', 8, D, 'middle')
+x = 520
+for k, (dx, dy, an) in enumerate([(0, 0, 20), (20, 30, -35), (-14, 46, 60), (26, -10, -10), (6, 64, 12), (-22, 18, -50)]):
+    cx, cy = x + 60 + dx, 88 + dy; L = 26
+    s.line(cx - L * math.cos(math.radians(an)) / 2, cy - L * math.sin(math.radians(an)) / 2, cx + L * math.cos(math.radians(an)) / 2, cy + L * math.sin(math.radians(an)) / 2, [W_, M, Y, P, G, O][k], 2)
+s.t(x + 60, 172, 'take it all apart', 8, D, 'middle')
+s.t(0, 208, '*all tools required. results may vary after reassembly (see fig. 5).', 7.5, D)
+s.save('lore-ikea')
+
+# 5 · troubleshooting flowchart --------------------------------------------------
+s = S(640, 300).fig(5, 'Troubleshooting flowchart')
+def box(x, y, w, h, txt, c=W_, sz=8):
+    s.rect(x, y, w, h, c, 1.2, 'none', 6)
+    for i, ln in enumerate(txt.split('\n')):
+        s.t(x + w / 2, y + h / 2 + 3 - (len(txt.split(chr(10))) - 1) * 5 + i * 10, ln, sz, W_, 'middle')
+box(10, 40, 110, 34, 'LIGHTS ON')
+s.path('M215,32 l52,25 l-52,25 l-52,-25 z', W_, 1.2); s.t(215, 60, 'WORKS?', 8, W_, 'middle'); s.arrow(120, 57, 160, 57)
+box(300, 30, 150, 54, '2 paths: fine\n3 paths: stutter\n4 paths: chaos', Y)
+s.arrow(268, 57, 298, 57); s.t(283, 47, 'sort of', 7, D, 'middle')
+box(285, 120, 180, 64, 'TRY:\nnew board · shorter wires\nmore power · less power', C)
+s.arrow(375, 84, 375, 118)
+box(300, 214, 150, 34, 'Still it flickered.', R)
+s.arrow(375, 184, 375, 212)
+s.path('M300,231 h-40 v-78 h38', W_, 1.2); s.arrow(262, 153, 298, 153)
+s.t(254, 196, 'every night', 7, D, 'end'); s.t(254, 207, 'for a week', 7, D, 'end')
+s.circ(530, 70, 22, W_, 1.2); s.line(530, 70, 530, 54, W_, 1.4); s.line(530, 70, 540, 72, W_, 1.4); s.t(530, 108, '3:12 AM', 8.5, Y, 'middle')
+s.arrow(450, 231, 486, 231)
+box(488, 140, 140, 30, 'smoke break', G); s.arrow(558, 120, 558, 138)
+box(488, 214, 140, 34, 'ALL POWER OUT\n(the whole block)', W_)
+s.arrow(558, 170, 558, 212); s.t(632, 196, 'radio crackle?', 6.5, D, 'end')
+s.ghost(612, 282, 1.0); s.t(596, 287, 'let it be part of the show', 7.5, Y, 'end')
+s.save('lore-flow')
+
+# 6 · physical vs conceptual -----------------------------------------------------
+s = S(640, 280).fig(6, 'Two cubes, one cube')
+s.cube(60, 70, 96, 46, W_, 1.6)
+s.t(60, 196, 'THE PHYSICAL CUBE', 8.5, W_); s.t(60, 208, 'tubes · solder · fits a truck bed', 7.5, D)
+s.bubble(20, 22, 112, 26, 'am I... math?', W_, (22, 14), think=True)
+px, py, A = 430, 70, 96; d = 46
+for i in range(13):
+    t_ = i / 12
+    for (x1, y1, x2, y2) in ((px, py, px + A, py), (px + A, py, px + A, py + A), (px + A, py + A, px, py + A), (px, py + A, px, py),
+                             (px + d, py - d * .75, px + A + d, py - d * .75), (px + A + d, py - d * .75, px + A + d, py + A - d * .75),
+                             (px, py, px + d, py - d * .75), (px + A, py, px + A + d, py - d * .75), (px + A, py + A, px + A + d, py + A - d * .75)):
+        s.dot(x1 + (x2 - x1) * t_, y1 + (y2 - y1) * t_, 1.5, [C, M, Y, P, G, O][i % 6])
+s.t(430, 196, 'THE CONCEPTUAL CUBE', 8.5, W_); s.t(430, 208, '1,032 points · pixel values · axioms', 7.5, D)
+s.bubble(520, 14, 112, 26, "what's a truck?", W_, (-26, 18), think=True)
+s.arrow(222, 116, 410, 116, D, 1.1, '3 4'); s.arrow(410, 128, 222, 128, D, 1.1, '3 4')
+s.t(316, 110, 'inextricably linked', 7.5, D, 'middle'); s.t(316, 144, 'each can only guess', 7.5, D, 'middle')
+# the journey trail
+s.path('M20,250 C120,230 160,268 260,248 S420,232 520,250 S600,262 630,246', W_, 1.1, dash='1 5')
+for x, lab, c in ((90, 'PLANE SWEEP', C), (230, 'FACES', P), (380, 'SYNCHRONY', G), (560, '∛ ?', Y)):
+    s.circ(x, 248 if x != 230 else 250, 5, c, 1.4, '#000'); s.t(x, 272, lab, 7.5, c, 'middle')
+s.save('lore-realms')
+
+# 7 · family tree of offcuts -----------------------------------------------------
+s = S(640, 240).fig(7, 'Family tree of offcuts')
+s.cube(40, 70, 110, 52, W_, 1.6); s.t(40, 214, 'THE GREAT CUBE · 7 FT', 8.5, W_)
+for k, (x, y, c) in enumerate([(250, 90, M), (275, 130, Y), (245, 165, P), (300, 100, G), (290, 175, O)]):
+    s.line(x, y, x + 18, y - 4, c, 2.2)
+for x, y in ((265, 108), (283, 152), (310, 140), (258, 140)):
+    s.dot(x, y, 2.3, R)
+s.ghost(330, 196, 0.6, .55); s.t(355, 205, 'LEDs with a faint memory', 7, D); s.t(355, 215, 'of the ghost', 7, D)
+s.arrow(200, 120, 236, 120, D); s.arrow(330, 128, 420, 128, D)
+s.t(375, 120, 'same tube', 8, Y, 'middle')
+s.add('<g transform="translate(470,112) rotate(-14)">'); s.cube(0, 0, 50, 24, C, 1.5); s.add('</g>')
+s.arrow(500, 175, 500, 205, Y, 1.4); s.t(512, 200, 'g', 10, Y, 'start', 'fell')
+s.bubble(520, 40, 108, 30, 'down is this way.\nI just know.', W_, (-30, 16))
+s.t(632, 230, 'THE SMALL CUBE · sense of up', 8.5, C, 'end')
+s.save('lore-offcuts')
+
+# 8 · cube roots -----------------------------------------------------------------
+s = S(640, 230).fig(8, 'Cube roots, compared')
+x0, x1 = 40, 520
+def X(v): return x0 + (v - 1) / 1.2 * (x1 - x0)
+s.line(x0, 80, 630, 80, W_, 1.2)
+for v in (1.0, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2):
+    s.line(X(v), 74, X(v), 86, W_, 1); s.t(X(v), 102, f'{v:.1f}', 7.5, D, 'middle')
+s.circ(X(2.0), 80, 6, D, 1.2); s.t(X(2.0), 60, '∛8 = 2', 8.5, D, 'middle'); s.t(X(2.0), 48, 'boring', 7.5, D, 'middle')
+s.circ(X(1.912931), 80, 6, Y, 1.6, Y)
+s.t(X(1.912931) - 4, 128, '∛7 = 1.912931182772389', 9, Y, 'end')
+for i, ch in enumerate('1011991168395'):
+    s.t(X(1.912931) + 2 + i * 8.5, 128, ch, 9, Y, 'start', 'mono', max(0.08, 1 - i * 0.08))
+s.t(X(1.912931) - 4, 142, 'and on forever. preferred.', 7.5, D, 'end')
+# truck
+s.path('M40,200 h150 v-28 h-48 l-12,-16 h-30 v44', W_, 1.3); s.path('M40,200 v-24 h60', W_, 1.3)
+s.circ(70, 204, 9, W_, 1.3); s.circ(165, 204, 9, W_, 1.3)
+s.line(44, 172, 100, 172, G, 3); s.t(72, 164, '7 FT ✓', 8, G, 'middle')
+s.path('M300,200 h150 v-28 h-48 l-12,-16 h-30 v44', W_, 1.3); s.path('M300,200 v-24 h60', W_, 1.3); s.line(232, 172, 232, 180, R, 1.2); s.t(266, 190, 'tailgate down', 6.5, D, 'middle')
+s.circ(330, 204, 9, W_, 1.3); s.circ(425, 204, 9, W_, 1.3)
+s.line(232, 172, 360, 172, R, 3); s.t(250, 164, '8 FT: nope', 8, R, 'middle')
+s.save('lore-roots')
+
+# 9 · where they are now ---------------------------------------------------------
+s = S(640, 240).fig(9, 'Where they are now')
+for i, (x, w, h) in enumerate([(20, 26, 120), (50, 34, 150), (88, 22, 96), (114, 30, 170), (148, 24, 110)]):
+    s.rect(x, 210 - h, w, h, W_, 1.1)
+    for k in range(int(h // 16)):
+        s.dot(x + w / 2, 214 - h + k * 16, 1.1, [C, Y, M][k % 3])
+s.line(10, 210, 630, 210, D, 1)
+s.t(95, 228, 'THE CITY OF CUBES', 8.5, W_, 'middle')
+s.path('M400,210 l60,-110 l30,46 l42,-82 l70,146', W_, 1.3); s.path('M478,82 l10,18 l-20,0 z', W_, 1, '#000')
+s.t(520, 228, 'THE MOUNTAINS', 8.5, W_, 'middle')
+s.path('M180,150 C250,90 330,90 392,150', D, 1.1, dash='3 5'); s.arrow(380, 140, 392, 150, D, 1.1)
+s.stick(286, 92, G, 0.8); s.t(286, 72, 'the tinkerer, commuting', 7, D, 'middle')
+cx = 430
+s.stick(cx, 158, C, 0.75); s.stick(cx + 34, 158, G, 0.75); s.stick(cx + 68, 158, M, 0.75)
+s.cube(cx + 92, 168, 30, 14, W_, 1.2); s.cube(cx + 132, 186, 14, 7, C, 1.2)
+for k in range(5):
+    an = -math.pi / 2 + (k - 2) * 0.5
+    s.line(cx + 108 + 20 * math.cos(an), 175 + 20 * math.sin(an), cx + 108 + 26 * math.cos(an), 175 + 26 * math.sin(an), Y, 1.2)
+s.t(cx + 150, 150, ';)', 9, Y, 'start', 'jura')
+s.t(cx + 150, 136, 'wink', 7, D)
+s.save('lore-map')
+print('ok')

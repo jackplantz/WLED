@@ -116,4 +116,5 @@ figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 
 .lore .endpage .endlines{flex:1;display:flex;flex-direction:column;justify-content:center;margin:0}
 .lore table.kv{break-inside:avoid;page-break-inside:avoid}
 .lore > .endlines,.lore .endlines:not(.endpage .endlines){margin:34pt 0 0;break-inside:avoid}.lore .endpage{justify-content:center}
-.lore > .endlines{margin-top:185pt !important}
+.lore > .endlines{margin-top:110pt !important}
+.lore figure.lore-fig{margin:14pt 0 16pt;break-inside:avoid;page-break-inside:avoid}.lore figure.lore-fig svg{max-height:3.6in}

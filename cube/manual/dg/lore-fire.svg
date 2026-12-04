@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 250" width="640" height="250">
+<text x="0.0" y="11.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="start" opacity="1">FIG. 2</text>
+<text x="42.0" y="11.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="start" opacity="1">STORY TIME AROUND THE FIRE</text>
+<polyline points="296.0,205.0 299.0,203.4 302.0,200.9 305.0,198.9 308.0,198.8 311.0,201.5 314.0,203.3 317.0,197.0 320.0,191.9 323.0,190.1 326.0,193.1 329.0,200.8 332.0,198.8 335.0,188.7 338.0,182.3 341.0,182.4 344.0,189.8" fill="none" stroke="#FF3B30" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="296.0,204.0 299.0,202.6 302.0,202.0 305.0,202.8 308.0,204.7 311.0,201.0 314.0,197.5 317.0,195.7 320.0,196.8 323.0,201.2 326.0,202.2 329.0,195.2 332.0,190.2 335.0,189.2 338.0,193.3 341.0,201.7 344.0,197.7" fill="none" stroke="#FF7A1A" stroke-width="1.5" stroke-linejoin="round"/>
+<polyline points="296.0,204.3 299.0,204.1 302.0,204.9 305.0,203.5 308.0,201.7 311.0,200.4 314.0,200.5 317.0,202.4 320.0,204.2 323.0,200.3 326.0,197.1 329.0,196.0 332.0,197.7 335.0,202.1 338.0,201.9 341.0,196.0 344.0,192.2" fill="none" stroke="#E6C800" stroke-width="1.5" stroke-linejoin="round"/>
+<line x1="290.0" y1="209.0" x2="350.0" y2="215.0" stroke="#E8E8EC" stroke-width="2" stroke-linecap="round"/>
+<line x1="290.0" y1="215.0" x2="350.0" y2="209.0" stroke="#E8E8EC" stroke-width="2" stroke-linecap="round"/>
+<text x="320.0" y="233.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">a fire, in some sense</text>
+<circle cx="140.0" cy="150.0" r="42" stroke="#E8E8EC" stroke-width="1.4" fill="none"/>
+<path d="M98,150 a42,13 0 0 0 84,0" stroke="#E8E8EC" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.7"/>
+<path d="M140,108 a13,42 0 0 0 0,84" stroke="#E8E8EC" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.5"/>
+<text x="140.0" y="210.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">SPHERE, n = 11</text>
+<rect x="40.0" y="42.0" width="190.0" height="40.0" rx="8" stroke="#E8E8EC" stroke-width="1.1" fill="none"/>
+<path d="M130.0,82 L175.0,104 L140.0,82" stroke="#E8E8EC" stroke-width="1.1" fill="#000" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<text x="135.0" y="55.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="middle" opacity="1">...and the chosen cube</text>
+<text x="135.0" y="66.0" font-family="GeistMono,'Geist Mono',monospace" font-size="8" font-weight="300" letter-spacing=".12em" fill="#E8E8EC" text-anchor="middle" opacity="1">danced with the ghost.</text>
+<circle cx="215.0" cy="182.0" r="7" stroke="#00AEEF" stroke-width="1.2" fill="none"/>
+<circle cx="238.0" cy="190.0" r="7" stroke="#00AEEF" stroke-width="1.2" fill="none"/>
+<circle cx="226.0" cy="168.0" r="7" stroke="#00AEEF" stroke-width="1.2" fill="none"/>
+<text x="228.0" y="207.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">children (n = 3)</text>
+<circle cx="430.0" cy="135.0" r="15" stroke="#9B5CFF" stroke-width="1.4" fill="none"/>
+<path d="M419,144 l4,9 l4,-6 l3,9 l3,-9 l4,6 l4,-9" stroke="#9B5CFF" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<circle cx="425.0" cy="131.0" r="1.6" fill="#9B5CFF"/>
+<circle cx="435.0" cy="131.0" r="1.6" fill="#9B5CFF"/>
+<line x1="430.0" y1="163.0" x2="430.0" y2="185.0" stroke="#9B5CFF" stroke-width="1.4" stroke-linecap="round"/>
+<text x="430.0" y="205.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">ℱ  FOURIER</text>
+<circle cx="500.0" cy="135.0" r="15" stroke="#EC008C" stroke-width="1.4" fill="none"/>
+<path d="M489,144 l4,9 l4,-6 l3,9 l3,-9 l4,6 l4,-9" stroke="#EC008C" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<circle cx="495.0" cy="131.0" r="1.6" fill="#EC008C"/>
+<circle cx="505.0" cy="131.0" r="1.6" fill="#EC008C"/>
+<line x1="500.0" y1="163.0" x2="500.0" y2="185.0" stroke="#EC008C" stroke-width="1.4" stroke-linecap="round"/>
+<text x="500.0" y="205.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">ℒ  LAPLACE</text>
+<text x="465.0" y="100.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7.5" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">listening for metaphor</text>
+<text x="585.0" y="170.0" font-family="'IM Fell',serif" font-size="11" font-weight="300" letter-spacing=".06em" fill="#2FD36B" text-anchor="middle" opacity="1" font-style="italic">f(x)</text>
+<path d="M574,182 h22" stroke="#2FD36B" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<rect x="600.0" y="160.0" width="11.0" height="13.0" rx="0" stroke="#E8E8EC" stroke-width="1.1" fill="none"/>
+<path d="M611,163 q5,3 0,7" stroke="#E8E8EC" stroke-width="1.1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<path d="M603,156 q2,-4 0,-7 M607,156 q2,-4 0,-7" stroke="#8E8E93" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="1"/>
+<text x="588.0" y="205.0" font-family="GeistMono,'Geist Mono',monospace" font-size="7" font-weight="300" letter-spacing=".12em" fill="#8E8E93" text-anchor="middle" opacity="1">on a rest cycle</text>
+<circle cx="60.0" cy="30.0" r="1" fill="#8E8E93"/>
+<circle cx="300.0" cy="40.0" r="1" fill="#8E8E93"/>
+<circle cx="380.0" cy="60.0" r="1" fill="#8E8E93"/>
+<circle cx="610.0" cy="40.0" r="1" fill="#8E8E93"/>
+<circle cx="560.0" cy="90.0" r="1" fill="#8E8E93"/>
+<circle cx="270.0" cy="110.0" r="1" fill="#8E8E93"/>
+</svg>
