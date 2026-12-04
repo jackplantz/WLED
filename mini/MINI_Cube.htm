@@ -91,8 +91,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);column-gap:var
  background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.07) 0 2px,transparent 3px),linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.06)) 50% 0/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.06),rgba(255,255,255,.06)) 0 50%/100% 1px no-repeat}
 #mPad i{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c);left:50%;top:50%}
 #mPad b{position:absolute;right:6px;bottom:4px;font-weight:400;color:var(--dim);letter-spacing:.1em}
-#motion .mrow{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-#motion .mrow .btn{height:26px;padding:0;font-size:9px;min-width:0}
+#motion .mrow{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#motion .mrow .btn{height:26px;padding:0;font-size:8px;letter-spacing:.06em;min-width:0}
 #mRead{color:var(--dim);font-family:var(--mono,ui-monospace),monospace;letter-spacing:.04em;line-height:1.5;white-space:pre}
 #mRead .bar{display:inline-block;height:4px;background:var(--c);vertical-align:middle;margin-left:4px}
 #motion.min #mPad,#motion.min .mrow,#motion.min #mRead{display:none}
@@ -802,7 +802,7 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
    <div class="mhd cap"><button class="btn cap" id="mMin" style="height:20px;padding:0 6px;font-size:9px" aria-expanded="true">motion</button>
     <select id="mSrc" aria-label="Motion source"><option value="sim">sim</option><option value="phone">this device</option><option value="cube">mini cube</option></select></div>
    <div id="mPad" role="slider" aria-label="Drag to tilt the cube. Double-click to level it."><i id="mDot"></i><b class="cap">tilt</b></div>
-   <div class="mrow"><button class="btn cap" id="mShake" aria-pressed="false" title="Hold to shake">shake</button><button class="btn cap" id="mKnock" title="Knock from a random side">knock</button><button class="btn cap" id="mWob" aria-pressed="false" title="Slow wobble">wobble</button></div>
+   <div class="mrow"><button class="btn cap" id="mShake" aria-pressed="false" title="Hold to shake">shake</button><button class="btn cap" id="mKnock" title="Knock from a random side">knock</button><button class="btn cap" id="mWob" aria-pressed="false" title="Slow wobble">wobble</button><button class="btn cap" id="mToss" title="Free fall, then land">toss</button></div>
    <div id="mRead" aria-live="off"></div>
    <button class="btn cap" id="mStream" aria-pressed="false" title="Send this preview to the cube LED by LED (works on stock WLED)" style="height:26px;font-size:9px">stream to cube</button>
   </div>
@@ -1138,6 +1138,7 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
 //   shake  0..1 energy envelope of |lin| (rises fast, falls over ~0.6 s)
 //   tap    {t: ms of the last knock, dir: [x,y,z] unit direction it came from, power 0..1, n: count}
 //   still  true when nothing has moved for ~1 s
+//   air    true while in free fall (|a| under 0.35 g for 60 ms or more), airT = ms in the air so far, land = {t, power, n, airMs}
 //   src    'sim' | 'phone' | 'cube' | 'net'
 //   age    ms since the last raw sample
 //
@@ -1164,9 +1165,10 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
     mount: 'x→x z→up',
     src: 'sim',
     tapLevel: 0.9,                 // g of sudden motion that counts as a knock
-    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, src: 'sim', age: 0 },
+    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, air: false, airT: 0, land: { t: 0, power: 0, n: 0, airMs: 0 }, src: 'sim', age: 0 },
+    _lowSince: 0,
     _grav: [0, 0, 1], _raw: [0, 0, 1], _rawT: 0, _last: 0, _quiet: 0, _tapHold: 0,
-    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null },   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
+    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null, fallUntil: 0 },   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
     listeners: [],
 
     // raw sample from any source, in g, sensor frame. src must match the selected source or it is ignored.
@@ -1189,8 +1191,12 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
       var a = up.slice();
       if (s.shake > 0) for (var i = 0; i < 3; i++) a[i] += s.shake * 1.6 * (Math.random() * 2 - 1);
       if (s.kick) { var k = s.kick, age = now - k.t; if (age < 40) for (var j = 0; j < 3; j++) a[j] -= k.dir[j] * k.p * 2.5; else s.kick = null; }   // pushed away from the side it was hit on
+      if (now < s.fallUntil) a = [0.03 * Math.sin(now / 7), 0.03 * Math.cos(now / 9), 0.04];
+      else if (s.fallUntil && now - s.fallUntil < 400) { s.fallUntil = 0; this.simKnock(this.cur.down, 1); }
       this._raw = a; this._rawT = Date.now();
     },
+    // free fall for ms (a toss), then a landing knock from below
+    simToss: function (ms) { this.sim.fallUntil = performance.now() + (ms || 450); },
     // knock from a direction (cube frame unit vector the hit comes FROM), power 0..1
     simKnock: function (dir, p) { this.sim.kick = { t: performance.now(), dir: norm(dir), p: p == null ? 1 : p }; },
 
@@ -1222,12 +1228,18 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
     update: function (now) {
       var dt = this._last ? Math.min(0.1, (now - this._last) / 1000) : 0.016; this._last = now;
       if (this.src === 'sim') this._simSample(now);
-      var c = this.cur, a = this._raw, g = this._grav;
-      for (var i = 0; i < 3; i++) g[i] = lp(g[i], a[i], dt, 0.15);
+      var c = this.cur, a = this._raw, g = this._grav, al = len(a);
+      // free fall: the sensor reads near 0 g; keep the last gravity direction while in the air
+      if (al < 0.35) { if (!this._lowSince) this._lowSince = now; } else this._lowSince = 0;
+      var inAir = !!this._lowSince && now - this._lowSince >= 60;
+      if (inAir && !c.air) c.airT = 0;
+      if (!inAir && c.air) c.land = { t: now, power: Math.min(1, Math.max(0, al - 1) / 2 + 0.3), n: c.land.n + 1, airMs: c.airT };
+      c.air = inAir; c.airT = inAir ? now - this._lowSince : c.airT;
+      if (!this._lowSince) for (var i = 0; i < 3; i++) g[i] = lp(g[i], a[i], dt, 0.15);
       c.a = a.slice();
       var gn = norm(g); c.down = [-gn[0], -gn[1], -gn[2]];
       c.tilt = Math.min(1, Math.acos(Math.max(-1, Math.min(1, gn[2]))) / (Math.PI / 2));
-      c.lin = [a[0] - g[0], a[1] - g[1], a[2] - g[2]];
+      c.lin = c.air ? [0, 0, 0] : [a[0] - g[0], a[1] - g[1], a[2] - g[2]];
       var m = len(c.lin);
       c.shake = m > c.shake ? lp(c.shake, Math.min(1, m), dt, 0.05) : lp(c.shake, Math.min(1, m), dt, 0.6);
       // knock: a sudden spike well above the shake level; hold off 150 ms so one knock counts once
@@ -1407,11 +1419,84 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
     }
   }
 
+
+  // ---------- Water: half-full tubes that slosh to whatever is lowest; Sand mode piles and avalanches ----------
+  // Cheap model, not a fluid solver: the surface is a plane whose normal is a damped spring chasing real "up" (momentum = slosh),
+  // its height is solved each frame so the volume below it stays the same at any angle (64-bin histogram, O(LEDs)),
+  // and each LED's fill eases toward its target so water visibly runs along the tubes. A surface wave rides on sloshing energy.
+  // speed = slosh (spring), intensity = fill (128 = half), c1 = thickness (water: damping, sand: angle of repose), c2 = surface glow
+  // o1 = sand, o2 = foam/spray when shaken, o3 = depth colors (off = one color + surface)
+  var BINS = 64;
+  function fxWater(c, g) {
+    var s = sense(), sand = c.o1;
+    var st = c.state(function () { return { n: [0, 0, 1], v: [0, 0, 0], last: 0, fill: new Float32Array(g.count), grain: new Uint8Array(g.count).map(function () { return Math.random() * 255; }), e: 0, ph: 0, slide: 0, hist: new Float32Array(BINS) }; });
+    var dt = dtOf(c, st), up = [-s.down[0], -s.down[1], -s.down[2]], i, L;
+    if (!sand) {
+      var k = 8 + c.speed / 255 * 60, damp = 1 + c.c1 / 255 * 9;
+      for (i = 0; i < 3; i++) { st.v[i] += ((up[i] - st.n[i]) * k - st.v[i] * damp) * dt; st.v[i] += (Math.random() - 0.5) * s.shake * 30 * dt; st.n[i] += st.v[i] * dt; }
+    } else {
+      // stick until the surface is steeper than the angle of repose, then slide (no overshoot) until nearly level
+      var repose = 0.15 + c.c1 / 255 * 0.6, cosA = dot(st.n, up) / (Math.sqrt(dot(st.n, st.n)) || 1);
+      if (Math.acos(Math.max(-1, Math.min(1, cosA))) > repose || s.shake > 0.15) st.slide = 1;
+      if (st.slide) { var rate = (2 + c.speed / 255 * 8) * dt; for (i = 0; i < 3; i++) st.n[i] += (up[i] - st.n[i]) * rate; if (cosA > 0.995) st.slide = 0; }
+      st.v[0] = st.v[1] = st.v[2] = 0;
+    }
+    var nl = Math.sqrt(dot(st.n, st.n)) || 1, n = [st.n[0] / nl, st.n[1] / nl, st.n[2] / nl];
+    // sloshing energy drives the surface wave
+    var sp = Math.sqrt(dot(st.v, st.v)); st.e += (Math.min(1, sp * 0.6 + s.shake) - st.e) * Math.min(1, dt * (sp > st.e ? 8 : 1.2));
+    st.ph += dt * (3 + c.speed / 255 * 6);
+    // level h so that the wanted share of lit LEDs sits below the plane: histogram of heights along n
+    var H = st.hist; H.fill(0); var tot = 0;
+    for (L = 0; L < c.len; L++) if (lit(g, L)) { var d0 = dot(P(g, L), n); var b = Math.min(BINS - 1, Math.max(0, ((d0 / SQ3 + 1) / 2 * BINS) | 0)); H[b]++; tot++; }
+    var want = tot * (c.intensity / 255), acc2 = 0, h = SQ3;
+    for (b = 0; b < BINS; b++) { if (acc2 + H[b] >= want) { var f = H[b] ? (want - acc2) / H[b] : 0; h = ((b + f) / BINS * 2 - 1) * SQ3; break; } acc2 += H[b]; }
+    var soft = 0.06, ease = 1 - Math.exp(-dt * (sand ? 6 : 14 - c.c1 / 255 * 8)), glow = c.c2 / 255, foam = c.o2;
+    for (L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), dd = dot(p, n);
+      var wave = sand ? 0 : st.e * 0.22 * Math.sin(st.ph + p[0] * 3.1 - p[1] * 2.3 + p[2] * 1.7);
+      var target = Math.max(0, Math.min(1, (h + wave - dd) / soft + 0.5));
+      st.fill[L] += (target - st.fill[L]) * ease;
+      var fl = st.fill[L], depth = Math.max(0, h - dd), col = 0;
+      if (fl > 0.02) {
+        var idx = c.o3 ? 30 + Math.min(200, depth * 110) : 120;
+        var br = sand ? 120 + (st.grain[L] >> 1) : 150 + 60 * Math.sin(st.ph * 0.7 + depth * 6);
+        col = scale(pal(c, sand ? (idx + (st.grain[L] >> 3)) & 255 : idx), fl * br);
+      }
+      var surf = 1 - Math.min(1, Math.abs(h + wave - dd) / (soft * 1.6));
+      if (surf > 0 && glow > 0) col = addSat(col, acc(c, surf * glow * 255) || scale(0xFFFFFF, surf * glow * 200));
+      if (sand && st.slide && surf > 0.2 && Math.random() < 0.15) col = addSat(col, acc(c, 140));
+      if (foam && !sand && fl < 0.5 && dd - h < 0.5 && Math.random() < s.shake * 0.25) col = addSat(col, scale(0xFFFFFF, 120 + s.shake * 135));
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Toss: free-fall flash. In the air the cube fills with light; landing throws a burst up from the bottom ----------
+  // speed = fade after landing, intensity = air glow, c1 = landing burst, c2 = idle glow; o1 = demo tosses (no sensor needed)
+  function fxToss(c, g) {
+    var s = sense(), st = c.state(function () { return { last: 0, landN: s.land.n, burst: 0, bt: 0, demo: 2, air: 0, hue: 0 }; }), dt = dtOf(c, st);
+    if (c.o1) { st.demo -= dt; if (st.demo <= 0) { st.demo = 3 + Math.random() * 2; if (SN.src === 'sim') SN.simToss(350 + Math.random() * 300); } }
+    if (s.land.n !== st.landN) { st.landN = s.land.n; st.burst = c.c1 / 255 * (0.5 + s.land.power * 0.5) * Math.min(1, 0.4 + s.land.airMs / 600); st.bt = 0; st.hue = (st.hue + 70) & 255; }
+    st.air += ((s.air ? 1 : 0) - st.air) * Math.min(1, dt * (s.air ? 18 : 3 + c.speed / 255 * 12));
+    st.bt += dt; st.burst *= Math.exp(-dt * (1.5 + c.speed / 255 * 8));
+    var up = [-s.down[0], -s.down[1], -s.down[2]], idle = c.c2 / 255 * (0.06 + 0.04 * Math.sin(c.now / 900)), airLvl = st.air * (0.3 + c.intensity / 255 * 0.7);
+    var front = st.bt * 4 - SQ3;     // burst front climbs from the lowest point
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), h = dot(p, up), col = scale(pal(c, 40 + (h + SQ3) * 40), idle * 255);
+      if (airLvl > 0.01) col = addSat(col, addSat(scale(pal(c, (st.hue + c.now / 6 + (h + SQ3) * 60) & 255), airLvl * 255), acc(c, airLvl * 120)));
+      if (st.burst > 0.01) { var d = Math.abs(h - front); if (d < 0.5) col = addSat(col, addSat(scale(pal(c, st.hue + d * 200), st.burst * (1 - d / 0.5) * 255), acc(c, st.burst * (1 - d / 0.5) * 200))); }
+      c.set(L, col);
+    }
+  }
+
   var NEW = [
     ['Cube: Level@Wave speed,Fill,Slosh,Surface,,Bubbles;!,!,Accent;!;1;sx=90,ix=120,c1=160,c2=60,o1=1,pal=0', fxLevel],
     ['Cube: Pour@Gravity,Grains,Friction,Trail,,Bounce,Palette per grain;!,!,Accent;!;1;sx=140,ix=110,c1=60,c2=120,o1=1,pal=0', fxPour],
     ['Cube: Shake@Spark fade,Sensitivity,Flash,Idle glow;!,!,Accent;!;1;sx=120,ix=140,c1=200,c2=80,pal=0', fxShake],
     ['Cube: Knock@Ring speed,Ring width,Ring life,Color shift,,Demo knocks;!,!,Accent;!;1;sx=120,ix=90,c1=140,c2=60,o1=1,pal=0', fxKnock],
+    ['Cube: Water@Slosh,Fill,Thickness,Surface,,Sand,Foam,Depth colors;!,!,Accent;!;1;sx=120,ix=128,c1=70,c2=150,o2=1,o3=1,pal=0', fxWater],
+    ['Cube: Toss@Fade,Air glow,Landing burst,Idle glow,,Demo tosses;!,!,Accent;!;1;sx=110,ix=220,c1=220,c2=60,o1=1,pal=0', fxToss],
     ['Cube: Horizon@Drift,Bands,Horizon line,Sharpness;!,!,Accent;!;1;sx=40,ix=90,c1=180,c2=80,pal=0', fxHorizon]
   ];
   var first = FX.effects.length;
@@ -1474,12 +1559,14 @@ const CAT=[
  {n:'Midpoint Tide',i:'tide',c:'#00AEEF'},{n:'Flame Posts',i:'flame',c:'#FF3B30'},{n:'Corner Burst',i:'burst',c:'#FFF200'},{n:'Rubik',i:'rubik',c:'#EC008C'}];
 // AI: below section was generated by an AI
 // mini: motion effects (cube_accfx.js) follow the firmware effects; preview-only until ported to the firmware
-[['Level','level','#00AEEF'],['Pour','pour','#FFF200'],['Shake','shake','#EC008C'],['Knock','knock','#FF3B30'],['Horizon','horizon','#2FD36B']].forEach(([n,i,c])=>CAT.push({n,i,c,motion:true}));
+[['Level','level','#00AEEF'],['Pour','pour','#FFF200'],['Shake','shake','#EC008C'],['Knock','knock','#FF3B30'],['Water','water','#00AEEF'],['Toss','toss','#FFF200'],['Horizon','horizon','#2FD36B']].forEach(([n,i,c])=>CAT.push({n,i,c,motion:true}));
 Object.assign(ICON,{
  level:`<path d="M2 2H14V14H2Z" ${S} stroke-opacity=".45"/><path d="M2 9C5 7.5 7 10.5 10 9S13 8 14 8.5" ${S}/>`,
  pour:`<path d="M3 3L13 13" ${S} stroke-opacity=".45"/><circle cx="6" cy="6" r="1.2" ${S}/><circle cx="9.5" cy="9.5" r="1.2" ${S}/><path d="M10 14H15" ${S}/>`,
  shake:`<path d="M5 3H11V13H5Z" ${S}/><path d="M2 5L1 8L2 11M14 5L15 8L14 11" ${S} stroke-opacity=".55"/>`,
  knock:`<circle cx="8" cy="8" r="2" ${S}/><circle cx="8" cy="8" r="5" ${S} stroke-opacity=".5"/><path d="M1 8H3" ${S}/>`,
+ water:`<path d="M2 2H14V14H2Z" ${S} stroke-opacity=".45"/><path d="M2 8.5C4 7 6 10 8 8.5S12 7 14 8.5M2 11.5C4 10 6 13 8 11.5S12 10 14 11.5" ${S}/>`,
+ toss:`<path d="M3 14H13" ${S} stroke-opacity=".5"/><path d="M5 6L8 3L11 6M8 3V11" ${S}/>`,
  horizon:`<path d="M1 9H15" ${S}/><path d="M3 5H13M5 13H11" ${S} stroke-opacity=".45"/><path d="M8 1V4" ${S} stroke-opacity=".7"/>`});
 // AI: end
 CAT.forEach((c,id)=>{c.id=id;c.meta=FX.effects[id].meta;c.p=FX.presetsFromMeta(c.meta);c.test=id<4});
@@ -3792,6 +3879,7 @@ function miniInit(){
  const sh=$('mShake'),on=v=>{SN.sim.shake=v?.8:0;sh.setAttribute('aria-pressed',v)};
  sh.onpointerdown=()=>on(true);sh.onpointerup=sh.onpointerleave=sh.onpointercancel=()=>on(false);
  $('mKnock').onclick=()=>{const a=Math.random()*6.283;SN.simKnock([Math.cos(a),Math.sin(a),(Math.random()-.5)*.6],.6+Math.random()*.4);if(SN.src!=='sim'){SN.setSource('sim');$('mSrc').value='sim'}};
+ $('mToss').onclick=()=>{if(SN.src!=='sim'){SN.setSource('sim');$('mSrc').value='sim'}SN.simToss(500)};
  $('mWob').onclick=()=>{SN.sim.wobble=!SN.sim.wobble;$('mWob').setAttribute('aria-pressed',SN.sim.wobble)};
  $('mSrc').onchange=()=>{const v=$('mSrc').value;if(v==='cube'&&!connected)toast('connect to the mini cube first · it needs the motion firmware',4000);
   if(v==='phone'&&!window.isSecureContext)toast('this device’s motion sensor needs the https copy of the page',4000);SN.setSource(v);store.set('motionSrc',v)};
@@ -3806,7 +3894,7 @@ function miniInit(){
 function miniFrame(t){const c=CubeSense.cur;
  if(t-lastRead>90){lastRead=t;const d=$('mDot');d.style.left=(50+Math.max(-1,Math.min(1,c.down[0]))*46)+'%';d.style.top=(50+Math.max(-1,Math.min(1,c.down[1]))*44)+'%';
   const bar=v=>`<span class="bar" style="width:${Math.round(Math.min(1,v)*60)}px"></span>`,deg=Math.round(c.tilt*90);
-  $('mRead').innerHTML=`tilt  ${String(deg).padStart(3)}°${bar(c.tilt)}\nshake ${c.shake.toFixed(2)}${bar(c.shake)}\nknock ${String(c.tap.n).padStart(3)}${t-c.tap.t<300?' ●':''}\n${c.src==='sim'?'simulated':c.age<1000?c.src+' · live':c.src+' · no data'}`}
+  $('mRead').innerHTML=`tilt  ${String(deg).padStart(3)}°${bar(c.tilt)}\nshake ${c.shake.toFixed(2)}${bar(c.shake)}\nknock ${String(c.tap.n).padStart(3)}${t-c.tap.t<300?' ●':''}${c.air?'  in air':''}\n${c.src==='sim'?'simulated':c.age<1000?c.src+' · live':c.src+' · no data'}`}
  if(streamOn&&connected&&t-lastStream>70&&ws&&ws.readyState===1&&ws.bufferedAmount<8000){lastStream=t;const a=[0];
   for(let i=0;i<N;i++){const j=i*3;a.push(((buf[j]|0)<<16|(buf[j+1]|0)<<8|(buf[j+2]|0)).toString(16).padStart(6,'0'))}
   ws.send(JSON.stringify({seg:[{id:0,i:a}]}))}}

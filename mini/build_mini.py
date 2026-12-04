@@ -40,6 +40,28 @@ def scripts(touch):
             out[f[:-4]] = base64.b64encode(b).decode()
     return out
 
+def sub(s, old, new):
+    if s.count(old) != 1:
+        sys.exit(f"build_mini: expected one match in the LFO code: {old[:80]!r}")
+    return s.replace(old, new)
+
+# Motion as a knob: three extra LFO waves that read CubeSense instead of a clock (freq is ignored, amp and level apply).
+# 7 = tilt X, 8 = tilt Y (-1..1, how far the low side is toward +X / +Y), 9 = shake (0..1). Preview / stream only:
+# the firmware LFO engine doesn't know these waves yet. cube/js is not changed; the patch happens here.
+def motion_lfo(js):
+    js = sub(js, "NUM_WAVES = 7,", "NUM_WAVES = 10,")
+    js = sub(js, "var WAVES = ['sine', 'triangle', 'saw up', 'saw down', 'square', 'random steps', 'smooth random'];",
+             "var WAVES = ['sine', 'triangle', 'saw up', 'saw down', 'square', 'random steps', 'smooth random', 'tilt x', 'tilt y', 'shake'];")
+    js = sub(js, "      case 5: return rnd(idx, fl >>> 0);",
+             "      case 5: return rnd(idx, fl >>> 0);\n      case 7: case 8: case 9: { var S = root.CubeSense && root.CubeSense.cur; if (!S) return 0; return w === 7 ? clamp(S.down[0] * 1.4, -1, 1) : w === 8 ? clamp(S.down[1] * 1.4, -1, 1) : S.shake; }   // AI: mini motion waves")
+    return js
+
+def motion_lfo_ui(js):
+    js = sub(js, "w: clampI(x.w, 0, 6, 0)", "w: clampI(x.w, 0, 9, 0)")
+    js = sub(js, "T21.0 13.0']];", "T21.0 13.0'], ['tilt x', 7, 'M3 11 L19 7 M11 5 V15'], ['tilt y', 8, 'M5 14 L17 4 M3 9 H19'], ['shake', 9, 'M2 9 L5 4 L8 14 L11 5 L14 13 L17 6 L20 9']];")
+    js = sub(js, "display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,1fr);gap:4px;padding:6px}", "display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:3px;padding:5px}")
+    return js
+
 def main():
     subprocess.check_call([sys.executable, os.path.join(MINI, "tools", "make_mini.py")])
     shutil.rmtree(OUT, ignore_errors=True)
@@ -59,7 +81,7 @@ def main():
     if os.path.exists(ds):
         page = page.replace("/*DEFAULT_SETUP*/null", json.dumps(json.load(open(ds)), separators=(",", ":")).replace("</", "<\\/"))
     page = page.replace('<script src="cubevm.js"></script>', "<script>\n" + rd("js/cube_vm.js") + "\n</script>")
-    page = page.replace('<script src="cubelfo.js"></script>', "<script>\n" + rd("js/cube_lfo.js") + "\n" + rd("js/cube_lfo_ui.js") + "\n" + rd("js/cube_midi.js") + "\n" + rd("js/cube_dj.js") + "\n</script>")
+    page = page.replace('<script src="cubelfo.js"></script>', "<script>\n" + motion_lfo(rd("js/cube_lfo.js")) + "\n" + motion_lfo_ui(rd("js/cube_lfo_ui.js")) + "\n" + rd("js/cube_midi.js") + "\n" + rd("js/cube_dj.js") + "\n</script>")
     gz(page.encode(), os.path.join(UP, "MINI_Cube.htm.gz"))
 
     # demo: inline fonts, DJ models, three.js and cubefx.js

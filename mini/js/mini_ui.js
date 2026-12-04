@@ -70,6 +70,7 @@ function miniInit(){
  const sh=$('mShake'),on=v=>{SN.sim.shake=v?.8:0;sh.setAttribute('aria-pressed',v)};
  sh.onpointerdown=()=>on(true);sh.onpointerup=sh.onpointerleave=sh.onpointercancel=()=>on(false);
  $('mKnock').onclick=()=>{const a=Math.random()*6.283;SN.simKnock([Math.cos(a),Math.sin(a),(Math.random()-.5)*.6],.6+Math.random()*.4);if(SN.src!=='sim'){SN.setSource('sim');$('mSrc').value='sim'}};
+ $('mToss').onclick=()=>{if(SN.src!=='sim'){SN.setSource('sim');$('mSrc').value='sim'}SN.simToss(500)};
  $('mWob').onclick=()=>{SN.sim.wobble=!SN.sim.wobble;$('mWob').setAttribute('aria-pressed',SN.sim.wobble)};
  $('mSrc').onchange=()=>{const v=$('mSrc').value;if(v==='cube'&&!connected)toast('connect to the mini cube first · it needs the motion firmware',4000);
   if(v==='phone'&&!window.isSecureContext)toast('this device’s motion sensor needs the https copy of the page',4000);SN.setSource(v);store.set('motionSrc',v)};
@@ -84,7 +85,7 @@ function miniInit(){
 function miniFrame(t){const c=CubeSense.cur;
  if(t-lastRead>90){lastRead=t;const d=$('mDot');d.style.left=(50+Math.max(-1,Math.min(1,c.down[0]))*46)+'%';d.style.top=(50+Math.max(-1,Math.min(1,c.down[1]))*44)+'%';
   const bar=v=>`<span class="bar" style="width:${Math.round(Math.min(1,v)*60)}px"></span>`,deg=Math.round(c.tilt*90);
-  $('mRead').innerHTML=`tilt  ${String(deg).padStart(3)}°${bar(c.tilt)}\nshake ${c.shake.toFixed(2)}${bar(c.shake)}\nknock ${String(c.tap.n).padStart(3)}${t-c.tap.t<300?' ●':''}\n${c.src==='sim'?'simulated':c.age<1000?c.src+' · live':c.src+' · no data'}`}
+  $('mRead').innerHTML=`tilt  ${String(deg).padStart(3)}°${bar(c.tilt)}\nshake ${c.shake.toFixed(2)}${bar(c.shake)}\nknock ${String(c.tap.n).padStart(3)}${t-c.tap.t<300?' ●':''}${c.air?'  in air':''}\n${c.src==='sim'?'simulated':c.age<1000?c.src+' · live':c.src+' · no data'}`}
  if(streamOn&&connected&&t-lastStream>70&&ws&&ws.readyState===1&&ws.bufferedAmount<8000){lastStream=t;const a=[0];
   for(let i=0;i<N;i++){const j=i*3;a.push(((buf[j]|0)<<16|(buf[j+1]|0)<<8|(buf[j+2]|0)).toString(16).padStart(6,'0'))}
   ws.send(JSON.stringify({seg:[{id:0,i:a}]}))}}

@@ -158,11 +158,84 @@
     }
   }
 
+
+  // ---------- Water: half-full tubes that slosh to whatever is lowest; Sand mode piles and avalanches ----------
+  // Cheap model, not a fluid solver: the surface is a plane whose normal is a damped spring chasing real "up" (momentum = slosh),
+  // its height is solved each frame so the volume below it stays the same at any angle (64-bin histogram, O(LEDs)),
+  // and each LED's fill eases toward its target so water visibly runs along the tubes. A surface wave rides on sloshing energy.
+  // speed = slosh (spring), intensity = fill (128 = half), c1 = thickness (water: damping, sand: angle of repose), c2 = surface glow
+  // o1 = sand, o2 = foam/spray when shaken, o3 = depth colors (off = one color + surface)
+  var BINS = 64;
+  function fxWater(c, g) {
+    var s = sense(), sand = c.o1;
+    var st = c.state(function () { return { n: [0, 0, 1], v: [0, 0, 0], last: 0, fill: new Float32Array(g.count), grain: new Uint8Array(g.count).map(function () { return Math.random() * 255; }), e: 0, ph: 0, slide: 0, hist: new Float32Array(BINS) }; });
+    var dt = dtOf(c, st), up = [-s.down[0], -s.down[1], -s.down[2]], i, L;
+    if (!sand) {
+      var k = 8 + c.speed / 255 * 60, damp = 1 + c.c1 / 255 * 9;
+      for (i = 0; i < 3; i++) { st.v[i] += ((up[i] - st.n[i]) * k - st.v[i] * damp) * dt; st.v[i] += (Math.random() - 0.5) * s.shake * 30 * dt; st.n[i] += st.v[i] * dt; }
+    } else {
+      // stick until the surface is steeper than the angle of repose, then slide (no overshoot) until nearly level
+      var repose = 0.15 + c.c1 / 255 * 0.6, cosA = dot(st.n, up) / (Math.sqrt(dot(st.n, st.n)) || 1);
+      if (Math.acos(Math.max(-1, Math.min(1, cosA))) > repose || s.shake > 0.15) st.slide = 1;
+      if (st.slide) { var rate = (2 + c.speed / 255 * 8) * dt; for (i = 0; i < 3; i++) st.n[i] += (up[i] - st.n[i]) * rate; if (cosA > 0.995) st.slide = 0; }
+      st.v[0] = st.v[1] = st.v[2] = 0;
+    }
+    var nl = Math.sqrt(dot(st.n, st.n)) || 1, n = [st.n[0] / nl, st.n[1] / nl, st.n[2] / nl];
+    // sloshing energy drives the surface wave
+    var sp = Math.sqrt(dot(st.v, st.v)); st.e += (Math.min(1, sp * 0.6 + s.shake) - st.e) * Math.min(1, dt * (sp > st.e ? 8 : 1.2));
+    st.ph += dt * (3 + c.speed / 255 * 6);
+    // level h so that the wanted share of lit LEDs sits below the plane: histogram of heights along n
+    var H = st.hist; H.fill(0); var tot = 0;
+    for (L = 0; L < c.len; L++) if (lit(g, L)) { var d0 = dot(P(g, L), n); var b = Math.min(BINS - 1, Math.max(0, ((d0 / SQ3 + 1) / 2 * BINS) | 0)); H[b]++; tot++; }
+    var want = tot * (c.intensity / 255), acc2 = 0, h = SQ3;
+    for (b = 0; b < BINS; b++) { if (acc2 + H[b] >= want) { var f = H[b] ? (want - acc2) / H[b] : 0; h = ((b + f) / BINS * 2 - 1) * SQ3; break; } acc2 += H[b]; }
+    var soft = 0.06, ease = 1 - Math.exp(-dt * (sand ? 6 : 14 - c.c1 / 255 * 8)), glow = c.c2 / 255, foam = c.o2;
+    for (L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), dd = dot(p, n);
+      var wave = sand ? 0 : st.e * 0.22 * Math.sin(st.ph + p[0] * 3.1 - p[1] * 2.3 + p[2] * 1.7);
+      var target = Math.max(0, Math.min(1, (h + wave - dd) / soft + 0.5));
+      st.fill[L] += (target - st.fill[L]) * ease;
+      var fl = st.fill[L], depth = Math.max(0, h - dd), col = 0;
+      if (fl > 0.02) {
+        var idx = c.o3 ? 30 + Math.min(200, depth * 110) : 120;
+        var br = sand ? 120 + (st.grain[L] >> 1) : 150 + 60 * Math.sin(st.ph * 0.7 + depth * 6);
+        col = scale(pal(c, sand ? (idx + (st.grain[L] >> 3)) & 255 : idx), fl * br);
+      }
+      var surf = 1 - Math.min(1, Math.abs(h + wave - dd) / (soft * 1.6));
+      if (surf > 0 && glow > 0) col = addSat(col, acc(c, surf * glow * 255) || scale(0xFFFFFF, surf * glow * 200));
+      if (sand && st.slide && surf > 0.2 && Math.random() < 0.15) col = addSat(col, acc(c, 140));
+      if (foam && !sand && fl < 0.5 && dd - h < 0.5 && Math.random() < s.shake * 0.25) col = addSat(col, scale(0xFFFFFF, 120 + s.shake * 135));
+      c.set(L, col);
+    }
+  }
+
+  // ---------- Toss: free-fall flash. In the air the cube fills with light; landing throws a burst up from the bottom ----------
+  // speed = fade after landing, intensity = air glow, c1 = landing burst, c2 = idle glow; o1 = demo tosses (no sensor needed)
+  function fxToss(c, g) {
+    var s = sense(), st = c.state(function () { return { last: 0, landN: s.land.n, burst: 0, bt: 0, demo: 2, air: 0, hue: 0 }; }), dt = dtOf(c, st);
+    if (c.o1) { st.demo -= dt; if (st.demo <= 0) { st.demo = 3 + Math.random() * 2; if (SN.src === 'sim') SN.simToss(350 + Math.random() * 300); } }
+    if (s.land.n !== st.landN) { st.landN = s.land.n; st.burst = c.c1 / 255 * (0.5 + s.land.power * 0.5) * Math.min(1, 0.4 + s.land.airMs / 600); st.bt = 0; st.hue = (st.hue + 70) & 255; }
+    st.air += ((s.air ? 1 : 0) - st.air) * Math.min(1, dt * (s.air ? 18 : 3 + c.speed / 255 * 12));
+    st.bt += dt; st.burst *= Math.exp(-dt * (1.5 + c.speed / 255 * 8));
+    var up = [-s.down[0], -s.down[1], -s.down[2]], idle = c.c2 / 255 * (0.06 + 0.04 * Math.sin(c.now / 900)), airLvl = st.air * (0.3 + c.intensity / 255 * 0.7);
+    var front = st.bt * 4 - SQ3;     // burst front climbs from the lowest point
+    for (var L = 0; L < c.len; L++) {
+      if (!lit(g, L)) { c.set(L, 0); continue; }
+      var p = P(g, L), h = dot(p, up), col = scale(pal(c, 40 + (h + SQ3) * 40), idle * 255);
+      if (airLvl > 0.01) col = addSat(col, addSat(scale(pal(c, (st.hue + c.now / 6 + (h + SQ3) * 60) & 255), airLvl * 255), acc(c, airLvl * 120)));
+      if (st.burst > 0.01) { var d = Math.abs(h - front); if (d < 0.5) col = addSat(col, addSat(scale(pal(c, st.hue + d * 200), st.burst * (1 - d / 0.5) * 255), acc(c, st.burst * (1 - d / 0.5) * 200))); }
+      c.set(L, col);
+    }
+  }
+
   var NEW = [
     ['Cube: Level@Wave speed,Fill,Slosh,Surface,,Bubbles;!,!,Accent;!;1;sx=90,ix=120,c1=160,c2=60,o1=1,pal=0', fxLevel],
     ['Cube: Pour@Gravity,Grains,Friction,Trail,,Bounce,Palette per grain;!,!,Accent;!;1;sx=140,ix=110,c1=60,c2=120,o1=1,pal=0', fxPour],
     ['Cube: Shake@Spark fade,Sensitivity,Flash,Idle glow;!,!,Accent;!;1;sx=120,ix=140,c1=200,c2=80,pal=0', fxShake],
     ['Cube: Knock@Ring speed,Ring width,Ring life,Color shift,,Demo knocks;!,!,Accent;!;1;sx=120,ix=90,c1=140,c2=60,o1=1,pal=0', fxKnock],
+    ['Cube: Water@Slosh,Fill,Thickness,Surface,,Sand,Foam,Depth colors;!,!,Accent;!;1;sx=120,ix=128,c1=70,c2=150,o2=1,o3=1,pal=0', fxWater],
+    ['Cube: Toss@Fade,Air glow,Landing burst,Idle glow,,Demo tosses;!,!,Accent;!;1;sx=110,ix=220,c1=220,c2=60,o1=1,pal=0', fxToss],
     ['Cube: Horizon@Drift,Bands,Horizon line,Sharpness;!,!,Accent;!;1;sx=40,ix=90,c1=180,c2=80,pal=0', fxHorizon]
   ];
   var first = FX.effects.length;

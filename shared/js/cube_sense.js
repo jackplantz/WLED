@@ -15,6 +15,7 @@
 //   shake  0..1 energy envelope of |lin| (rises fast, falls over ~0.6 s)
 //   tap    {t: ms of the last knock, dir: [x,y,z] unit direction it came from, power 0..1, n: count}
 //   still  true when nothing has moved for ~1 s
+//   air    true while in free fall (|a| under 0.35 g for 60 ms or more), airT = ms in the air so far, land = {t, power, n, airMs}
 //   src    'sim' | 'phone' | 'cube' | 'net'
 //   age    ms since the last raw sample
 //
@@ -41,9 +42,10 @@
     mount: 'x→x z→up',
     src: 'sim',
     tapLevel: 0.9,                 // g of sudden motion that counts as a knock
-    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, src: 'sim', age: 0 },
+    cur: { a: [0, 0, 1], down: [0, 0, -1], tilt: 0, lin: [0, 0, 0], shake: 0, tap: { t: 0, dir: [0, 0, 1], power: 0, n: 0 }, still: true, air: false, airT: 0, land: { t: 0, power: 0, n: 0, airMs: 0 }, src: 'sim', age: 0 },
+    _lowSince: 0,
     _grav: [0, 0, 1], _raw: [0, 0, 1], _rawT: 0, _last: 0, _quiet: 0, _tapHold: 0,
-    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null },   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
+    sim: { x: 0, y: 0, shake: 0, wobble: false, kick: null, fallUntil: 0 },   // tilt pad: x/y -1..1 (= up to 90 degrees), shake 0..1
     listeners: [],
 
     // raw sample from any source, in g, sensor frame. src must match the selected source or it is ignored.
@@ -66,8 +68,12 @@
       var a = up.slice();
       if (s.shake > 0) for (var i = 0; i < 3; i++) a[i] += s.shake * 1.6 * (Math.random() * 2 - 1);
       if (s.kick) { var k = s.kick, age = now - k.t; if (age < 40) for (var j = 0; j < 3; j++) a[j] -= k.dir[j] * k.p * 2.5; else s.kick = null; }   // pushed away from the side it was hit on
+      if (now < s.fallUntil) a = [0.03 * Math.sin(now / 7), 0.03 * Math.cos(now / 9), 0.04];
+      else if (s.fallUntil && now - s.fallUntil < 400) { s.fallUntil = 0; this.simKnock(this.cur.down, 1); }
       this._raw = a; this._rawT = Date.now();
     },
+    // free fall for ms (a toss), then a landing knock from below
+    simToss: function (ms) { this.sim.fallUntil = performance.now() + (ms || 450); },
     // knock from a direction (cube frame unit vector the hit comes FROM), power 0..1
     simKnock: function (dir, p) { this.sim.kick = { t: performance.now(), dir: norm(dir), p: p == null ? 1 : p }; },
 
@@ -99,12 +105,18 @@
     update: function (now) {
       var dt = this._last ? Math.min(0.1, (now - this._last) / 1000) : 0.016; this._last = now;
       if (this.src === 'sim') this._simSample(now);
-      var c = this.cur, a = this._raw, g = this._grav;
-      for (var i = 0; i < 3; i++) g[i] = lp(g[i], a[i], dt, 0.15);
+      var c = this.cur, a = this._raw, g = this._grav, al = len(a);
+      // free fall: the sensor reads near 0 g; keep the last gravity direction while in the air
+      if (al < 0.35) { if (!this._lowSince) this._lowSince = now; } else this._lowSince = 0;
+      var inAir = !!this._lowSince && now - this._lowSince >= 60;
+      if (inAir && !c.air) c.airT = 0;
+      if (!inAir && c.air) c.land = { t: now, power: Math.min(1, Math.max(0, al - 1) / 2 + 0.3), n: c.land.n + 1, airMs: c.airT };
+      c.air = inAir; c.airT = inAir ? now - this._lowSince : c.airT;
+      if (!this._lowSince) for (var i = 0; i < 3; i++) g[i] = lp(g[i], a[i], dt, 0.15);
       c.a = a.slice();
       var gn = norm(g); c.down = [-gn[0], -gn[1], -gn[2]];
       c.tilt = Math.min(1, Math.acos(Math.max(-1, Math.min(1, gn[2]))) / (Math.PI / 2));
-      c.lin = [a[0] - g[0], a[1] - g[1], a[2] - g[2]];
+      c.lin = c.air ? [0, 0, 0] : [a[0] - g[0], a[1] - g[1], a[2] - g[2]];
       var m = len(c.lin);
       c.shake = m > c.shake ? lp(c.shake, Math.min(1, m), dt, 0.05) : lp(c.shake, Math.min(1, m), dt, 0.6);
       // knock: a sudden spike well above the shake level; hold off 150 ms so one knock counts once
