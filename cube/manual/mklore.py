@@ -157,7 +157,7 @@ s.stick(*V, C, 1.3); s.path(f'M{V[0]-10},{V[1]-2} a10,10 0 0 1 20,0', C, 2); s.t
 s.stick(*T, M, 1.3); s.line(T[0] + 12, T[1] + 18, T[0] + 24, T[1] + 4, M, 2)
 s.path(f'M{T[0]-58},{T[1]+48} l16,-30 l10,14 l12,-22 l18,38', M, 1.1, op=.7)
 s.stick(*B, Y, 1.3); s.rect(B[0] - 8, B[1] - 8, 16, 9, Y, 1.2, Y + '44', 2); s.path(f'M{B[0]+24},{B[1]+50} h34 v-16 h-22 l-8,8 h-4 z', Y, 1.2); s.circ(B[0] + 32, B[1] + 52, 3, Y, 1.2); s.circ(B[0] + 52, B[1] + 52, 3, Y, 1.2)
-for (x, y), name, role, c in ((V, 'THE VISIONARY', 'sound · taste', C), (T, 'THE TINKERER', 'wiring · code · mountains', M), (B, 'THE BUILDER', 'tools · space · persistence', Y)):
+for (x, y), name, role, c in ((V, 'THE VISIONARY', 'sound · taste · abs', C), (T, 'THE TINKERER', 'wiring · code · mountains', M), (B, 'THE BUILDER', 'tools · space · persistence', Y)):
     s.t(x, y + 72, name, 9, c, 'middle'); s.t(x, y + 84, role, 7.5, D, 'middle')
 s.line(150, 92, 280, 92, W_, 1); s.t(215, 86, 'old friends: wind, rock, college', 7, D, 'middle')
 pts = []
