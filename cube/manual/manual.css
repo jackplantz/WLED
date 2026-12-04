@@ -121,3 +121,5 @@ figure.shot:not(.phone) img{width:auto;max-width:100%;max-height:4.4in;margin:0 
 .lore figure.lore-fig.finale{margin:18pt 0 0}.lore figure.lore-fig.finale svg{max-height:4.5in;width:100%;height:auto}
 .lore figure.lore-fig{max-width:457.6pt;margin-left:0;margin-right:0}.lore figure.lore-fig svg{margin:0}
 .lore p.endscene{break-before:page}
+.lore h2.newpage{break-before:page}
+.lore figure.lore-fig.mapfig{margin:10pt 0 0}.lore figure.lore-fig.mapfig svg{max-height:1.95in;width:auto;max-width:100%}
