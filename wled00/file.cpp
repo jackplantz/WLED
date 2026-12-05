@@ -439,7 +439,15 @@ bool handleFileRead(AsyncWebServerRequest* request, String path){
   }
   #endif
   if(WLED_FS.exists(path) || WLED_FS.exists(path + ".gz")) {
-    request->send(request->beginResponse(WLED_FS, path, {}, request->hasArg(F("download")), {}));
+    if (cubeMemLow()) {                                           // cube: say "busy" instead of risking a crash; the browser can retry
+      AsyncWebServerResponse *busy = request->beginResponse(503, FPSTR(CONTENT_TYPE_PLAIN), F("Busy, try again"));
+      busy->addHeader(F("Retry-After"), F("2"));
+      request->send(busy);
+      return true;
+    }
+    AsyncWebServerResponse *response = request->beginResponse(WLED_FS, path, {}, request->hasArg(F("download")), {});
+    if (cubeCacheable(path)) response->addHeader(F("Cache-Control"), F("max-age=604800"));   // cube: big app files that never change
+    request->send(response);
     return true;
   }
   return false;

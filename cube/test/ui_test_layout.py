@@ -7,7 +7,7 @@ def ok(c,m):
   global fails;print(("ok   " if c else "FAIL ")+m);fails+=0 if c else 1
 with sync_playwright() as p:
   b=p.chromium.launch();ctx=b.new_context(viewport={'width':1440,'height':900});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/cube.htm?ctl=1');pg.wait_for_timeout(2500)
   bb=lambda s:pg.locator(s).first.bounding_box()
   vis=lambda s:pg.locator(s).first.is_visible()
   # strip spans the stage and sits under the sidebar

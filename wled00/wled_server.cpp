@@ -202,6 +202,16 @@ static void handleUpload(AsyncWebServerRequest *request, const String& filename,
     if (isFinal) request->send(401, FPSTR(CONTENT_TYPE_PLAIN), FPSTR(s_unlock_cfg));
     return;
   }
+  // cube: watchers can't upload (settings restores of cfg.json / presets.json stay open), and uploads wait when memory is low
+  bool settingsFile = filename.indexOf(F("cfg.json")) >= 0 || filename.indexOf(F("presets.json")) >= 0;
+  if (!settingsFile && !cubeGate(request->client()->remoteIP(), JsonObject())) {
+    if (isFinal) request->send(403, FPSTR(CONTENT_TYPE_PLAIN), FPSTR(s_accessdenied));
+    return;
+  }
+  if ((!index && !settingsFile && cubeMemLow()) || (index && !request->_tempFile)) {   // refused at its first chunk: never opened
+    if (isFinal) request->send(503, FPSTR(CONTENT_TYPE_PLAIN), F("Busy, try again"));
+    return;
+  }
   if (!index) {
     String finalname = filename;
     if (finalname.charAt(0) != '/') {
@@ -433,6 +443,11 @@ void initServer()
 
     const String& url = request->url();
     isConfig = url.indexOf(F("cfg")) > -1;
+    if (!isConfig && !cubeGate(request->client()->remoteIP(), root)) {   // cube: a watching device can't change the state
+      releaseJSONBufferLock();
+      serveJsonError(request, 403, ERR_DENIED);
+      return;
+    }
     if (!isConfig) {
       /*
       #ifdef WLED_DEBUG
@@ -678,6 +693,10 @@ void initServer()
       return;
     }
 
+    if (request->url().indexOf(F("win")) >= 0 && !cubeGate(request->client()->remoteIP(), JsonObject())) {   // cube: control lock
+      serveJsonError(request, 403, ERR_DENIED);
+      return;
+    }
     if(handleSet(request, request->url())) return;
     #ifndef WLED_DISABLE_ALEXA
     if(espalexa.handleAlexaApiCall(request)) return;

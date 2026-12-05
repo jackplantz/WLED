@@ -19,16 +19,21 @@ static unsigned long wsLastLiveTime = 0;
 //static uint8_t* wsFrameBuffer = nullptr;
 
 #define WS_LIVE_INTERVAL 40
+#define WS_CUBE_MAX_CLIENTS 4   // cube: at most 4 browsers at once
 
 void wsEvent(AsyncWebSocket * server, AsyncWebSocketClient * client, AwsEventType type, void * arg, uint8_t *data, size_t len)
 {
   if(type == WS_EVT_CONNECT){
     //client connected
     DEBUG_PRINTLN(F("WS client connected."));
+    // cube: refuse the newest connection when there are too many or memory is low (closing it is cheaper than crashing)
+    if (ws.count() > WS_CUBE_MAX_CLIENTS || cubeMemLow()) { client->close(1013); return; }
+    cubeWsConn(client->id(), client->remoteIP(), true);
     sendDataWs(client);
   } else if(type == WS_EVT_DISCONNECT){
     //client disconnected
     if (client->id() == wsLiveClientId) wsLiveClientId = 0;
+    cubeWsConn(client->id(), IPAddress(), false);
     DEBUG_PRINTLN(F("WS client disconnected."));
   } else if(type == WS_EVT_DATA){
     // data packet
@@ -60,9 +65,13 @@ void wsEvent(AsyncWebSocket * server, AsyncWebSocketClient * client, AwsEventTyp
           //if the received value is just "{"v":true}", send only to this client
           verboseResponse = true;
         } else if (root.containsKey("lv")) {
-          wsLiveClientId = root["lv"] ? client->id() : 0;
-        } else {
+          // cube: only the controlling device gets the live view; a watcher can't take it over
+          if (root["lv"]) { if (cubeLiveAllowed(client->remoteIP())) wsLiveClientId = client->id(); }
+          else if (wsLiveClientId == client->id()) wsLiveClientId = 0;
+        } else if (cubeGate(client->remoteIP(), root)) {
           verboseResponse = deserializeState(root);
+        } else {
+          verboseResponse = true; // cube: a watcher's change is ignored; send it the current state instead
         }
         releaseJSONBufferLock();
 
@@ -85,6 +94,7 @@ void wsEvent(AsyncWebSocket * server, AsyncWebSocketClient * client, AwsEventTyp
         //DEBUG_PRINTF_P(PSTR("WS binary message: len %u, byte0: %u\n"), len, data[0]);
         constexpr int offset = 1; // offset to skip protocol byte
         if (!data || len < offset+1) return; // catch invalid / single-byte payload
+        if (!cubeGate(client->remoteIP(), JsonObject())) return; // cube: watchers can't stream pixels
         switch (data[0]) {
           case BINARY_PROTOCOL_E131:
             handleE131Packet((e131_packet_t*)&data[offset], client->remoteIP(), P_E131, len - offset);
@@ -187,6 +197,7 @@ static bool sendLiveLedsWs(uint32_t wsClient)
 {
   AsyncWebSocketClient * wsc = ws.client(wsClient);
   if (!wsc || wsc->queueLength() > 0) return false; //only send if queue free
+  if (cubeMemLow() || !cubeLiveAllowed(wsc->remoteIP())) return true; // cube: skip frames when memory is low or this client lost control
 
   size_t used = strip.getLengthTotal();
 #ifdef ESP8266

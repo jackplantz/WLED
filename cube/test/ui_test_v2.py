@@ -5,7 +5,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"])
     pg=b.new_page(viewport={"width":1440,"height":900},accept_downloads=True)
     errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
-    pg.goto("http://127.0.0.1:8765/CUBE_3Engine.htm?ctl=1");pg.wait_for_timeout(3000)
+    pg.goto("http://127.0.0.1:8765/cube.htm?ctl=1");pg.wait_for_timeout(3000)
     print("info:",pg.inner_text("#info"),"| 3d:",pg.evaluate("!!window.THREE"))
     pg.screenshot(path="/tmp/v2_home.png")
     # library tile -> zoom edit view, drag a knob, add to cue
@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.click('#shPull');pg.click('#shPull');pg.wait_for_timeout(500);print("pull:",pg.inner_text('#shMsg'))
     pg.screenshot(path="/tmp/v2_shows.png")
     print("errors:",errs)
-    m=b.new_page(viewport={"width":834,"height":1194});m.goto("http://127.0.0.1:8765/CUBE_3Engine.htm?ctl=1");m.wait_for_timeout(2500)
+    m=b.new_page(viewport={"width":834,"height":1194});m.goto("http://127.0.0.1:8765/cube.htm?ctl=1");m.wait_for_timeout(2500)
     m.screenshot(path="/tmp/v2_ipad.png",full_page=True);print("ipad width:",m.evaluate("document.documentElement.scrollWidth"))
     b.close()
 posts=[l.strip() for l in open("posts.log")]

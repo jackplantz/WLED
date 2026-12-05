@@ -531,6 +531,12 @@ inline size_t getContiguousFreeHeap() { return ESP.getMaxFreeBlockSize(); } // r
 #define BFRALLOC_CLEAR           (1 << 5) // clear allocated buffer after allocation
 void *allocate_buffer(size_t size, uint32_t type);
 
+// cube hooks (wled00/cube_hooks.cpp has stock defaults; usermods/cube_fx overrides them)
+bool cubeGate(const IPAddress& ip, JsonObject root); // false: this device may not change the state (control lock)
+bool cubeLiveAllowed(const IPAddress& ip);           // false: no live LED view for this device
+bool cubeMemLow();                                   // true: skip optional work (live view, big files, uploads, new connections)
+bool cubeCacheable(const String& path);              // true: browsers may keep this file for a week
+void cubeWsConn(uint32_t id, const IPAddress& ip, bool open); // a websocket opened / closed (control lock keeps the list)
 void handleBootLoop();   // detect and handle bootloops
 #ifndef ESP8266
 void bootloopCheckOTA(); // swap boot image if bootloop is detected instead of restoring config

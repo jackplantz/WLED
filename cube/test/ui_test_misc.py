@@ -10,7 +10,7 @@ def ok(c,m):
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_context(viewport={'width':1440,'height':900},accept_downloads=True).new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
   pg.add_init_script("try{if(!sessionStorage.getItem('t0')){sessionStorage.setItem('t0',1);localStorage.setItem('cube.v2.engineSeeded','true')}}catch(e){}")   # this suite starts with an empty CUSTOM folder (ENGINE is seeded on a fresh browser)
-  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/cube.htm?ctl=1');pg.wait_for_timeout(2500)
   # header
   ok(pg.locator('.logo sup').inner_text()=='3' and 'CUBE 3' in pg.get_attribute('.logo','aria-label'),"logo has a superscript 3 and aria-label CUBE 3")
   lb=pg.locator('.logo').bounding_box();sb=pg.locator('.logo sup').bounding_box();eb=pg.locator('.logo .lE').bounding_box()

@@ -68,7 +68,7 @@ def main():
     os.makedirs(UP)
     src_up = os.path.join(CUBE, "www", "upload")
     for f in sorted(os.listdir(src_up)):                     # shared files from the big app's build
-        if f != "CUBE_3Engine.htm.gz" and not f.startswith("dj_"):   # the mini view has no DJ
+        if f not in ("CUBE_3Engine.htm.gz", "cube.htm.gz") and not f.startswith("dj_"):   # the mini view has no DJ
             shutil.copy(os.path.join(src_up, f), os.path.join(UP, f))
 
     page = open(os.path.join(MINI, "MINI_Cube.htm")).read()

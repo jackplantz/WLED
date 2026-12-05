@@ -14,7 +14,11 @@ namespace cube {
 
 static constexpr uint8_t  NUM_WIRES   = 6;
 static constexpr uint8_t  NUM_EDGES   = 12;
+#ifdef CUBE_MINI
 static constexpr uint16_t CUBE_MAX_LEDS    = 2048;
+#else
+static constexpr uint16_t CUBE_MAX_LEDS    = 1100;   // big cube has 1032 LEDs; 2048 left ~7.5 KB of the position table unused (Dec 5, 2026)
+#endif
 
 // Corner index = X*4 + Y*2 + Z, using the binary XYZ corner names from the wiring map.
 // Wire paths as measured on the cube (Emma, Nov 29, 2026; corner labels 1-8 in brackets:

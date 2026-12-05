@@ -11,7 +11,7 @@ def posts(): return [l.strip() for l in open("posts.log")]
 NOTE={n:35+n for n in range(1,17)}   # bank A pad n -> note
 with sync_playwright() as p:
   b=p.chromium.launch();ctx=b.new_context(viewport={'width':1440,'height':900});pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/cube.htm?ctl=1');pg.wait_for_timeout(2500)
   slots=lambda:pg.evaluate("JSON.parse(JSON.stringify(window.__slots()))")
   pg.evaluate("window.__slots=()=>{const s={};document.querySelectorAll('.mpad').forEach(m=>{const c=m.firstElementChild;s[m.dataset.pad]=c.classList.contains('pslot')?null:(c.dataset.id||c.className)});return s}")
   ok(pg.locator('#cueTiles .mpad').count()==4 and pg.get_attribute('#cueTiles .mpad >> nth=0','data-pad')=='pA13',"the strip shows pads 13-16")
@@ -45,16 +45,16 @@ with sync_playwright() as p:
   ok(pg.get_attribute('#padPanel .pgrid .mpad >> nth=0','data-pad')=='pA13' and pg.get_attribute('#padPanel .pgrid .mpad >> nth=12','data-pad')=='pA1',"laid out like the pad: 13 top left, 1 bottom left")
   # fixed knobs mirror the effect knobs, labels without numbers
   lab8=pg.inner_text('#padPanel .mknob[data-knob="kA8"] .mkl').strip().lower()
-  vis=pg.evaluate("[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>b.dataset.k-a.dataset.k).map(k=>k.querySelector('.kl').textContent.trim().toLowerCase())")
-  ok(lab8==vis[0] and pg.inner_text('#padPanel .mknob[data-knob="kA2"] .mkl').strip().lower()==vis[3],"knob 8 = 1st effect knob, knob 2 = 4th %s %s"%(lab8,vis))
+  vis=pg.evaluate("[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>{const p=a.getBoundingClientRect(),q=b.getBoundingClientRect();return Math.abs(p.top-q.top)>6?p.top-q.top:p.left-q.left}).map(k=>k.querySelector('.kl').textContent.trim().toLowerCase())")
+  ok(lab8==vis[0] and pg.inner_text('#padPanel .mknob[data-knob="kA2"] .mkl').strip().lower()==vis[3],"knob 8 = top effect knob on screen, knob 2 = 4th down (Jack, Dec 5) %s %s"%(lab8,vis))
   ok(pg.locator('#padPanel .mknob[data-knob="kA8"] .mport').count()==0 and pg.locator('#padPanel .mknob[data-knob="kA7"] .mport').count()==1,"knobs 8/6/4/2 can't be rewired, 7 can")
   ok(not pg.locator('#padPanel .mknob .kv').count(),"no numbers on the drawn knobs")
-  # knob 8 turns the first effect knob of whatever is on screen
-  v0=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>b.dataset.k-a.dataset.k)[0];return +k.getAttribute('aria-valuenow')})()")
+  # knob 8 turns the top effect knob on screen
+  v0=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>{const p=a.getBoundingClientRect(),q=b.getBoundingClientRect();return Math.abs(p.top-q.top)>6?p.top-q.top:p.left-q.left})[0];return +k.getAttribute('aria-valuenow')})()")
   for v in [10,11,12]: pg.evaluate(f"midiDebug.feed([0xB0,37,{v}])")
   pg.wait_for_timeout(300)
-  v1=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>b.dataset.k-a.dataset.k)[0];return +k.getAttribute('aria-valuenow')})()")
-  ok(v1==min(255,v0+8),"knob 8 turns the 1st effect knob %d -> %d"%(v0,v1))
+  v1=pg.evaluate("(()=>{const k=[...document.querySelectorAll('#knobs .knob')].sort((a,b)=>{const p=a.getBoundingClientRect(),q=b.getBoundingClientRect();return Math.abs(p.top-q.top)>6?p.top-q.top:p.left-q.left})[0];return +k.getAttribute('aria-valuenow')})()")
+  ok(v1==min(255,v0+8),"knob 8 turns the top effect knob %d -> %d"%(v0,v1))
   # default side buttons: PLAY = LIVE, PAUSE = PREVIEW
   pg.evaluate("midiDebug.feed([0xB0,28,127])");pg.wait_for_timeout(300);ok(pg.get_attribute('#previewTile','aria-pressed')=='true',"PAUSE goes to PREVIEW")
   pg.evaluate("midiDebug.feed([0xB0,27,127])");pg.wait_for_timeout(300);ok(pg.get_attribute('#liveTile','aria-pressed')=='true',"PLAY goes to LIVE")

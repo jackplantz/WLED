@@ -3,8 +3,8 @@
 
 Run from the repo root:  python3 cube/build_www.py
 Output (cube/www/):
-  upload/  CUBE_3Engine.htm.gz, cubefx.js.gz, three.js.gz, jura.woff, tmrw.woff, gmono.woff
-           WLED serves <name>.gz when <name> is requested, so the app opens as /CUBE_3Engine.htm.
+  upload/  cube.htm.gz (the app, from CUBE_3Engine.htm), cubefx.js.gz, three.js.gz, jura.woff, tmrw.woff, gmono.woff
+           WLED serves <name>.gz when <name> is requested, so the app opens as /cube.htm.
            v1 and v2 share cubefx.js, three.js and the fonts.
   CUBE_3Engine-demo.html  everything inlined (fonts, cubefx.js, three.js), run with no controller.
 """
@@ -14,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "www")
 UP = os.path.join(OUT, "upload")
 FONTS = ["jura.woff", "tmrw.woff", "gmono.woff"]
-PAGES = [("CUBE_3Engine.htm", "CUBE_3Engine-demo.html")]   # the V3 app; older pages are in cube/archive
+PAGES = [("CUBE_3Engine.htm", "CUBE_3Engine-demo.html")]
+UPLOAD_NAME = {"CUBE_3Engine.htm": "cube.htm"}   # name on the controller: open http://<cube ip>/cube.htm   # the V3 app; older pages are in cube/archive
 BUNDLE_SKIP = {"noisebench", "midtide", "flame", "burst", "rubik"}   # speed test; Emma's four are built-in effects since firmware v3
 
 def rd(p, mode="r"):
@@ -46,6 +47,18 @@ def main():
         gz(raw, os.path.join(UP, os.path.basename(path) + ".gz"))
         dj64[key] = base64.b64encode(raw).decode()
     fonts64 = {f: base64.b64encode(rd("vendor/" + f, "rb")).decode() for f in FONTS}
+    # AI: palette library preinstalled on the cube (Jack, Dec 5): palette<i>.json = library palette i, named "cube:lib-<name>"
+    # like the page's own uploads, so every device finds them by name and nothing has to be sent from a computer.
+    # Same stop layout as the page's sendPal(). Custom palettes made on a device go into the slots after these.
+    import re
+    lib = json.load(open(os.path.join(HERE, "palettes", "library.json")))
+    for i, l in enumerate(lib):
+        c = l["colors"] if len(l["colors"]) > 1 else [l["colors"][0], l["colors"][0]]
+        arr = []
+        for k, h in enumerate(c): arr += [int(k * 255 / (len(c) - 1) + 0.5), h.upper()]
+        lid = "lib-" + re.sub(r"[^a-z0-9]+", "-", l["name"].lower())
+        with open(os.path.join(UP, f"palette{i}.json"), "w") as f:
+            json.dump({"n": "cube:" + lid, "palette": arr}, f, separators=(",", ":"))
 
     # built-in scripts for v2: every cube/scripts/*.cvm except the touch layer and test-only scripts
     bundled = {}
@@ -85,7 +98,7 @@ def main():
         page = page.replace('<script src="cubevm.js"></script>', "<script>\n" + rd("js/cube_vm.js") + "\n</script>")
         # LFO engine (same math as the firmware's cube_lfo.h) and the LFO stack UI, inlined too
         page = page.replace('<script src="cubelfo.js"></script>', "<script>\n" + rd("js/cube_lfo.js") + "\n" + rd("js/cube_lfo_ui.js") + "\n" + rd("js/cube_midi.js") + "\n" + rd("js/cube_dj.js") + "\n</script>")
-        gz(page.encode(), os.path.join(UP, src + ".gz"))
+        gz(page.encode(), os.path.join(UP, UPLOAD_NAME.get(src, src) + ".gz"))   # served as /cube.htm (Jack, Dec 5)
         demo = page.replace("/*DJ_MODELS*/null", json.dumps(dj64))
         for f in FONTS:
             demo = demo.replace(f"url({f})", f"url(data:font/woff;base64,{fonts64[f]})")

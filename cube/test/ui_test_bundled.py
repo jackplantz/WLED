@@ -15,7 +15,7 @@ with sync_playwright() as p:
   ok(len(names)==4,"demo page lists the 4 bundled test scripts: %s"%names)
   pg.close()
   pg=b.new_page(viewport={'width':1400,'height':900}); pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/CUBE_3Engine.htm?ctl=1'); pg.wait_for_timeout(3000)
+  pg.goto(B+'/cube.htm?ctl=1'); pg.wait_for_timeout(3000)
   names=pg.eval_on_selector_all('#folders .tile[data-script]','e=>e.map(x=>x.dataset.script)')
   ok(len(names)==4,"cube with an empty library lists the 4 bundled test scripts")
   ok(not any(l.startswith('UPLOAD') for l in posts()),"nothing uploaded on connect with an empty cue")

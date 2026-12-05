@@ -10,7 +10,7 @@ def posts(): return [l.strip() for l in open("posts.log")]
 def cubeposts(a): return [json.loads(l)["cube"] for l in posts()[a:] if l.startswith("{") and '"cube"' in l]
 with sync_playwright() as p:
   b=p.chromium.launch();pg=b.new_page(viewport={'width':1440,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
-  pg.goto(B+'/CUBE_3Engine.htm?ctl=1');pg.wait_for_timeout(2500)
+  pg.goto(B+'/cube.htm?ctl=1');pg.wait_for_timeout(2500)
   pg.click('[data-tab="presets"]');pg.click("#shNew");pg.click("#shNew");pg.wait_for_timeout(200);pg.click('[data-tab="perform"]')
   # CUSTOM: ADD twice -> two copies, newest first
   pg.click('#folders [data-fx="11"]');pg.wait_for_timeout(300);pg.click('#aAdd');pg.click('#aAdd');pg.wait_for_timeout(300)
