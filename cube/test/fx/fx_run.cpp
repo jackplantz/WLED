@@ -40,6 +40,7 @@ static uint8_t simNoise8(uint16_t x, uint16_t y, uint16_t z) {          // stand
 #define CUBE_SQRTF(x)      std::sqrt(x)
 #include "cube_core.h"
 #include "cube_fx_emma.h"
+#include "cube_motion.h"
 
 static const uint32_t ACCENT = 0x40C0FF;                                // accent colour used by every scenario (JS: p.accent)
 static uint32_t testPal(uint8_t i) { return cube::rgb(i, uint8_t(255 - i), uint8_t(i * 3)); }   // palette used when usePal = 1
@@ -51,6 +52,8 @@ struct MockCtx {
   bool accOn = true;                      // accent colour enabled
   uint8_t accLvl = 255;                   // accent level
   bool hasAudio = false;
+  cube::Motion mo;                        // motion input (cube_motion.h); tests set it directly
+  const cube::Motion& motion() { return mo; }
   uint32_t stepV = 0; uint16_t a0 = 0, a1 = 0; std::vector<uint8_t> buf; std::vector<uint32_t>* px = nullptr;
   uint32_t& step() { return stepV; }
   uint16_t& aux0() { return a0; }

@@ -82,6 +82,7 @@ rep('<div id="lfoStack" aria-label="LFOs"></div>', '''<div id="lfoStack" aria-la
   <div id="motion" aria-label="Motion input">
    <div class="mhd cap"><button class="btn cap" id="mMin" style="height:20px;padding:0 6px;font-size:9px" aria-expanded="true">motion</button>
     <select id="mSrc" aria-label="Motion source"><option value="sim">sim</option><option value="phone">this device</option><option value="cube">mini cube</option></select></div>
+   <div class="mhd cap">mount <select id="mMount" aria-label="How the sensor is mounted"></select></div>
    <div id="mPad" role="slider" aria-label="Drag to tilt the cube. Double-click to level it."><i id="mDot"></i><b class="cap">tilt</b></div>
    <div class="mrow"><button class="btn cap" id="mShake" aria-pressed="false" title="Hold to shake">shake</button><button class="btn cap" id="mKnock" title="Knock from a random side">knock</button><button class="btn cap" id="mWob" aria-pressed="false" title="Slow wobble">wobble</button><button class="btn cap" id="mToss" title="Free fall, then land">toss</button></div>
    <div id="mRead" aria-live="off"></div>
@@ -166,7 +167,7 @@ rep("let L=Object.assign({lpw:172,lpe:43,gap:0,order:'123456',rev:'000000',up:4,
     "let PRO=proLoad();   // AI: preview cube = mini wiring or the big cube; an older saved profile (other v) is replaced by the default")
 rep("function cfgFrom(l){return{ledsPerWire:l.lpw,ledsPerEdge:l.lpe,cornerGap:l.gap,order:[...l.order].map(d=>(+d||1)-1),reversed:[...l.rev].map(c=>c==='1'),up:+l.up,front:+l.front}}",
     "function cfgFrom(l){const n=PRO.lines.length;return{ledsPerWire:Math.max(1,...PRO.lines.map(CubeGeo.lineLen)),ledsPerEdge:Math.max(1,...PRO.lines.flatMap(x=>x.runs.map(r=>r.n|0))),cornerGap:0,order:[...Array(n)].map((_,k)=>k),reversed:Array(n).fill(false),up:+l.up,front:+l.front}}")
-rep("cfg=cfgFrom(L);N=6*L.lpw;geo=FX.buildGeo(cfg,N);", "cfg=cfgFrom(L);geo=CubeGeo.build(PRO,cfg);N=geo.count;")
+rep("cfg=cfgFrom(L);N=6*L.lpw;geo=FX.buildGeo(cfg,N);", "cfg=cfgFrom(L);geo=CubeGeo.build(PRO,cfg);N=geo.count;CubeSense.setWorld(geo.cornerW);")
 rep("firstLed=new Uint8Array(N);const pitch=(L.lpe+L.gap)||1;\n for(let i=0;i<N;i++){const w=geo.wire[i],j=geo.dataIdx[i],jj=cfg.reversed[w]?L.lpw-1-j:j;firstLed[i]=geo.edge[i]<12&&jj%pitch===0?1:0}",
     "firstLed=new Uint8Array(N);\n for(let i=0;i<N;i++)firstLed[i]=geo.run[i]>=0&&(i===0||geo.run[i-1]!==geo.run[i]||geo.wire[i-1]!==geo.wire[i])?1:0;   // AI: first LED of each strip")
 rep("function validLayout(x){return /^[1-6]{6}$/.test(x.order)&&new Set(x.order).size===6&&/^[01]{6}$/.test(x.rev)&&x.lpe>0&&x.lpw>0&&x.lpw<=341&&(x.up>>1)!==(x.front>>1)}",

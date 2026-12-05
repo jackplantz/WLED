@@ -9,7 +9,11 @@
 namespace cube {
 
 struct LfoEngine {
+  #ifdef CUBE_MINI
+  static constexpr uint8_t MAX_LFO = 6, MAX_PATCH = 32, NUM_RATES = 13, NUM_WAVES = 10, NUM_PSHAPES = 5;   // AI: mini adds waves 7..9 (motion)
+#else
   static constexpr uint8_t MAX_LFO = 6, MAX_PATCH = 32, NUM_RATES = 13, NUM_WAVES = 7, NUM_PSHAPES = 5;
+#endif
   static constexpr uint8_t SRC_PULSE = 6;          // src 0..5 = LFO i, 6 = pulse
   static constexpr uint8_t SRC_KICK = 7, SRC_SNARE = 8, SRC_HATS = 9;   // drum-pattern sources, enabled by the bitmask dm (1 kick, 2 snare, 4 hats)
   static constexpr uint8_t DST_FREQ = 16, DST_AMP = 32;   // dst 1..5 = knobs SX IX C1 C2 C3, 16+i = LFO i freq, 32+i = LFO i amp
@@ -174,6 +178,9 @@ struct LfoEngine {
     return h;
   }
   static double rnd(uint32_t i, uint32_t c) { return double(hash(i, c) >> 8) / 8388608.0 - 1.0; }
+#ifdef CUBE_MINI
+  static float* lfoMotion() { static float v[3] = {0.f, 0.f, 0.f}; return v; }   // AI: tilt x, tilt y, shake for waves 7..9
+#endif
   static double wave(uint8_t w, double ph, uint8_t idx) {   // bipolar -1..1 for an unbounded phase in cycles
     double fl = floor(ph), p = ph - fl;
     switch (w) {
@@ -183,6 +190,9 @@ struct LfoEngine {
       case 3: return 1.0 - 2.0 * p;
       case 4: return p < 0.5 ? 1.0 : -1.0;
       case 5: return rnd(idx, uint32_t(uint64_t(fl)));
+#ifdef CUBE_MINI
+      case 7: case 8: case 9: return lfoMotion()[w - 7];   // AI: motion waves: tilt x, tilt y (-1..1), shake (0..1), set by cube_fx.cpp
+#endif
       default: {
         uint32_t c = uint32_t(uint64_t(fl));
         double r0 = rnd(idx, c - 1u), r1 = rnd(idx, c), e = (1.0 - cos(p * 3.14159265358979323846)) / 2.0;

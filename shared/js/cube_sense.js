@@ -60,6 +60,17 @@
       if (src && src !== this.src) return;
       this._gyro = mul(MOUNTS[this.mount] || MOUNTS['x→x z→up'], [gx, gy, gz]); this._gyroT = Date.now();
     },
+    // world frame: the geometry's corner table (CubeGeo / CubeFX cornerW), so motion vectors match LED positions
+    // (same turn as cube_motion.h modelToWorld). Without it the model frame is used.
+    setWorld: function (cornerW) {
+      if (!cornerW) { this._W = null; return; }
+      var e = function (k) { return [(cornerW[k][0] - cornerW[0][0]) / 2, (cornerW[k][1] - cornerW[0][1]) / 2, (cornerW[k][2] - cornerW[0][2]) / 2]; };
+      this._W = [e(4), e(2), e(1)];
+    },
+    _toWorld: function (m) {
+      var W = this._W; if (!W) return m;
+      return [m[0] * W[0][0] + m[1] * W[1][0] + m[2] * W[2][0], m[0] * W[0][1] + m[1] * W[1][1] + m[2] * W[2][1], m[0] * W[0][2] + m[1] * W[1][2] + m[2] * W[2][2]];
+    },
     setSource: function (s) { this.src = s; this.cur.src = s; if (s === 'phone') this.phoneOn(); },
     setMount: function (m) { if (MOUNTS[m]) this.mount = m; },
     onTap: function (fn) { this.listeners.push(fn); },
@@ -112,7 +123,7 @@
       var dt = this._last ? (now - this._last) / 1000 : 0.016; this._last = now;
       if (!(dt > 0) || dt > 0.1) dt = dt > 0 ? 0.1 : 0.016;   // clock jumped back or stalled
       if (this.src === 'sim') this._simSample(now);
-      var c = this.cur, a = this._raw, g = this._grav, al = len(a);
+      var c = this.cur, a = this._toWorld(this._raw), g = this._grav, al = len(a);
       // free fall: the sensor reads near 0 g; keep the last gravity direction while in the air
       if (al < 0.35) { if (!this._lowSince) this._lowSince = now; } else this._lowSince = 0;
       var inAir = !!this._lowSince && now - this._lowSince >= 60;
@@ -133,7 +144,7 @@
         for (var k = 0; k < this.listeners.length; k++) try { this.listeners[k](c.tap); } catch (e) {}
       }
       var upN = [-c.down[0], -c.down[1], -c.down[2]];
-      if (this.src !== 'sim' && Date.now() - this._gyroT < 500) c.gyro = this._gyro.slice();
+      if (this.src !== 'sim' && Date.now() - this._gyroT < 500) c.gyro = this._toWorld(this._gyro);
       else {
         var w = [0, 0, 0], pu = this._prevUp;
         if (pu) { var cr = [pu[1] * upN[2] - pu[2] * upN[1], pu[2] * upN[0] - pu[0] * upN[2], pu[0] * upN[1] - pu[1] * upN[0]]; for (var q = 0; q < 3; q++) w[q] = -cr[q] / Math.max(dt, 1e-3); }
