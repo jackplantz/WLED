@@ -5,7 +5,7 @@
 2. Fills in the same build-time data as cube/build_www.py (palette library, effect sizes, scripts, default setup,
    page-side engines) and writes:
      mini/www/upload/   everything the mini cube's controller needs: MINI_Cube.htm.gz plus the shared files
-                        (cubefx.js, three.js, fonts, DJ models) copied from cube/www/upload. Open /MINI_Cube.htm.
+                        (cubefx.js, three.js, fonts) copied from cube/www/upload. Open /MINI_Cube.htm.
      mini/www/MINI_Cube-demo.html   one self-contained file that runs with no controller (the artifact demo).
 Run python3 cube/build_www.py first if cube/www/upload is missing or the big app changed.
 """
@@ -68,7 +68,7 @@ def main():
     os.makedirs(UP)
     src_up = os.path.join(CUBE, "www", "upload")
     for f in sorted(os.listdir(src_up)):                     # shared files from the big app's build
-        if f != "CUBE_3Engine.htm.gz":
+        if f != "CUBE_3Engine.htm.gz" and not f.startswith("dj_"):   # the mini view has no DJ
             shutil.copy(os.path.join(src_up, f), os.path.join(UP, f))
 
     page = open(os.path.join(MINI, "MINI_Cube.htm")).read()
@@ -86,9 +86,7 @@ def main():
 
     # demo: inline fonts, DJ models, three.js and cubefx.js
     demo = page
-    dj = {n[3]: base64.b64encode(gzip.decompress(open(os.path.join(UP, n), "rb").read())).decode()
-          for n in os.listdir(UP) if n.startswith("dj_") and n.endswith(".bin.gz")}
-    demo = demo.replace("/*DJ_MODELS*/null", json.dumps(dj))
+    demo = demo.replace("/*DJ_MODELS*/null", "{}")   # the mini view has no DJ
     for f in FONTS:
         demo = demo.replace(f"url({f})", "url(data:font/woff;base64," + base64.b64encode(rd("vendor/" + f, "rb")).decode() + ")")
     fx, three = rd("js/cube_fx.js"), rd("vendor/three.js")
