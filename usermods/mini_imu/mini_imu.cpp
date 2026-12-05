@@ -46,6 +46,7 @@ class MiniImuStream : public Usermod {
     bool capturing = false;
     float capSum[3] = {0, 0, 0};
     static constexpr uint8_t CAP_SAMPLES = 50;   // 0.5 s at 100 Hz
+    bool flip[3] = {false, false, false};          // reverse sensor X / Y / Z (applied after the level correction)
 
     static const char _name[];
     static const char _enabled[];
@@ -162,10 +163,14 @@ class MiniImuStream : public Usermod {
           configNeedsWrite = true;
         }
       }
+      // Axis reversal is a mirror, so the rotation rate (a pseudovector) gets the extra factor det = sx * sy * sz:
+      // reversing X alone flips accel X but gyro Y and Z.
+      const float sg[3] = {flip[0] ? -1.0f : 1.0f, flip[1] ? -1.0f : 1.0f, flip[2] ? -1.0f : 1.0f};
+      const float det = sg[0] * sg[1] * sg[2];
       for (uint8_t i = 0; i < 3; i++) {
         const float* r = calM + i * 3;
-        aa[i] = (int16_t)constrain((int32_t)lroundf(r[0] * ar[0] + r[1] * ar[1] + r[2] * ar[2]), -32768, 32767);
-        gy[i] = (int16_t)constrain((int32_t)lroundf(r[0] * gr[0] + r[1] * gr[1] + r[2] * gr[2]), -32768, 32767);
+        aa[i] = (int16_t)constrain((int32_t)lroundf(sg[i] * (r[0] * ar[0] + r[1] * ar[1] + r[2] * ar[2])), -32768, 32767);
+        gy[i] = (int16_t)constrain((int32_t)lroundf(det * sg[i] * (r[0] * gr[0] + r[1] * gr[1] + r[2] * gr[2])), -32768, 32767);
       }
       // gravity estimate: low-passed direction of the accel vector (the DMP fuses the gyro; this is enough for tilt)
       const float m = sqrtf((float)aa[0] * aa[0] + (float)aa[1] * aa[1] + (float)aa[2] * aa[2]);
@@ -226,6 +231,9 @@ class MiniImuStream : public Usermod {
       JsonObject top = root.createNestedObject(FPSTR(_name));
       top[FPSTR(_enabled)] = enabled;
       top[FPSTR(_period)] = periodMs;
+      top[F("reverseX")] = flip[0];
+      top[F("reverseY")] = flip[1];
+      top[F("reverseZ")] = flip[2];
       top[FPSTR(_levelSet)] = false;               // one-shot actions: always stored unticked
       top[FPSTR(_levelClear)] = false;
       JsonArray lv = top.createNestedArray(FPSTR(_level));
@@ -235,6 +243,7 @@ class MiniImuStream : public Usermod {
     void appendConfigData() override {
       oappend(F("addInfo('MiniImuStream:levelSet',1,'<i>tick with the cube sitting level and still, then save</i>');"));
       oappend(F("addInfo('MiniImuStream:levelClear',1,'<i>forget the level reading</i>');"));
+      oappend(F("addInfo('MiniImuStream:reverseX',1,'<i>reverse sensor axes (after the level correction)</i>');"));
     }
 
     // From the app or the JSON API: {"imu":{"level":true}} measures level now, {"imu":{"level":false}} clears it.
@@ -249,6 +258,9 @@ class MiniImuStream : public Usermod {
       complete &= getJsonValue(top[FPSTR(_enabled)], enabled, true);
       complete &= getJsonValue(top[FPSTR(_period)], periodMs, (uint16_t)20);
       if (periodMs < 10) periodMs = 10;
+      flip[0] = top[F("reverseX")] | false;
+      flip[1] = top[F("reverseY")] | false;
+      flip[2] = top[F("reverseZ")] | false;
       JsonArray lv = top[FPSTR(_level)];
       if (!lv.isNull() && lv.size() == 3) {
         for (uint8_t i = 0; i < 3; i++) level[i] = lv[i] | 0.0f;
