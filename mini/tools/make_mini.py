@@ -118,6 +118,11 @@ rep('''     <label class="fld cap">leds per wire<input id="lpw" type="number" mi
 ''', '''     <label class="fld cap">preview cube<select id="viewCube"><option value="mini">mini</option><option value="big">big · 1032 leds</option></select></label>
      <label class="fld cap">leds per edge<input id="lpe" type="number" min="1" max="300" inputmode="numeric" title="Sets every strip. Edit single strips in TEST › wiring."></label>
      <label class="fld cap">model scale <span id="msVal"></span><input id="mScale" type="range" min="1" max="5" step="0.25" aria-describedby="msNote" style="height:28px;padding:0"></label>
+     <div class="fld cap" id="imuBox" style="display:flex;flex-direction:column;gap:6px">cube sensor <span id="imuLv" style="opacity:.7"></span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap"><button id="imuLevel" class="btn cap" title="Sit the cube level and still, then press">set level</button><button id="imuClear" class="btn cap">clear level</button></span>
+      <span style="display:flex;gap:10px;align-items:center">reverse <label><input type="checkbox" id="imuRx"> x</label><label><input type="checkbox" id="imuRy"> y</label><label><input type="checkbox" id="imuRz"> z</label></span>
+      <span><button id="rbBtn" class="btn cap">reboot cube</button></span>
+     </div>
 ''')
 rep('<p class="note">Change these until the tests match the real cube. Every effect and this model follow them.</p>',
     '<p class="note">LEDs per edge sets every strip at once. Single strips and routes are in TEST › wiring.</p>')

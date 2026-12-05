@@ -246,11 +246,28 @@ class MiniImuStream : public Usermod {
       oappend(F("addInfo('MiniImuStream:reverseX',1,'<i>reverse sensor axes (after the level correction)</i>');"));
     }
 
-    // From the app or the JSON API: {"imu":{"level":true}} measures level now, {"imu":{"level":false}} clears it.
+    // From the app or the JSON API: {"imu":{"level":true}} measures level now, {"imu":{"level":false}} clears it,
+    // {"imu":{"rev":[x,y,z]}} sets the axis reversal. Changes are saved to the config.
     void readFromJsonState(JsonObject& root) override {
       JsonObject imu = root[F("imu")];
-      if (imu.isNull() || imu[F("level")].isNull()) return;
-      if (imu[F("level")].as<bool>()) startLevel(); else clearLevel();
+      if (imu.isNull()) return;
+      if (!imu[F("level")].isNull()) { if (imu[F("level")].as<bool>()) startLevel(); else clearLevel(); }
+      JsonArray rv = imu[F("rev")];
+      if (!rv.isNull() && rv.size() == 3) {
+        for (uint8_t i = 0; i < 3; i++) flip[i] = rv[i] | false;
+        configNeedsWrite = true;
+      }
+    }
+
+    // State echo for the app: {"imu":{"level":bool,"measuring":bool,"rev":[x,y,z],"path":"raw"|"dmp"|"none"}}
+    void addToJsonState(JsonObject& root) override {
+      JsonObject imu = root.createNestedObject(F("imu"));
+      imu[F("level")] = haveLevel;
+      imu[F("measuring")] = capturing;
+      JsonArray rv = imu.createNestedArray(F("rev"));
+      for (uint8_t i = 0; i < 3; i++) rv.add(flip[i]);
+      imu[F("path")] = mode == M_RAW ? F("raw") : mode == M_DMP ? F("dmp") : F("none");
+    }
 
     bool readFromConfig(JsonObject& root) override {
       JsonObject top = root[FPSTR(_name)];
