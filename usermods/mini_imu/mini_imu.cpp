@@ -36,9 +36,46 @@ class MiniImuStream : public Usermod {
     um_data_t um;
     bool umReady = false;
 
+    // level calibration: the sensor's gravity reading with the cube sitting level (sensor frame, unit vector).
+    // calM rotates that vector onto +Z, so a tilted mount reads as flat (0, 0, +1 g) when the cube is level.
+    // Only tilt is corrected; which way the sensor's X arrow points is still the app's mount setting.
+    float level[3] = {0, 0, 1};
+    bool haveLevel = false;
+    float calM[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    uint8_t capN = 0;             // samples averaged so far while measuring (0 = not measuring)
+    bool capturing = false;
+    float capSum[3] = {0, 0, 0};
+    static constexpr uint8_t CAP_SAMPLES = 50;   // 0.5 s at 100 Hz
+
     static const char _name[];
     static const char _enabled[];
     static const char _period[];
+    static const char _levelSet[];
+    static const char _levelClear[];
+    static const char _level[];
+
+    // Builds calM, the rotation taking the stored level vector onto +Z (Rodrigues formula).
+    void buildCal() {
+      const float l = sqrtf(level[0] * level[0] + level[1] * level[1] + level[2] * level[2]);
+      float u[3] = {0, 0, 1};
+      if (l > 0.1f) for (uint8_t i = 0; i < 3; i++) u[i] = level[i] / l;
+      const float v[3] = {u[1], -u[0], 0.0f};      // u x (0,0,1)
+      const float c = u[2];
+      const float s2 = v[0] * v[0] + v[1] * v[1];
+      if (s2 < 1e-9f) {                            // already flat, or exactly upside down (turn 180 deg about X)
+        const float f = c >= 0 ? 1.0f : -1.0f;
+        const float m[9] = {1, 0, 0, 0, f, 0, 0, 0, f};
+        memcpy(calM, m, sizeof(calM));
+        return;
+      }
+      const float k = (1.0f - c) / s2;
+      // R = I + [v]x + k [v]x^2, with v_z = 0
+      calM[0] = 1 - k * v[1] * v[1]; calM[1] = k * v[0] * v[1];     calM[2] = v[1];
+      calM[3] = k * v[0] * v[1];     calM[4] = 1 - k * v[0] * v[0]; calM[5] = -v[0];
+      calM[6] = -v[1];               calM[7] = v[0];                calM[8] = 1 - k * s2;
+    }
+    void startLevel() { if (mode != M_RAW) return; capturing = true; capN = 0; capSum[0] = capSum[1] = capSum[2] = 0; }
+    void clearLevel() { haveLevel = false; level[0] = level[1] = 0; level[2] = 1; buildCal(); configNeedsWrite = true; }
 
     static void put16(uint8_t* p, int32_t v) {
       if (v > 32767) v = 32767; else if (v < -32768) v = -32768;
@@ -109,9 +146,26 @@ class MiniImuStream : public Usermod {
     void readRaw() {
       uint8_t b[14];
       if (!rd(addr, 0x3B, b, 14)) { rawErr++; return; }
+      float ar[3], gr[3];
       for (uint8_t i = 0; i < 3; i++) {
-        aa[i] = (int16_t)((b[i * 2] << 8) | b[i * 2 + 1]);
-        gy[i] = (int16_t)((b[8 + i * 2] << 8) | b[9 + i * 2]);
+        ar[i] = (int16_t)((b[i * 2] << 8) | b[i * 2 + 1]);
+        gr[i] = (int16_t)((b[8 + i * 2] << 8) | b[9 + i * 2]);
+      }
+      if (capturing) {                             // average the raw gravity direction while the cube sits level
+        const float m0 = sqrtf(ar[0] * ar[0] + ar[1] * ar[1] + ar[2] * ar[2]);
+        if (m0 > 1000.0f) for (uint8_t i = 0; i < 3; i++) capSum[i] += ar[i] / m0;
+        if (++capN >= CAP_SAMPLES) {
+          capturing = false;
+          for (uint8_t i = 0; i < 3; i++) level[i] = capSum[i] / CAP_SAMPLES;
+          haveLevel = true;
+          buildCal();
+          configNeedsWrite = true;
+        }
+      }
+      for (uint8_t i = 0; i < 3; i++) {
+        const float* r = calM + i * 3;
+        aa[i] = (int16_t)constrain((int32_t)lroundf(r[0] * ar[0] + r[1] * ar[1] + r[2] * ar[2]), -32768, 32767);
+        gy[i] = (int16_t)constrain((int32_t)lroundf(r[0] * gr[0] + r[1] * gr[1] + r[2] * gr[2]), -32768, 32767);
       }
       // gravity estimate: low-passed direction of the accel vector (the DMP fuses the gyro; this is enough for tilt)
       const float m = sqrtf((float)aa[0] * aa[0] + (float)aa[1] * aa[1] + (float)aa[2] * aa[2]);
@@ -172,7 +226,22 @@ class MiniImuStream : public Usermod {
       JsonObject top = root.createNestedObject(FPSTR(_name));
       top[FPSTR(_enabled)] = enabled;
       top[FPSTR(_period)] = periodMs;
+      top[FPSTR(_levelSet)] = false;               // one-shot actions: always stored unticked
+      top[FPSTR(_levelClear)] = false;
+      JsonArray lv = top.createNestedArray(FPSTR(_level));
+      if (haveLevel) for (uint8_t i = 0; i < 3; i++) lv.add(roundf(level[i] * 10000.0f) / 10000.0f);
     }
+
+    void appendConfigData() override {
+      oappend(F("addInfo('MiniImuStream:levelSet',1,'<i>tick with the cube sitting level and still, then save</i>');"));
+      oappend(F("addInfo('MiniImuStream:levelClear',1,'<i>forget the level reading</i>');"));
+    }
+
+    // From the app or the JSON API: {"imu":{"level":true}} measures level now, {"imu":{"level":false}} clears it.
+    void readFromJsonState(JsonObject& root) override {
+      JsonObject imu = root[F("imu")];
+      if (imu.isNull() || imu[F("level")].isNull()) return;
+      if (imu[F("level")].as<bool>()) startLevel(); else clearLevel();
 
     bool readFromConfig(JsonObject& root) override {
       JsonObject top = root[FPSTR(_name)];
@@ -180,6 +249,15 @@ class MiniImuStream : public Usermod {
       complete &= getJsonValue(top[FPSTR(_enabled)], enabled, true);
       complete &= getJsonValue(top[FPSTR(_period)], periodMs, (uint16_t)20);
       if (periodMs < 10) periodMs = 10;
+      JsonArray lv = top[FPSTR(_level)];
+      if (!lv.isNull() && lv.size() == 3) {
+        for (uint8_t i = 0; i < 3; i++) level[i] = lv[i] | 0.0f;
+        haveLevel = sqrtf(level[0] * level[0] + level[1] * level[1] + level[2] * level[2]) > 0.5f;
+        if (!haveLevel) { level[0] = level[1] = 0; level[2] = 1; }
+      }
+      buildCal();
+      if (top[FPSTR(_levelClear)] | false) clearLevel();
+      else if (top[FPSTR(_levelSet)] | false) startLevel();
       return complete;
     }
 
@@ -201,6 +279,11 @@ class MiniImuStream : public Usermod {
       else strlcpy(buf, path, sizeof(buf));
       JsonArray p = user.createNestedArray(F("IMU path"));
       p.add(buf);
+      if (capturing) strcpy(buf, "measuring...");
+      else if (haveLevel) snprintf(buf, sizeof(buf), "set (%.2f, %.2f, %.2f)", level[0], level[1], level[2]);
+      else strcpy(buf, mode == M_RAW ? "not set" : "needs the raw path");
+      JsonArray lvInfo = user.createNestedArray(F("IMU level"));
+      lvInfo.add(buf);
       JsonArray a = user.createNestedArray(F("IMU stream"));
       a.add(enabled ? (lastSample ? F("on") : F("on, no sensor data yet")) : F("off"));
     }
@@ -209,6 +292,9 @@ class MiniImuStream : public Usermod {
 const char MiniImuStream::_name[] PROGMEM = "MiniImuStream";
 const char MiniImuStream::_enabled[] PROGMEM = "enabled";
 const char MiniImuStream::_period[] PROGMEM = "periodMs";
+const char MiniImuStream::_levelSet[] PROGMEM = "levelSet";
+const char MiniImuStream::_levelClear[] PROGMEM = "levelClear";
+const char MiniImuStream::_level[] PROGMEM = "level";
 
 static MiniImuStream miniImuStream;
 REGISTER_USERMOD(miniImuStream);
