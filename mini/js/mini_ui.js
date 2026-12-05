@@ -59,7 +59,9 @@ function miniInit(){
  $('mwPaste').onclick=()=>{const t=prompt('Paste wiring (one line per data line):',CubeGeo.toText(PRO));if(!t)return;const L2=parseWiring(t);if(!L2.length)return toast('could not read that wiring');
   PRO={id:VIEW,v:CubeGeo.PROFILES[VIEW].v,name:CubeGeo.PROFILES[VIEW].name,lines:L2.map((x,k)=>Object.assign({color:(PRO.lines[k]||{}).color||['#FFFFFF','#FF3B30','#00AEEF','#FFD000'][k%4],label:x.name.toLowerCase()},x))};proSave(true);toast('wiring loaded')};
  $('mwReset').onclick=()=>arm($('mwReset'),'reset to sketch',()=>{PRO=CubeGeo.clone(CubeGeo.PROFILES[VIEW]);proSave(true)});
- $('viewCube').value=VIEW;$('viewCube').onchange=()=>{VIEW=$('viewCube').value==='big'?'big':'mini';store.set('view',VIEW);PRO=proLoad();proSave(true);toast(VIEW==='big'?'previewing the big cube':'previewing the mini cube')};
+ const msShow=()=>{$('mScale').value=modelScale();$('msVal').textContent=modelScale().toFixed(2).replace(/\.?0+$/,'')+'×';$('mScale').disabled=VIEW!=='mini'};msShow();
+ $('mScale').oninput=()=>{PRO.scale=+$('mScale').value;msShow();proSave(false)};   // thicker tubes = a smaller cube made from the same tube
+ $('viewCube').value=VIEW;$('viewCube').onchange=()=>{VIEW=$('viewCube').value==='big'?'big':'mini';store.set('view',VIEW);PRO=proLoad();proSave(true);msShow();toast(VIEW==='big'?'previewing the big cube':'previewing the mini cube')};
  $('mwOff').onclick=async()=>{await endTest();document.querySelectorAll('[data-mwrun]').forEach(x=>x.setAttribute('aria-pressed',false))};
 
  // motion panel

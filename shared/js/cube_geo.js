@@ -35,7 +35,7 @@
     // Mini cube, read from Jack's notebook sketch "mini cube" (Dec 4). 6 LEDs per edge is Jack's estimate (Dec 4), not yet counted.
     // Black line at corner 7: read as 7 -> 8 first (outer strip), then 7 -> 6 on the second pass. Verify on the cube.
     mini: {
-      id: 'mini', v: 2, name: 'Mini cube', size: '?', board: 'QuinLED Dig-Uno', placeholder: '6 LEDs per edge is an estimate. Count them on the cube and set the real number.',
+      id: 'mini', v: 2, name: 'Mini cube', size: '?', scale: 2, board: 'QuinLED Dig-Uno', placeholder: '6 LEDs per edge is an estimate. Count them on the cube and set the real number.',
       lines: [
         { name: 'BLACK', color: '#FFFFFF', label: 'black line', runs: seq([1, 4, 3, 7, 8, 5, 1, 2, 3, 7, 6, 2, 3], 6) },
         { name: 'RED', color: '#FF3B30', label: 'red line', runs: seq([1, 4, 8, 5, 6, 2, 1, 5, 6, 7, 8, 4, 3], 6) }

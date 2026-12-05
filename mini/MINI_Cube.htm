@@ -947,6 +947,7 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
     <div class="row2" style="margin-top:12px">
      <label class="fld cap">preview cube<select id="viewCube"><option value="mini">mini</option><option value="big">big · 1032 leds</option></select></label>
      <label class="fld cap">leds per edge<input id="lpe" type="number" min="1" max="300" inputmode="numeric" title="Sets every strip. Edit single strips in TEST › wiring."></label>
+     <label class="fld cap">model scale <span id="msVal"></span><input id="mScale" type="range" min="1" max="5" step="0.25" aria-describedby="msNote" style="height:28px;padding:0"></label>
      <label class="fld cap">up is<select id="up"></select></label>
      <label class="fld cap">facing crowd<select id="front"></select></label>
     </div>
@@ -1024,7 +1025,7 @@ body.introOut>*:not(#intro):not(main):not(script),body.introOut main>*:not(#stag
     // Mini cube, read from Jack's notebook sketch "mini cube" (Dec 4). 6 LEDs per edge is Jack's estimate (Dec 4), not yet counted.
     // Black line at corner 7: read as 7 -> 8 first (outer strip), then 7 -> 6 on the second pass. Verify on the cube.
     mini: {
-      id: 'mini', v: 2, name: 'Mini cube', size: '?', board: 'QuinLED Dig-Uno', placeholder: '6 LEDs per edge is an estimate. Count them on the cube and set the real number.',
+      id: 'mini', v: 2, name: 'Mini cube', size: '?', scale: 2, board: 'QuinLED Dig-Uno', placeholder: '6 LEDs per edge is an estimate. Count them on the cube and set the real number.',
       lines: [
         { name: 'BLACK', color: '#FFFFFF', label: 'black line', runs: seq([1, 4, 3, 7, 8, 5, 1, 2, 3, 7, 6, 2, 3], 6) },
         { name: 'RED', color: '#FF3B30', label: 'red line', runs: seq([1, 4, 8, 5, 6, 2, 1, 5, 6, 7, 8, 4, 3], 6) }
@@ -3852,6 +3853,8 @@ function make2D(cv){const ctx=cv.getContext('2d');let W=1,H=1,P=null;
   project(p){return P?P(p):[0,0]}}}
 
 // 3D renderer (Three.js stored on the controller as three.js)
+// AI: mini: model scale (thickness of tubes and corner balls relative to the cube); 1 = big cube look
+function modelScale(){return VIEW==='mini'?Math.max(1,Math.min(5,+PRO.scale||2)):1}
 function make3D(cv){let cornerMat=null,floorMesh=null;
  const T3=window.THREE;let ren;
  try{ren=new T3.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){return null}
@@ -3866,7 +3869,7 @@ function make3D(cv){let cornerMat=null,floorMesh=null;
  const NF=20;
  const vsF=`varying vec3 wp;varying vec2 fq;void main(){vec4 p=modelMatrix*vec4(position,1.);wp=p.xyz;fq=position.xy;gl_Position=projectionMatrix*viewMatrix*p;}`;
  const fsF=`uniform vec3 lp[${NF}];uniform vec3 lc[${NF}];uniform float lr[${NF}];varying vec3 wp;varying vec2 fq;void main(){vec3 c=vec3(0.);for(int i=0;i<${NF};i++){vec2 d=wp.xz-lp[i].xz;c+=lc[i]*exp(-dot(d,d)/lr[i]);}gl_FragColor=vec4(c*smoothstep(7.,3.5,length(fq)),1.);}`;   // AI: soft fade to the floor's edge, so its rim never shows as a line (Jack, Dec 3)
- function build(){
+ function build(){const TS=modelScale(),GS=Math.sqrt(TS);   // AI: mini: tube and ball thickness relative to the cube
   if(group){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}
   if(tex)tex.dispose();
   const w=stripsMax;data=new Uint8Array(w*24*4);tex=new T3.DataTexture(data,w,24,T3.RGBAFormat);tex.magFilter=T3.LinearFilter;tex.minFilter=T3.LinearFilter;tex.needsUpdate=true;
@@ -3878,15 +3881,15 @@ function make3D(cv){let cornerMat=null,floorMesh=null;
   for(let e=0;e<12;e++){curE=e;const A=geo.cornerW[geo.edgeA[e]],B=geo.cornerW[geo.edgeB[e]],a=V(A),b=V(B),len=a.distanceTo(b),dir=b.clone().sub(a).normalize();
    let perp=new T3.Vector3().crossVectors(dir,Math.abs(dir.y)>.9?new T3.Vector3(1,0,0):new T3.Vector3(0,1,0)).normalize();
    const row=s=>(e*2+s+.5)/24;
-   for(let s=0;s<2;s++){add(new T3.CylinderGeometry(.013,.013,len,6,1,true),new T3.ShaderMaterial({uniforms:{atlas:{value:tex},row:{value:row(s)},w:{value:w},h:{value:len}},vertexShader:vsT,fragmentShader:fsStrip}),A,B,perp.clone().multiplyScalar(s?.026:-.026))}
-   add(new T3.CylinderGeometry(.075,.075,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.28},h:{value:len}},vertexShader:vsT,fragmentShader:fsRim},addB)),A,B);
-   add(new T3.CylinderGeometry(.13,.13,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.9},pw:{value:2.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B);
-   add(new T3.CylinderGeometry(.26,.26,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.38},pw:{value:3.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B)}
-  const cg=new T3.SphereGeometry(.085,20,14),cm=cornerMat||new T3.MeshBasicMaterial({color:0x0b0b0d}),rg=new T3.SphereGeometry(.09,20,14),rm=new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.5},h:{value:1}},vertexShader:vsT,fragmentShader:fsRim},addB));
+   for(let s=0;s<2;s++){add(new T3.CylinderGeometry(.013*TS,.013*TS,len,6,1,true),new T3.ShaderMaterial({uniforms:{atlas:{value:tex},row:{value:row(s)},w:{value:w},h:{value:len}},vertexShader:vsT,fragmentShader:fsStrip}),A,B,perp.clone().multiplyScalar(s?.026*TS:-.026*TS))}
+   add(new T3.CylinderGeometry(.075*TS,.075*TS,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.28},h:{value:len}},vertexShader:vsT,fragmentShader:fsRim},addB)),A,B);
+   add(new T3.CylinderGeometry(.13*GS,.13*GS,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.9},pw:{value:2.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B);
+   add(new T3.CylinderGeometry(.26*GS,.26*GS,len,24,1,true),new T3.ShaderMaterial(Object.assign({uniforms:{atlas:{value:tex},rowA:{value:row(0)},rowB:{value:row(1)},w:{value:w},h:{value:len},gain:{value:.38},pw:{value:3.}},vertexShader:vsT,fragmentShader:fsGlow},addB)),A,B)}
+  const cg=new T3.SphereGeometry(.085*TS,20,14),cm=cornerMat||new T3.MeshBasicMaterial({color:0x0b0b0d}),rg=new T3.SphereGeometry(.09*TS,20,14),rm=new T3.ShaderMaterial(Object.assign({uniforms:{a:{value:.5},h:{value:1}},vertexShader:vsT,fragmentShader:fsRim},addB));
   for(let k=0;k<8;k++){const m=new T3.Mesh(cg,cm);m.userData.cornerBall=1;m.position.copy(V(geo.cornerW[k]));m.userData.mid=m.position.clone();group.add(m);const r=new T3.Mesh(rg,rm);r.position.copy(m.position);r.userData.mid=r.position.clone();group.add(r)}
   floorU={lp:{value:Array.from({length:NF},()=>new T3.Vector3())},lc:{value:Array.from({length:NF},()=>new T3.Vector3())},lr:{value:new Array(NF).fill(.5)}};
   const fl=new T3.Mesh(new T3.PlaneGeometry(14,14),new T3.ShaderMaterial(Object.assign({uniforms:floorU,vertexShader:vsF,fragmentShader:fsF},addB)));
-  fl.rotation.x=-Math.PI/2;fl.position.y=-1.11;fl.renderOrder=-1;group.add(fl);floorMesh=fl;
+  fl.rotation.x=-Math.PI/2;fl.position.y=-(1+.11*modelScale());fl.renderOrder=-1;group.add(fl);floorMesh=fl;
  }
  build();
  let front=null,ren2=null;
@@ -3897,16 +3900,16 @@ function make3D(cv){let cornerMat=null,floorMesh=null;
     const m=o.material;if(m&&m.blending===T3.AdditiveBlending){saved.push([m,'b']);m.blending=T3.CustomBlending;m.blendEquation=T3.AddEquation;m.blendSrc=T3.OneFactor;m.blendDst=T3.OneFactor;m.blendSrcAlpha=T3.ZeroFactor;m.blendDstAlpha=T3.OneFactor}}});
   if(dj)dj.booth.visible=false;ren2.render(scene,cam);
   for(const [o,v] of saved){if(v==='b'){o.blending=T3.AdditiveBlending}else o.visible=v}}
- const dj=(cv.id!=='ecv'&&window.CubeDJ)?CubeDJ.create(T3,scene):null;   // AI: the DJ figure, main cube view only (cube_dj.js)
+ const dj=null;   // AI: mini: no DJ figure or table   // AI: the DJ figure, main cube view only (cube_dj.js)
  if(dj&&dj.gloss){cornerMat=dj.gloss();scene.traverse(o=>{if(o.userData.cornerBall)o.material=cornerMat})}   // corner balls: the DJ's glossy black, lit by the strips
  let W=1,H=1;
  // v2: fit the cube's bounding sphere (corners + glow, r≈2) into whichever field of view is tighter, so it stays centred at any window shape
- function place(A=az,EL=el,TB=window.camTumble||0){const ca=Math.cos(A),sa=Math.sin(A),ce=Math.cos(EL),se=Math.sin(EL),hv=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(hv)*W/H),D=2.0/Math.sin(Math.min(hv,hh))*1.05*(window.camZoom||1)*(cv.id==='cv'?padZ:1);   // camZoom < 1: closer (the intro shows the cube bigger)
+ function place(A=az,EL=el,TB=window.camTumble||0){const ca=Math.cos(A),sa=Math.sin(A),ce=Math.cos(EL),se=Math.sin(EL),hv=cam.fov*Math.PI/360,hh=Math.atan(Math.tan(hv)*W/H),D=(2.0+.2*(Math.sqrt(modelScale())-1))/Math.sin(Math.min(hv,hh))*1.05*(window.camZoom||1)*(cv.id==='cv'?padZ:1);   // camZoom < 1: closer (the intro shows the cube bigger)
   let px=-sa*ce*D,py=se*D,pz=ca*ce*D,ux=0,uy=1,uz=0;const tb=TB;   // camTumble: an extra turn about the world X axis (the intro spins on both axes)
   if(tb){const ct=Math.cos(tb),st=Math.sin(tb);[py,pz]=[py*ct-pz*st,py*st+pz*ct];[uy,uz]=[ct,st]}
   cam.position.set(px+tgt.x,py+tgt.y,pz+tgt.z);cam.up.set(ux,uy,uz);cam.lookAt(tgt);
   // the floor turns with the tumble so it stays level on screen, and drops clear of the corners while the intro cube tumbles
-  if(floorMesh){const dr=window.camFloorDrop||0,oy=-1.11-.8*dr-tgt.y,ct=Math.cos(TB),st=Math.sin(TB);floorMesh.position.set(tgt.x,tgt.y+oy*ct,tgt.z+oy*st);floorMesh.rotation.x=-Math.PI/2+TB}}
+  if(floorMesh){const dr=window.camFloorDrop||0,oy=-(1+.11*modelScale())-.8*dr-tgt.y,ct=Math.cos(TB),st=Math.sin(TB);floorMesh.position.set(tgt.x,tgt.y+oy*ct,tgt.z+oy*st);floorMesh.rotation.x=-Math.PI/2+TB}}
  let shY=0,shK='',padZ=1;   // pad open: shift of the main cube (px) and its distance factor (shrinks it to fit above the pad)
  return{kind:'3d',rebuild:build,
   resize(w,h,dpr){W=w;H=h;ren.setPixelRatio(Math.min(dpr,1.5));ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()},
@@ -4511,7 +4514,9 @@ function miniInit(){
  $('mwPaste').onclick=()=>{const t=prompt('Paste wiring (one line per data line):',CubeGeo.toText(PRO));if(!t)return;const L2=parseWiring(t);if(!L2.length)return toast('could not read that wiring');
   PRO={id:VIEW,v:CubeGeo.PROFILES[VIEW].v,name:CubeGeo.PROFILES[VIEW].name,lines:L2.map((x,k)=>Object.assign({color:(PRO.lines[k]||{}).color||['#FFFFFF','#FF3B30','#00AEEF','#FFD000'][k%4],label:x.name.toLowerCase()},x))};proSave(true);toast('wiring loaded')};
  $('mwReset').onclick=()=>arm($('mwReset'),'reset to sketch',()=>{PRO=CubeGeo.clone(CubeGeo.PROFILES[VIEW]);proSave(true)});
- $('viewCube').value=VIEW;$('viewCube').onchange=()=>{VIEW=$('viewCube').value==='big'?'big':'mini';store.set('view',VIEW);PRO=proLoad();proSave(true);toast(VIEW==='big'?'previewing the big cube':'previewing the mini cube')};
+ const msShow=()=>{$('mScale').value=modelScale();$('msVal').textContent=modelScale().toFixed(2).replace(/\.?0+$/,'')+'×';$('mScale').disabled=VIEW!=='mini'};msShow();
+ $('mScale').oninput=()=>{PRO.scale=+$('mScale').value;msShow();proSave(false)};   // thicker tubes = a smaller cube made from the same tube
+ $('viewCube').value=VIEW;$('viewCube').onchange=()=>{VIEW=$('viewCube').value==='big'?'big':'mini';store.set('view',VIEW);PRO=proLoad();proSave(true);msShow();toast(VIEW==='big'?'previewing the big cube':'previewing the mini cube')};
  $('mwOff').onclick=async()=>{await endTest();document.querySelectorAll('[data-mwrun]').forEach(x=>x.setAttribute('aria-pressed',false))};
 
  // motion panel

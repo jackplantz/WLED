@@ -111,6 +111,7 @@ rep('''     <label class="fld cap">leds per wire<input id="lpw" type="number" mi
      <label class="fld cap">dark per corner<input id="gap" type="number" min="0" max="40" inputmode="numeric"></label>
 ''', '''     <label class="fld cap">preview cube<select id="viewCube"><option value="mini">mini</option><option value="big">big · 1032 leds</option></select></label>
      <label class="fld cap">leds per edge<input id="lpe" type="number" min="1" max="300" inputmode="numeric" title="Sets every strip. Edit single strips in TEST › wiring."></label>
+     <label class="fld cap">model scale <span id="msVal"></span><input id="mScale" type="range" min="1" max="5" step="0.25" aria-describedby="msNote" style="height:28px;padding:0"></label>
 ''')
 rep('<p class="note">Change these until the tests match the real cube. Every effect and this model follow them.</p>',
     '<p class="note">LEDs per edge sets every strip at once. Single strips and routes are in TEST › wiring.</p>')
@@ -192,6 +193,22 @@ rep("$('testInfo').textContent=`Wire ${k+1} only (${WIRE_NAMES[k]} wire label).`
 # ---------- websocket: accelerometer frames from the mini cube ----------
 rep("else if(b[0]===69&&b.length>=17){eqBins=b.slice(1,17);eqAt=performance.now()}}};",
     "else if(b[0]===69&&b.length>=17){eqBins=b.slice(1,17);eqAt=performance.now()}\n  else if(b[0]===65||b[0]===71)CubeSense.parseWs(b)}};   // AI: 'A' accel milli-g, 'G' gyro milli-rad/s (mini cube IMU)")
+
+
+# ---------- 3D view: no DJ or table; tubes and corner balls scaled to the mini's size (Jack, Dec 4) ----------
+rep("const dj=(cv.id!=='ecv'&&window.CubeDJ)?CubeDJ.create(T3,scene):null;", "const dj=null;   // AI: mini: no DJ figure or table")
+rep("function build(){\n  if(group)", "function build(){const TS=modelScale(),GS=Math.sqrt(TS);   // AI: mini: tube and ball thickness relative to the cube\n  if(group)")
+rep("new T3.CylinderGeometry(.013,.013,len,6,1,true)", "new T3.CylinderGeometry(.013*TS,.013*TS,len,6,1,true)")
+rep("perp.clone().multiplyScalar(s?.026:-.026)", "perp.clone().multiplyScalar(s?.026*TS:-.026*TS)")
+rep("CylinderGeometry(.075,.075,", "CylinderGeometry(.075*TS,.075*TS,")
+rep("CylinderGeometry(.13,.13,", "CylinderGeometry(.13*GS,.13*GS,")
+rep("CylinderGeometry(.26,.26,", "CylinderGeometry(.26*GS,.26*GS,")
+rep("SphereGeometry(.085,20,14)", "SphereGeometry(.085*TS,20,14)")
+rep("SphereGeometry(.09,20,14)", "SphereGeometry(.09*TS,20,14)")
+rep("-1.11", "-(1+.11*modelScale())", 2)
+# keep the cube filling the same share of the view: bounding radius grows only with the glow
+rep("D=2.0/Math.sin(", "D=(2.0+.2*(Math.sqrt(modelScale())-1))/Math.sin(")
+rep("function make3D(cv){", "// AI: mini: model scale (thickness of tubes and corner balls relative to the cube); 1 = big cube look\nfunction modelScale(){return VIEW==='mini'?Math.max(1,Math.min(5,+PRO.scale||2)):1}\nfunction make3D(cv){")
 
 # ---------- mini: wiring editor, motion panel, stream (runs after everything else is set up) ----------
 rep("function frame(t){\n const now=t|0;", "function frame(t){\n const now=t|0;CubeSense.update(t);if(typeof miniFrame==='function')miniFrame(t);")
