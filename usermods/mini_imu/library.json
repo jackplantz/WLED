@@ -1,0 +1,5 @@
+{
+  "name": "mini_imu",
+  "build": { "libArchive": false },
+  "dependencies": {}
+}
