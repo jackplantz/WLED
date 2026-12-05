@@ -9,6 +9,7 @@ Control app for the Nonstandard Sound LED cube, by Jack Plantz.
   - `CUBE_3Firmware_slim_OTA.bin`: over-the-air update on the cube's current flash layout (about 1.5 MB app slot).
   - `CUBE_3Firmware_16M_eth.bin`: the full build, for after a one-time USB re-layout to the 16 MB partitions.
   - `CUBE_3Firmware_16M_eth_full.bin`: everything switched on, 16 MB layout only.
+  - `CUBE_3Firmware_16M_eth_USB_full.bin`: full USB image (flash at address 0x0). Moves the board to the 16 MB layout: 3 MB firmware slots, about 9.9 MB for files. Erases everything on the cube, so back up first.
 
 ## Browsers
 - Chrome or Edge on a laptop: everything works, including the SMC-PAD (Web MIDI).
