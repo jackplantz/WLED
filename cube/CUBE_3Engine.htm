@@ -2176,6 +2176,10 @@ const ENGINE_FX=()=>Object.assign(JSON.parse(JSON.stringify(ENGINE_DEF)),{id:'cu
 {const pid=ENGINE_DEF.pal;if(typeof pid==='string'&&!show.palettes.some(p=>p.id===pid)){const l=LIB.find(z=>libId(z)===pid);if(l){show.palettes.push({id:pid,name:l.name,colors:l.colors.slice(),accent:l.accent});saveSoon()}}}   // its palette is always in the show
 // ENGINE lives in a built-in SIMPLE folder (always there, can't be deleted); a copy seeded into CUSTOM earlier is removed once
 const SIMPLE_FX=[ENGINE_FX()];
+// AI: BLANK on the start screen = a new show whose cue holds just ENGINE, with its palette (Jack, Dec 5)
+function engineShow(){const sh=blankShow(),x=Object.assign(ENGINE_FX(),{id:'cu-engine-'+Date.now().toString(36)});sh.instances.push(x);sh.cue.push(x.id);
+ if(typeof x.pal==='string'){const l=LIB.find(z=>libId(z)===x.pal);if(l)sh.palettes.push({id:x.pal,name:l.name,colors:l.colors.slice(),accent:l.accent})}
+ sh.look={col:x.col.slice(),pal:x.pal};return sh}
 const cuFind=id=>customs.find(z=>z.id===id)||SIMPLE_FX.find(z=>z.id===id);
 if(!store.get('v2.engineMoved',false)){const n=customs.length;customs=customs.filter(z=>z.id!=='cu-engine');if(customs.length!==n)saveCustoms();store.set('v2.engineMoved',true)}
 // AI: end
@@ -3193,7 +3197,7 @@ addEventListener('load',()=>{if(!document.body.classList.contains('eq-on')&&lfoU
   if(mode0==='default'){const D=window.__defaultSetup;try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^cube\./.test(k))ks.push(k)}ks.forEach(k=>localStorage.removeItem(k));
     if(D&&D.keys)for(const[k,v]of Object.entries(D.keys))if(/^cube\./.test(k))localStorage.setItem(k,v);localStorage.setItem('cube.v2.dj',JSON.stringify(Object.assign(JSON.parse((D&&D.keys&&D.keys['cube.v2.dj'])||'{}'),{model:'m'})));
     sessionStorage.setItem('cube.introSkip','1')}catch(e){}location.reload();return}
-  if(mode0==='blank'){replaceShow(blankShow(),'New show.');maleDJ()}
+  if(mode0==='blank'){replaceShow(engineShow(),'New show.');maleDJ()}
   if(mode0==='load')maleDJ();
   phase=6;B.classList.remove('introReady','introModes','introBy');B.classList.add('introOut');
   requestAnimationFrame(()=>{B.classList.remove('intro','introCube')});
